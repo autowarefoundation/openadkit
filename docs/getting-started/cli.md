@@ -49,10 +49,11 @@ returns once the deployment is ready.
   so can copies started with `--instance`.
 - **`--instance N`** (experimental) runs a copy of a deployment beside other
   deployments, for example parallel test runs on one host. Instance `N` runs in
-  ROS domain `N` and has its own Compose project, container names (suffix
-  `-N`) and `results/N/`; `run` refuses a domain that another deployment uses,
-  and a second visualizer. The live commands take the same option to pick an
-  instance: `openadkit stop --instance 7`.
+  a network and IPC namespace of its own, so its ports, DDS traffic and shared
+  memory never meet another deployment's, and has its own Compose project,
+  container names (suffix `-N`) and `results/N/`. It starts without the
+  visualizer. The live commands take the same option to pick an instance:
+  `openadkit stop --instance 7`.
 
 Every run writes `results/run.json` in the deployment's output directory: what
 it started, how long it took to be ready and, with `--verify`, the step's

@@ -17,7 +17,7 @@ from catalog import (
     host_architecture,
     state_root,
 )
-from manifest import MAX_ROS_DOMAIN_ID, OpenADKitError
+from manifest import OpenADKitError
 
 # Compose settings the CLI passes itself; a shell export must not change them.
 COMPOSE_CONTROL_ENV = {
@@ -90,8 +90,15 @@ class Selection:
     # Data-only selections: the settings a GPU run sees, so GPU-only data
     # goes where a GPU run mounts it. None when no GPU-only data is selected.
     gpu_environment: dict[str, str] | None = None
-    # run --instance N: a copy of the deployment, in ROS domain N, beside others.
+    # run --instance N: a copy of the deployment in a network of its own (compose.namespace_file).
     instance: int | None = None
+
+    @property
+    def selector(self) -> str:
+        """The option the live commands pick this run's project with."""
+        if self.instance is not None:
+            return f" --instance {self.instance}"
+        return f" --role {self.role}" if self.role else ""
 
 
 def configuration_environment(deployment: Deployment, gpu: bool = False) -> dict[str, str]:
@@ -168,7 +175,7 @@ def _injections(
     # settings.env defaults OUTPUT_HOST_PATH to this directory.
     injections = {
         "ROS_DISTRO": distro,
-        # An instance keeps its own results (compose.write_run_report).
+        # Where run.json goes too; an instance keeps its own.
         "OPENADKIT_RESULTS_DIR": str(deployment.output_directory / "results" / (
             str(instance) if instance is not None else "")),
         # The deployments' data paths build on it (settings.env).
@@ -181,15 +188,11 @@ def _injections(
         # runtime.env reads this, so each role joins its own DDS domain and
         # two roles on one host stay apart.
         injections["OPENADKIT_ROS_DOMAIN_ID"] = str(deployment.roles[role]["rosDomainId"])
-        # A role's DDS stays on loopback even when the host settings name a
-        # LAN interface: roles reach each other only through a service that
-        # their own Compose files start.
+    if role is not None or instance is not None:
+        # DDS stays on loopback even when the host settings name a LAN
+        # interface: roles reach each other only through a service that their
+        # own Compose files start, and an instance's network has no LAN interface.
         injections["CYCLONEDDS_NETWORK_INTERFACE"] = "lo"
-    if instance is not None:
-        # An instance beside others on one host: ROS domain N, and container
-        # names of its own (the service files append the suffix).
-        injections["OPENADKIT_ROS_DOMAIN_ID"] = str(instance)
-        injections["OPENADKIT_NAME_SUFFIX"] = f"-{instance}"
     return injections
 
 
@@ -266,9 +269,9 @@ def resolve(
         raise OpenADKitError(f"{deployment.name} has no role {role}\navailable roles: {valid}")
     if instance is not None:
         if role is not None:
-            raise OpenADKitError("a role runs in the ROS domain its manifest gives it; --instance is for single-host")
-        if not 0 <= instance <= MAX_ROS_DOMAIN_ID:
-            raise OpenADKitError(f"--instance must be from 0 to {MAX_ROS_DOMAIN_ID}: instance N runs in ROS domain N")
+            raise OpenADKitError("--instance is for single-host: a role reaches its other hosts over the host network")
+        if instance < 1:
+            raise OpenADKitError("--instance must be 1 or more")
     require_own_destinations(deployment)
     distro = ros_distro or default_ros_distro(catalog, deployment.requirements["rosDistros"])
     injections = _injections(deployment, distro, role, instance)

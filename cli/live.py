@@ -66,7 +66,7 @@ def format_autoware_state(state: dict[str, Any]) -> list[str]:
 # The running stack is found from Docker, not from a kit: any directory and
 # any release's CLI reach it. run allows one deployment per host, so the live
 # projects are all its own: its single-host project, or the roles of it that
-# run here; or copies run with --instance, each in its own ROS domain.
+# run here; or copies run with --instance, each in a network of its own.
 def _select(projects: list[str], role: str | None, instance: int | None) -> list[str]:
     if role is not None:
         projects = [name for name in projects if name.endswith(f"_{role}")]
@@ -226,20 +226,21 @@ def hooked_services(project: str) -> list[str]:
     )
 
 
-def pid_followers(project: str, services: set[str]) -> set[str]:
-    """Running services in the process namespace of one of `services`.
+def namespace_followers(project: str, services: set[str]) -> set[str]:
+    """Running services in the process, network or IPC namespace of one of `services`.
 
-    Recreating the owner (pid: service:map) ends every process in its
-    namespace, and Docker cannot restart a container into a namespace that is
-    gone: whoever joins a recreated service is recreated with it.
+    Recreating the owner (pid: service:map, or an instance's namespace
+    service) ends its namespace, and Docker cannot restart a container into a
+    namespace that is gone: whoever joins a recreated service is recreated with it.
     """
     containers = running_containers(project)
     owners = {container["Id"]: service_of(container) for container in containers}
     followers = set()
     for container in containers:
-        mode = (container.get("HostConfig") or {}).get("PidMode") or ""
-        if mode.startswith("container:") and owners.get(mode.removeprefix("container:")) in services:
-            followers.add(service_of(container))
+        host = container.get("HostConfig") or {}
+        for mode in (host.get(key) or "" for key in ("PidMode", "NetworkMode", "IpcMode")):
+            if mode.startswith("container:") and owners.get(mode.removeprefix("container:")) in services:
+                followers.add(service_of(container))
     return followers - services
 
 
@@ -257,8 +258,8 @@ def record(project: str, topics: list[str], output: Path | None) -> Path:
     """Record topics into a bag on the host until interrupted.
 
     The recorder runs as a copy of the running api container: its image,
-    environment, user and mounts, so it joins the same ROS domain and
-    middleware, and its entrypoint sources the overlay workspaces for
+    environment, user, mounts, network and IPC, so it joins the same ROS
+    domain and middleware, and its entrypoint sources the overlay workspaces for
     a kit's message types. The bag is written to a host directory, so it
     survives the deployment's containers.
     """
@@ -267,7 +268,8 @@ def record(project: str, topics: list[str], output: Path | None) -> Path:
         raise OpenADKitError(f"{display_name(project)} has no running api service to record from")
     inspected = docker(["docker", "inspect", ids[0]], check=False, trace=False)
     try:
-        config = json.loads(inspected.stdout)[0]["Config"]
+        container = json.loads(inspected.stdout)[0]
+        config, host = container["Config"], container["HostConfig"]
     except (ValueError, LookupError, TypeError) as error:
         raise OpenADKitError("could not inspect the api container") from error
     output = output or output_root() / deployment_name(project) / "recordings"
@@ -284,7 +286,7 @@ def record(project: str, topics: list[str], output: Path | None) -> Path:
     command = [
         "docker", "run", "--rm", "--init",
         *(["--entrypoint", entrypoint[0]] if entrypoint else []),
-        "--network", "host", "--ipc", "host",
+        "--network", host["NetworkMode"], "--ipc", host["IpcMode"],
         "--volumes-from", f"{ids[0]}:ro",
         "--volume", f"{output}:/openadkit/recordings",
         *(["--user", config["User"]] if config.get("User") else []),

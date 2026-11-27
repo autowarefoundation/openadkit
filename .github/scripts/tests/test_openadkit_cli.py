@@ -1,5 +1,6 @@
 """Risk-focused CLI contracts; Docker is recorded, never started by this suite."""
 
+import dataclasses
 import hashlib
 import io
 import json
@@ -11,6 +12,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import threading
 import types
 import zipfile
 from pathlib import Path
@@ -209,7 +211,8 @@ elif "config --format json" in text:
     # Services with restart: "no" run once and exit.
     once = os.environ.get("FAKE_ONE_SHOT", "").split(",")
     image = {{"image": os.environ["FAKE_IMAGE"]}} if os.environ.get("FAKE_IMAGE") else {{}}
-    print(json.dumps({{"services": {{name: ({{"restart": "no"}} if name in once else {{}}) | image
+    fields = json.loads(os.environ.get("FAKE_SERVICE_FIELDS", "{{}}"))
+    print(json.dumps({{"services": {{name: ({{"restart": "no"}} if name in once else {{}}) | image | fields.get(name, {{}})
                                     for name in {service_lines!r}.split()}}}}))
 elif "config --services" in text:
     print({service_lines!r})
@@ -826,11 +829,14 @@ def test_verify_waits_for_a_service_without_a_command(tmp_path, monkeypatch):
     captured = []
     monkeypatch.setattr(cli_compose, "run_compose", lambda *args, **kwargs: subprocess.CompletedProcess([], 0, "c1\n", ""))
     monkeypatch.setattr(cli_compose, "docker", lambda command, **kwargs: captured.append(command) or subprocess.CompletedProcess(command, 0, "3\n", ""))
-    selection = cli_settings.Selection(ros_distro="humble", gpu=False, role=None, injections={}, environment={})
+    results = tmp_path / "results"
+    selection = cli_settings.Selection(ros_distro="humble", gpu=False, role=None,
+                                       injections={"OPENADKIT_RESULTS_DIR": str(results)}, environment={})
     record = {"deployment": "example"}
     assert cli_compose.verify(deployment, selection, {"scenario"}, record) == 3
     assert captured == [["docker", "wait", "c1"]]
     assert record["verify"]["exitCode"] == 3 and record["verify"]["result"] == "FAILED"
+    assert json.loads((results / "run.json").read_text()) == record
     # A role without the service has nothing to verify.
     assert cli_compose.verify(deployment, selection, {"other"}, {}) == 0
 
@@ -990,38 +996,69 @@ def test_several_live_roles_stop_together_but_take_one_target_otherwise(tmp_path
         "openadkit-example_primary", "openadkit-example_secondary"]
 
 
-def test_an_instance_runs_beside_another_domain_with_its_own_names_and_results(tmp_path):
+# An instance's namespace is held by an image of the deployment's.
+INSTANCE = {"FAKE_IMAGE": "example-image"}
+
+
+def test_an_instance_runs_in_a_network_of_its_own_with_its_own_names_and_results(tmp_path):
     root, _ = runtime_tree(tmp_path)
-    calls = fake_docker(tmp_path, projects=["openadkit-example"], services=("app",))
-    result = run_cli(root, "run", "example", "--instance", "7")
+    # Beside the single-host run of the same deployment.
+    calls = fake_docker(tmp_path, projects=["openadkit-example"])
+    result = run_cli(root, "run", "example", "--instance", "7", **INSTANCE,
+                     FAKE_SERVICE_FIELDS=json.dumps({"app": {"container_name": "example-app"}}))
     assert result.returncode == 0, result.stderr
     up = next(row for row in recorded(calls) if "up" in row["args"])
     assert "openadkit-example-7" in up["args"]
-    assert up["env"]["OPENADKIT_ROS_DOMAIN_ID"] == "7" and up["env"]["OPENADKIT_NAME_SUFFIX"] == "-7"
+    # The namespace has no LAN interface, and its DDS meets no other project's in any domain.
+    assert up["env"]["CYCLONEDDS_NETWORK_INTERFACE"] == "lo" and "OPENADKIT_ROS_DOMAIN_ID" not in up["env"]
+    files = [up["args"][index + 1] for index, argument in enumerate(up["args"]) if argument == "--file"]
+    services = json.loads(Path(files[-1]).read_text())["services"]
+    assert services["namespace"] == {
+        "image": "example-image", "entrypoint": ["sleep", "infinity"], "init": True, "ipc": "shareable"}
+    joined = {"network_mode": "service:namespace", "ipc": "service:namespace"}
+    assert services["app"] == joined | {"container_name": "example-app-7"} and services["acme"] == joined
     report = json.loads((root.parent / "home/openadkit-output/example/results/7/run.json").read_text())
     assert report["instance"] == 7
-    assert "instance: 7, in ROS domain 7" in result.stdout
+    assert "instance: 7, in a network of its own, without the visualizer" in result.stdout
     assert "stop with: openadkit stop --instance 7" in result.stdout
 
 
-@pytest.mark.parametrize(("domain", "args", "message"), [
-    # The single-host run beside it is in the default domain.
-    ("1", [], "already uses ROS domain 1"),
+@pytest.mark.parametrize(("instance", "args", "message"), [
     ("7", ["--role", "primary"], "--instance is for single-host"),
-    ("102", [], "--instance must be from 0 to 101"),
+    ("0", [], "--instance must be 1 or more"),
 ])
-def test_an_instance_never_shares_a_domain(tmp_path, domain, args, message):
+def test_an_instance_is_single_host_and_numbered_from_one(tmp_path, instance, args, message):
     root, _ = runtime_tree(tmp_path, document=manifest(roles=True))
-    calls = fake_docker(tmp_path, projects=["openadkit-example"])
-    result = run_cli(root, "run", "example", "--instance", domain, *args)
+    calls = fake_docker(tmp_path)
+    result = run_cli(root, "run", "example", "--instance", instance, *args, **INSTANCE)
     assert result.returncode != 0 and message in result.stderr
     assert not any("up" in row["args"] for row in recorded(calls))
 
 
-def test_a_single_host_run_starts_beside_an_instance_in_another_domain(tmp_path):
+def test_an_instance_refuses_a_service_that_publishes_ports(tmp_path):
+    root, _ = runtime_tree(tmp_path)
+    calls = fake_docker(tmp_path)
+    result = run_cli(root, "run", "example", "--instance", "7", **INSTANCE,
+                     FAKE_SERVICE_FIELDS=json.dumps({"acme": {"ports": [{"target": 80}]}}))
+    assert result.returncode != 0 and "cannot publish ports: acme" in result.stderr
+    assert not any("up" in row["args"] for row in recorded(calls))
+
+
+def test_an_instance_starts_without_the_visualizer_beside_a_run_with_one(tmp_path):
+    root, _ = runtime_tree(tmp_path)
+    calls = fake_docker(tmp_path, services=("app", "visualizer"))
+    assert run_cli(root, "run", "example").returncode == 0
+    calls.write_text("")
+    result = run_cli(root, "run", "example", "--instance", "7", **INSTANCE)
+    assert result.returncode == 0, result.stderr
+    up = next(row["args"] for row in recorded(calls) if "up" in row["args"])
+    assert "--scale=visualizer=0" in up and "visualizer: http" not in result.stdout
+
+
+def test_a_single_host_run_starts_beside_an_instance(tmp_path):
     root, _ = runtime_tree(tmp_path)
     fake_docker(tmp_path, services=("app",))
-    assert run_cli(root, "run", "example", "--instance", "7").returncode == 0
+    assert run_cli(root, "run", "example", "--instance", "7", **INSTANCE).returncode == 0
     calls = fake_docker(tmp_path, projects=["openadkit-example-7"], services=("app",))
     result = run_cli(root, "run", "example")
     assert result.returncode == 0, result.stderr
@@ -1040,24 +1077,41 @@ def test_an_instance_and_a_deployment_of_its_project_name_never_replace_each_oth
     if first == "deployment":
         runs.reverse()
     fake_docker(tmp_path, services=("app",))
-    assert run_cli(root, "run", *runs[0]).returncode == 0
+    assert run_cli(root, "run", *runs[0], **INSTANCE).returncode == 0
     calls = fake_docker(tmp_path, projects=["openadkit-example-7"], services=("app",))
     calls.write_text("")
-    result = run_cli(root, "run", *runs[1])
+    result = run_cli(root, "run", *runs[1], **INSTANCE)
     assert result.returncode != 0 and "example-7" in result.stderr
     assert not any("up" in row["args"] for row in recorded(calls))
+
+
+def test_an_instance_number_is_one_per_host_across_deployments(tmp_path):
+    # Their container names would be the same, and the live commands could not tell them apart.
+    root, directory = runtime_tree(tmp_path)
+    shutil.copytree(directory, directory.with_name("other"))
+    catalog = json.loads((root / "openadkit.json").read_text())
+    catalog["deployments"]["other"] = {"path": "deployments/other"}
+    (root / "openadkit.json").write_text(json.dumps(catalog))
+    fake_docker(tmp_path, services=("app",))
+    assert run_cli(root, "run", "example", "--instance", "7", **INSTANCE).returncode == 0
+    calls = fake_docker(tmp_path, projects=["openadkit-example-7"], services=("app",))
+    calls.write_text("")
+    result = run_cli(root, "run", "other", "--instance", "7", **INSTANCE)
+    assert result.returncode != 0 and "example-7 already uses instance 7" in result.stderr
+    assert not any("up" in row["args"] for row in recorded(calls))
+    assert run_cli(root, "run", "other", "--instance", "8", **INSTANCE).returncode == 0
 
 
 def test_an_instance_never_replaces_another_kits_instance(tmp_path):
     root, _ = runtime_tree(tmp_path)
     fake_docker(tmp_path, services=("app",))
-    assert run_cli(root, "run", "example", "--instance", "7").returncode == 0
+    assert run_cli(root, "run", "example", "--instance", "7", **INSTANCE).returncode == 0
     # The same project, as another kit's deployment of that name started it.
     record = next((tmp_path / "home").rglob("openadkit-example-7.json"))
     record.write_text(json.dumps(json.loads(record.read_text()) | {"kit": str(tmp_path / "other-kit")}))
     calls = fake_docker(tmp_path, projects=["openadkit-example-7"], services=("app",))
     calls.write_text("")
-    result = run_cli(root, "run", "example", "--instance", "7")
+    result = run_cli(root, "run", "example", "--instance", "7", **INSTANCE)
     assert result.returncode != 0 and "this instance's name" in result.stderr
     assert not any("up" in row["args"] for row in recorded(calls))
 
@@ -1065,7 +1119,7 @@ def test_an_instance_never_replaces_another_kits_instance(tmp_path):
 def test_live_commands_reach_an_instance_by_its_number(tmp_path):
     root, _ = runtime_tree(tmp_path)
     fake_docker(tmp_path, services=("app",))
-    assert run_cli(root, "run", "example", "--instance", "7").returncode == 0
+    assert run_cli(root, "run", "example", "--instance", "7", **INSTANCE).returncode == 0
     calls = fake_docker(tmp_path, projects=["openadkit-example", "openadkit-example-7"])
     calls.write_text("")
     result = run_cli(root, "logs")
@@ -1076,13 +1130,13 @@ def test_live_commands_reach_an_instance_by_its_number(tmp_path):
     assert [row["args"][2] for row in recorded(calls) if "down" in row["args"]] == ["openadkit-example-7"]
 
 
-def test_every_fixed_container_name_takes_the_instance_suffix():
-    # A name without it would collide when an instance runs beside the deployment.
-    for path in (ROOT / "deployments").rglob("*.yaml"):
-        for line in path.read_text().splitlines():
-            key, _, name = line.strip().partition(":")
-            if key == "container_name" and not name.strip().startswith("${"):
-                assert name.strip().endswith("${OPENADKIT_NAME_SUFFIX:-}"), (path, name)
+def test_a_service_that_fails_after_start_is_named_with_the_instance_option(monkeypatch):
+    monkeypatch.setattr(cli_compose, "run_compose", lambda *_, **__: types.SimpleNamespace(stdout="c1\n"))
+    monkeypatch.setattr(cli_compose, "failed_services", lambda *_: ["planning"])
+    selection = cli_settings.Selection("humble", False, None, {}, {}, instance=7)
+    with pytest.raises(cli_manifest.OpenADKitError) as error:
+        cli_compose.check_services_stay_up(None, selection, {})
+    assert str(error.value) == "planning failed after start; see: openadkit logs --instance 7 planning"
 
 
 def test_a_role_starts_exactly_the_files_its_manifest_lists(tmp_path):
@@ -1382,7 +1436,8 @@ def test_record_keeps_an_interrupted_bag_but_reports_a_recorder_failure(monkeypa
     monkeypatch.setattr(cli_live, "run_project",
                         lambda *_, **__: subprocess.CompletedProcess([], 0, stdout="api\n"))
     monkeypatch.setattr(cli_live, "docker", lambda *_, **__: subprocess.CompletedProcess(
-        [], 0, stdout=json.dumps([{"Config": {"Image": "api-image", "Env": ["ROS_DOMAIN_ID=7"], "User": "1000"}}])))
+        [], 0, stdout=json.dumps([{"Config": {"Image": "api-image", "Env": ["ROS_DOMAIN_ID=7"], "User": "1000"},
+                                   "HostConfig": {"NetworkMode": "container:ns", "IpcMode": "container:ns"}}])))
     runs = []
 
     environments = []
@@ -1410,6 +1465,7 @@ def test_record_keeps_an_interrupted_bag_but_reports_a_recorder_failure(monkeypa
     command = runs[0]
     assert command[:4] == ["docker", "run", "--rm", "--init"]
     assert ["--volumes-from", "api:ro"] == command[command.index("--volumes-from"):][:2]
+    assert command[command.index("--network"):][:4] == ["--network", "container:ns", "--ipc", "container:ns"]
     # The container's settings go through a file, never the command line.
     assert environments == ["ROS_DOMAIN_ID=7\n"] and "--env" not in command
     assert not Path(command[command.index("--env-file") + 1]).exists()
@@ -1582,9 +1638,12 @@ def test_restart_recreates_what_run_started_with_the_current_settings(tmp_path):
         # In planning's process namespace, which ends when planning is recreated.
         {"Id": "d", "Config": {"Labels": {"com.docker.compose.service": "bridge"}}, "Mounts": [],
          "HostConfig": {"PidMode": "container:a"}},
+        # In planning's network namespace, as an instance's services are in its namespace service's.
+        {"Id": "e", "Config": {"Labels": {"com.docker.compose.service": "relay"}}, "Mounts": [],
+         "HostConfig": {"NetworkMode": "container:a", "IpcMode": "container:a"}},
     ]
     calls = fake_docker(tmp_path, projects=["openadkit-example"], containers=containers,
-                        services=("acme", "bridge", "carla", "planning"))
+                        services=("acme", "bridge", "carla", "planning", "relay"))
     # A stack this CLI did not start cannot be recreated as it was.
     result = run_cli(root, "restart")
     assert result.returncode != 0 and "start it again with openadkit run" in result.stderr
@@ -1602,12 +1661,12 @@ def test_restart_recreates_what_run_started_with_the_current_settings(tmp_path):
         return up[up.index("--force-recreate") + 1:], result.stdout
 
     # From any directory: the services that take config overrides, as run started them.
-    # A service in the process namespace of a recreated one is recreated with it.
+    # A service in the process or network namespace of a recreated one is recreated with it.
     services, output = recreated()
-    assert services == ["acme", "bridge", "planning"] and "kept running: carla" in output
+    assert services == ["acme", "bridge", "planning", "relay"] and "kept running: carla" in output
     # A settings change recreates the services it changes, here one without config.
     services, output = recreated(FAKE_CHANGED="carla")
-    assert services == ["acme", "bridge", "carla", "planning"] and "kept running" not in output
+    assert services == ["acme", "bridge", "carla", "planning", "relay"] and "kept running" not in output
     calls.write_text("")
     assert run_cli(root, "restart", "acme", directory=tmp_path).returncode == 0
     up = next(row["args"] for row in recorded(calls) if "up" in row["args"])
@@ -1615,7 +1674,7 @@ def test_restart_recreates_what_run_started_with_the_current_settings(tmp_path):
     calls.write_text("")
     assert run_cli(root, "restart", "--all").returncode == 0
     up = next(row["args"] for row in recorded(calls) if "up" in row["args"])
-    assert up[up.index("--force-recreate") + 1:] == ["acme", "bridge", "carla", "planning"]
+    assert up[up.index("--force-recreate") + 1:] == ["acme", "bridge", "carla", "planning", "relay"]
     result = run_cli(root, "restart", "planning", "--all")
     assert result.returncode != 0 and "or pass --all" in result.stderr
     # A workspace built for another distro stops it before anything is recreated.
@@ -1712,6 +1771,27 @@ def test_forced_fetch_replaces_managed_data_and_removes_the_old(tmp_path):
     cli_data.install_resource(resource, selection, True)
     assert cli_data.is_managed(target) and not (target / "old-file").exists()
     assert not list(tmp_path.glob(".dataset.stage.*"))
+
+
+def test_two_runs_that_install_the_same_data_take_turns(tmp_path, monkeypatch):
+    # Instances started at once: the second waits for the first's data, and keeps it.
+    resource = files_resource(tmp_path)
+    selection = cli_settings.Selection("humble", False, None, {}, {"MAP_PATH": str(tmp_path / "installed")})
+    second = threading.Thread(target=cli_data.install_resource, args=(resource, selection, False))
+    downloads = []
+    download = cli_data.download
+
+    def download_while_another_starts(*args):
+        downloads.append(args)
+        if len(downloads) == 1:
+            second.start()
+            second.join(timeout=0.5)
+        download(*args)
+
+    monkeypatch.setattr(cli_data, "download", download_while_another_starts)
+    cli_data.install_resource(resource, selection, False)
+    second.join()
+    assert len(downloads) == 1 and cli_data.is_managed(tmp_path / "installed")
 
 
 class SettingsDeployment:
@@ -2679,22 +2759,28 @@ def test_a_failed_start_names_the_unhealthy_service_and_its_reason(monkeypatch):
     monkeypatch.setattr(cli_compose, "restart_counts", lambda *_: {})
     monkeypatch.setattr(cli_compose, "docker", lambda *_, **__: types.SimpleNamespace(stdout=json.dumps(inspected)))
     deployment = types.SimpleNamespace(compose={"waitTimeout": 5})
+    selection = cli_settings.Selection("humble", False, None, {}, {})
     with pytest.raises(cli_manifest.OpenADKitError) as error:
-        cli_compose.up(deployment, None, [])
+        cli_compose.up(deployment, selection, [])
     assert str(error.value) == ("map is unhealthy: pointcloud_map_loader-1 died with exit code -6\n"
                                 "see: openadkit logs map")
     # Without an unhealthy service, the failure stays Compose's own.
     inspected[0] = container("map", "healthy")
     with pytest.raises(cli_manifest.OpenADKitError, match="command failed with exit code 1"):
-        cli_compose.up(deployment, None, [])
+        cli_compose.up(deployment, selection, [])
     # A command that fails at once, such as a package that is not built, never reaches a healthcheck.
     inspected[1] = container("planning", "starting") | {"RestartCount": 3}
     inspected[1]["State"]["ExitCode"] = 1
     inspected[2]["State"] = {"Status": "exited", "ExitCode": 2}
     with pytest.raises(cli_manifest.OpenADKitError) as error:
-        cli_compose.up(deployment, None, [])
+        cli_compose.up(deployment, selection, [])
     assert str(error.value) == ("planning keeps crashing (exit code 1)\nrosbag exited with code 2\n"
                                 "see: openadkit logs planning rosbag")
+    # The logs of an instance, or a role, are reached by its option.
+    for picked, option in (({"instance": 7}, "--instance 7"), ({"role": "primary"}, "--role primary")):
+        with pytest.raises(cli_manifest.OpenADKitError) as error:
+            cli_compose.up(deployment, dataclasses.replace(selection, **picked), [])
+        assert str(error.value).endswith(f"see: openadkit logs {option} planning rosbag")
 
 
 def test_a_kit_names_the_files_it_does_not_read(tmp_path):

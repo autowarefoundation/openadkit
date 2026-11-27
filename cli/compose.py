@@ -28,8 +28,6 @@ from settings import Selection, compose_process_environment, docker_environment
 
 PROJECT_PREFIX = "openadkit-"
 LIVE_PROJECT_STATES = {"running", "restarting", "paused", "removing"}
-# runtime.env's ROS_DOMAIN_ID when the CLI sets none.
-DEFAULT_ROS_DOMAIN_ID = 1
 
 # Launch failures show up within seconds; watch this long after `up`.
 SETTLE_SECONDS = 10
@@ -99,10 +97,48 @@ def run_compose(
     deployment: Deployment, selection: Selection, arguments: list[str], **options: Any
 ) -> subprocess.CompletedProcess[str]:
     """A Compose command on the deployment, with its files and settings; options as docker()."""
-    return docker(
-        compose_command(deployment, selection) + arguments,
-        cwd=deployment.working_directory, env=compose_process_environment(deployment, selection), **options,
-    )
+    command = compose_command(deployment, selection)
+    environment = compose_process_environment(deployment, selection)
+    if selection.instance is not None:
+        command += ["--file", str(namespace_file(deployment, selection, command, environment))]
+    return docker(command + arguments, cwd=deployment.working_directory, env=environment, **options)
+
+
+NAMESPACE_SERVICE = "namespace"
+_namespace_files: dict[str, Path] = {}
+
+
+def namespace_file(deployment: Deployment, selection: Selection, command: list[str], environment: dict[str, str]) -> Path:
+    """The Compose file that gives an instance a network and IPC namespace of
+    its own, held by one idle service that every other joins: no port, DDS
+    traffic or shared memory of the instance meets another project's. Each
+    fixed container name takes the suffix -N."""
+    project = deployment.project_name(None, selection.instance)
+    if project in _namespace_files:
+        return _namespace_files[project]
+    model = json.loads(docker(command + ["config", "--format", "json"], cwd=deployment.working_directory,
+                              env=environment, trace=False).stdout or "{}")
+    services = model.get("services") or {}
+    published = sorted(name for name, service in services.items() if service.get("ports"))
+    if published:
+        raise OpenADKitError(f"an instance's services share a network of their own and cannot publish ports: {', '.join(published)}")
+    # The visualizer never runs in an instance, so its image may be absent.
+    images = [service["image"] for name, service in sorted(services.items())
+              if name != "visualizer" and service.get("image")]
+    if not images:
+        raise OpenADKitError(f"{deployment.name} names no image to hold an instance's network")
+    joined = f"service:{NAMESPACE_SERVICE}"
+    override: dict[str, Any] = {"services": {
+        NAMESPACE_SERVICE: {"image": images[0], "entrypoint": ["sleep", "infinity"], "init": True, "ipc": "shareable"},
+    }}
+    for name, service in services.items():
+        override["services"][name] = {"network_mode": joined, "ipc": joined} | (
+            {"container_name": f"{service['container_name']}-{selection.instance}"} if service.get("container_name") else {})
+    path = state_root() / "namespaces" / f"{project}.compose.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(override, indent=2) + "\n", encoding="utf-8")
+    _namespace_files[project] = path
+    return path
 
 
 def require_docker() -> None:
@@ -203,13 +239,13 @@ def other_projects(deployment: Deployment) -> list[str]:
     when it started from its own entry Compose file; otherwise `run`
     would replace another stack in place. stop, status and logs still go by name, so
     a stack started from an older release stays reachable after an upgrade.
-    An instance in another ROS domain shares neither names nor topics, so it may coexist too.
+    An instance runs in a network of its own with names of its own, so it may coexist too.
     """
     live = live_project_files()
     names = {deployment.project_name(role) for role in (None, *deployment.roles)}
     own = {deployment.project_name(role) for role in (None, *deployment.roles) if _started_here(deployment, role, live)}
     # An instance under one of this deployment's names would be replaced in place.
-    return sorted(project for project in set(live) - own if project in names or not _copy_elsewhere(project))
+    return sorted(project for project in set(live) - own if project in names or not _is_instance(project))
 
 
 def stopped_other_projects(deployment: Deployment, role: str | None) -> list[str]:
@@ -217,37 +253,25 @@ def stopped_other_projects(deployment: Deployment, role: str | None) -> list[str
     stopped = stopped_project_files()
     name = deployment.project_name(role)
     own = {name} if _started_here(deployment, role, stopped) else set()
-    return sorted(project for project in set(stopped) - own if project == name or not _copy_elsewhere(project))
+    return sorted(project for project in set(stopped) - own if project == name or not _is_instance(project))
 
 
-def _copy_elsewhere(project: str) -> bool:
-    """An instance outside the default ROS domain; instance N runs in domain N."""
-    domain = (read_run_state(project) or {}).get("instance")
-    return domain is not None and domain != DEFAULT_ROS_DOMAIN_ID
+def _is_instance(project: str) -> bool:
+    return (read_run_state(project) or {}).get("instance") is not None
 
 
-def same_domain_projects(deployment: Deployment, selection: Selection) -> list[str]:
-    """Projects, live or left stopped, that an instance cannot start beside.
-
-    Every project shares the host network, so only one in the same domain
-    would see the instance's topics. A project whose run record names no
-    instance runs single-host in the default domain, or in its role's. A project
-    of the instance's name that another kit or deployment started is never
-    replaced in place.
-    """
+def instance_clashes(deployment: Deployment, selection: Selection) -> list[str]:
+    """Projects, live or left stopped, that an instance cannot start beside:
+    another deployment's instance of its number, whose container names and
+    live-command selector are its own, and a project of its name that another
+    kit or deployment started: instance 7 of foo and a deployment foo-7 are
+    both openadkit-foo-7, and neither replaces the other in place."""
+    projects = _project_files(stopped=True)
     own = deployment.project_name(None, selection.instance)
-    clashing = []
-    for project, files in {**stopped_project_files(), **live_project_files()}.items():
-        if project == own:
-            if not _started_here(deployment, None, {project: files}, selection.instance):
-                clashing.append(project)
-            continue
-        state = read_run_state(project) or {}
-        domain = state.get("instance")
-        if domain is None and not (state.get("role") or "_" in project):
-            domain = DEFAULT_ROS_DOMAIN_ID
-        if domain == selection.instance:
-            clashing.append(project)
+    clashing = [project for project in projects
+                if project != own and (read_run_state(project) or {}).get("instance") == selection.instance]
+    if own in projects and not _started_here(deployment, None, projects, selection.instance):
+        clashing.append(own)
     return sorted(clashing)
 
 
@@ -434,7 +458,7 @@ def run_report(
         "schemaVersion": 1,
         "deployment": deployment.name,
         "role": selection.role,
-        # run --instance N: the copy's number, which is also its ROS domain.
+        # run --instance N: the copy's number.
         "instance": selection.instance,
         "rosDistro": selection.ros_distro,
         "gpu": selection.gpu,
@@ -452,10 +476,8 @@ def run_report(
     }
 
 
-def write_run_report(deployment: Deployment, report: dict[str, Any], instance: int | None = None) -> Path:
-    results = deployment.output_directory / "results"
-    if instance is not None:
-        results /= str(instance)
+def write_run_report(selection: Selection, report: dict[str, Any]) -> Path:
+    results = Path(selection.injections["OPENADKIT_RESULTS_DIR"])
     results.mkdir(parents=True, exist_ok=True)
     path = results / "run.json"
     path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
@@ -559,10 +581,7 @@ def check_services_stay_up(
     for _ in range(SETTLE_SECONDS):
         failed = failed_services(deployment, selection, ids, baseline)
         if failed:
-            raise OpenADKitError(
-                f"{', '.join(failed)} failed after start; "
-                f"see: openadkit logs {' '.join(failed)}"
-            )
+            raise OpenADKitError(f"{', '.join(failed)} failed after start; see: openadkit logs{selection.selector} {' '.join(failed)}")
         time.sleep(1)
 
 
@@ -632,7 +651,7 @@ def explain_failed_start(deployment: Deployment, selection: Selection) -> str | 
             failed[service] = f"{service} exited with code {state['ExitCode']}"
     if not failed:
         return None
-    return "\n".join([*(failed[service] for service in sorted(failed)), f"see: openadkit logs {' '.join(sorted(failed))}"])
+    return "\n".join([*(failed[service] for service in sorted(failed)), f"see: openadkit logs{selection.selector} {' '.join(sorted(failed))}"])
 
 
 def up(deployment: Deployment, selection: Selection, arguments: list[str]) -> None:
@@ -733,7 +752,7 @@ def verify(deployment: Deployment, selection: Selection, services: set[str], rep
         "exitCode": code,
         "result": "PASSED" if code == 0 else "FAILED",
     }
-    path = write_run_report(deployment, report, selection.instance)
+    path = write_run_report(selection, report)
     print(f"verify: {'passed' if code == 0 else f'failed (exit {code})'}; report: {path}")
     return code
 

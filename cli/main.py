@@ -434,33 +434,30 @@ def report_data_gaps(deployment_name: str, results: list[dict[str, object]]) -> 
         )
 
 
-def print_run_next_steps(
-    deployment, services: set[str], role: str | None, output: str | None, *, tls: bool = False,
-    instance: int | None = None,
-) -> None:
-    selector = f" --role {role}" if role else ""
-    if instance is not None:
-        selector = f" --instance {instance}"
-    target = f"{deployment.name}{selector}"
+def print_run_next_steps(deployment, services: set[str], selection: Selection) -> None:
     # A kit deployment names what it runs, which its own name may not say.
     on_base = f" ({deployment.base.name} with the kit's files on top)" if deployment.base else ""
-    print(f"running: {target}{on_base}")
+    print(f"running: {deployment.name}{selection.selector}{on_base}")
     if "visualizer" in services:
-        print(live.visualizer_address(tls))
+        print(live.visualizer_address(bool(selection.environment.get("NOVNC_CERT"))))
         print(
             "password: REMOTE_PASSWORD (default openadkit; override in "
             f"{deployment.host_settings})"
         )
-    if instance is not None:
-        print(f"instance: {instance}, in ROS domain {instance}")
+    if selection.instance is not None:
+        print(f"instance: {selection.instance}, in a network of its own, without the visualizer")
+    output = selection.environment.get("OUTPUT_HOST_PATH")
     if output:
         print(f"output: {output}")
-    print(f"stop with: openadkit stop{selector}")
+    print(f"stop with: openadkit stop{selection.selector}")
 
 
 ROLE_HELP = "role from this deployment's manifest (omit for single host; experimental)"
 LIVE_ROLE_HELP = "role to act on when several roles run on this host (experimental)"
-INSTANCE_HELP = "run a copy of the deployment as instance N, in ROS domain N, beside other deployments (experimental)"
+INSTANCE_HELP = (
+    "run a copy of the deployment as instance N, in a network of its own and without the visualizer, "
+    "beside other deployments (experimental)"
+)
 LIVE_INSTANCE_HELP = "instance to act on, by the number run started it with (experimental)"
 VERBOSE_HELP = "print the docker commands it runs, status queries aside (or set OPENADKIT_VERBOSE=1)"
 
@@ -737,26 +734,23 @@ def run_command(root: Path, catalog: Catalog, deployment: Deployment, args: argp
     if args.verify and deployment.verify is None:
         raise OpenADKitError(f"{deployment.name} declares no verify step")
     compose.check_daemon(selection)
-    skipped = services & ({"visualizer"} if args.no_visualizer else set())
+    # An instance's network is its own, and noVNC is reached on the host's.
+    skipped = services & ({"visualizer"} if args.no_visualizer or selection.instance is not None else set())
+    project_name = deployment.project_name(selection.role, selection.instance)
     if selection.instance is not None:
-        # An instance has container names and a ROS domain of its own, so it runs
-        # beside any project in another domain; the visualizer's port is one per host.
-        clashing = compose.same_domain_projects(deployment, selection)
+        # An instance has a network and container names of its own, so it runs
+        # beside any project but another of its number.
+        clashing = compose.instance_clashes(deployment, selection)
         if clashing:
             raise OpenADKitError(
-                f"{', '.join(live.display_name(project) for project in clashing)} already uses ROS domain "
+                f"{', '.join(live.display_name(project) for project in clashing)} already uses instance "
                 f"{selection.instance} or this instance's name on this host; choose another instance or stop it "
                 "with openadkit stop"
             )
-        if "visualizer" in services - skipped and any(
-            "visualizer" in live.running_services(project) for project in compose.live_projects()
-        ):
-            raise OpenADKitError("a visualizer already runs on this host; start this instance with --no-visualizer")
     else:
         # Deployments share host networking, fixed container names and the
         # default DDS domain, so only one runs at a time. Rerunning the same
-        # project updates it in place; other roles of it, and instances in other
-        # domains, may share this host.
+        # project updates it in place; other roles of it, and instances, may share this host.
         others = compose.other_projects(deployment)
         if others:
             raise OpenADKitError(
@@ -776,7 +770,7 @@ def run_command(root: Path, catalog: Catalog, deployment: Deployment, args: argp
             )
     model = prepare_host(deployment, selection)
     compose.require_local_images(catalog, selection, model, services - skipped)
-    compose.write_run_state(deployment.project_name(selection.role, selection.instance), {
+    compose.write_run_state(project_name, {
         "schemaVersion": 1,
         "cli": str(root_path()),
         "kit": str(root) if catalog.kind == "kit" else None,
@@ -791,11 +785,8 @@ def run_command(root: Path, catalog: Catalog, deployment: Deployment, args: argp
     started = time.monotonic()
     compose.start(deployment, selection, services, skipped)
     run_report = compose.run_report(deployment, selection, catalog, model, started)
-    compose.write_run_report(deployment, run_report, selection.instance)
-    print_run_next_steps(
-        deployment, services - skipped, selection.role, selection.environment.get("OUTPUT_HOST_PATH"),
-        tls=bool(selection.environment.get("NOVNC_CERT")), instance=selection.instance,
-    )
+    compose.write_run_report(selection, run_report)
+    print_run_next_steps(deployment, services - skipped, selection)
     if args.verify:
         return compose.verify(deployment, selection, services - skipped, run_report)
     return 0
@@ -932,7 +923,7 @@ def restart_command(args: argparse.Namespace) -> int:
     if not services:
         raise OpenADKitError(f"{live.display_name(project)} has no service that takes config overrides or an overlay workspace to restart")
     if not args.all_services:
-        services |= live.pid_followers(project, services)
+        services |= live.namespace_followers(project, services)
     prepare_host(deployment, selection)
     compose.recreate(deployment, selection, services)
     print(f"restarted: {', '.join(sorted(services))}")

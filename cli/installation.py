@@ -46,7 +46,8 @@ deployment is still running, because uninstall removes the launcher
 
   --all  also remove previously kept releases in the install destination
 
-Stop running deployments first (`openadkit stop`). Run
+Stop running deployments first (`openadkit stop`, and
+`openadkit stop --instance N` for each instance). Run
 `openadkit clean <deployment>` before uninstalling if you also want to
 delete downloaded data such as maps and perception models.
 """
@@ -254,7 +255,7 @@ def require_no_running_deployments() -> None:
     if running:
         raise OpenADKitError(
             f"stop running deployments before uninstall: {', '.join(running)}. "
-            "Run: openadkit stop"
+            f"Run: {compose.stop_commands(sorted(live))}"
         )
 
 

@@ -48,8 +48,8 @@ _openadkit() {
         setup) options="--gpu --no-check --help" ;;
         uninstall) options="--all --help" ;;
         list | version) options="--json --verbose --help" ;;
-        validate) options="--ros-distro --gpu --role --ws --data --json --verbose --help" ;;
-        config) options="--ros-distro --gpu --role --ws --verbose --help" ;;
+        validate) options="--ros-distro --gpu --role --instance --ws --data --json --verbose --help" ;;
+        config) options="--ros-distro --gpu --role --instance --ws --verbose --help" ;;
         fetch) options="--force --verbose --help" ;;
         run) options="--ros-distro --gpu --role --instance --ws --no-visualizer --verify --verbose --help" ;;
         build) options="--ros-distro --verbose --help" ;;

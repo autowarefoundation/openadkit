@@ -1012,14 +1012,18 @@ def test_an_instance_runs_in_a_network_of_its_own_with_its_own_names_and_results
     # The namespace has no LAN interface, and its DDS meets no other project's in any domain.
     assert up["env"]["CYCLONEDDS_NETWORK_INTERFACE"] == "lo" and "OPENADKIT_ROS_DOMAIN_ID" not in up["env"]
     files = [up["args"][index + 1] for index, argument in enumerate(up["args"]) if argument == "--file"]
-    services = json.loads(Path(files[-1]).read_text())["services"]
+    override = json.loads(Path(files[-1]).read_text())
+    services = override["services"]
+    # Its network goes by the project's name, and a container that joins it reaches each service by its name.
     assert services["namespace"] == {
-        "image": "example-image", "entrypoint": ["sleep", "infinity"], "init": True, "ipc": "shareable"}
+        "image": "example-image", "entrypoint": ["sleep", "infinity"], "init": True, "ipc": "shareable",
+        "networks": {"default": {"aliases": ["acme", "app"]}}}
+    assert override["networks"] == {"default": {"name": "openadkit-example-7"}}
     joined = {"network_mode": "service:namespace", "ipc": "service:namespace"}
     assert services["app"] == joined | {"container_name": "example-app-7"} and services["acme"] == joined
     report = json.loads((root.parent / "home/openadkit-output/example/results/7/run.json").read_text())
     assert report["instance"] == 7
-    assert "instance: 7, in a network of its own, without the visualizer" in result.stdout
+    assert "instance: 7, in its own network openadkit-example-7, without the visualizer" in result.stdout
     assert "stop with: openadkit stop --instance 7" in result.stdout
 
 
@@ -1082,6 +1086,8 @@ def test_an_instance_and_a_deployment_of_its_project_name_never_replace_each_oth
     calls.write_text("")
     result = run_cli(root, "run", *runs[1], **INSTANCE)
     assert result.returncode != 0 and "example-7" in result.stderr
+    # The hint stops the project that is there, which plain stop leaves running if it is an instance.
+    assert ("openadkit stop --instance 7" if first == "instance" else "openadkit stop\n") in result.stderr
     assert not any("up" in row["args"] for row in recorded(calls))
 
 
@@ -1098,6 +1104,7 @@ def test_an_instance_number_is_one_per_host_across_deployments(tmp_path):
     calls.write_text("")
     result = run_cli(root, "run", "other", "--instance", "7", **INSTANCE)
     assert result.returncode != 0 and "example-7 already uses instance 7" in result.stderr
+    assert "stop it with: openadkit stop --instance 7" in result.stderr
     assert not any("up" in row["args"] for row in recorded(calls))
     assert run_cli(root, "run", "other", "--instance", "8", **INSTANCE).returncode == 0
 
@@ -1116,18 +1123,55 @@ def test_an_instance_never_replaces_another_kits_instance(tmp_path):
     assert not any("up" in row["args"] for row in recorded(calls))
 
 
-def test_live_commands_reach_an_instance_by_its_number(tmp_path):
+def test_live_commands_reach_an_instance_by_its_number_and_the_host_deployment_without_one(tmp_path):
     root, _ = runtime_tree(tmp_path)
     fake_docker(tmp_path, services=("app",))
     assert run_cli(root, "run", "example", "--instance", "7", **INSTANCE).returncode == 0
     calls = fake_docker(tmp_path, projects=["openadkit-example", "openadkit-example-7"])
+    result = run_cli(root, "status")
+    assert result.returncode == 0 and "== example\n" in result.stdout and "== example-7\n" in result.stdout
+    for option, project in (([], "openadkit-example"), (["--instance", "7"], "openadkit-example-7")):
+        calls.write_text("")
+        assert run_cli(root, "logs", *option).returncode == 0
+        assert recorded(calls)[-1]["args"][:4] == ["compose", "--project-name", project, "logs"]
+    # stop without --instance leaves the instance running.
     calls.write_text("")
-    result = run_cli(root, "logs")
-    assert result.returncode != 0 and "choose one with --role or --instance" in result.stderr
-    assert run_cli(root, "logs", "--instance", "7").returncode == 0
-    assert recorded(calls)[-1]["args"][:4] == ["compose", "--project-name", "openadkit-example-7", "logs"]
+    assert run_cli(root, "stop").returncode == 0
+    assert [row["args"][2] for row in recorded(calls) if "down" in row["args"]] == ["openadkit-example"]
+    # With only an instance here, a command without --instance names it rather than pick it.
+    calls = fake_docker(tmp_path, projects=["openadkit-example-7"])
+    calls.write_text("")
+    for operation, code, stream in (("logs", 1, "stderr"), ("stop", 0, "stdout")):
+        result = run_cli(root, operation)
+        assert result.returncode == code
+        assert "nothing runs on the host network; instances here: 7; choose one with --instance" in getattr(
+            result, stream)
+    assert not any("down" in row["args"] for row in recorded(calls))
     assert run_cli(root, "stop", "--instance", "7").returncode == 0
     assert [row["args"][2] for row in recorded(calls) if "down" in row["args"]] == ["openadkit-example-7"]
+
+
+def test_status_names_the_instance_that_left_stopped_containers(tmp_path):
+    root, _ = runtime_tree(tmp_path)
+    fake_docker(tmp_path, services=("app",))
+    assert run_cli(root, "run", "example", "--instance", "7", **INSTANCE).returncode == 0
+    fake_docker(tmp_path, stopped=["openadkit-example", "openadkit-example-7"])
+    result = run_cli(root, "status")
+    assert result.returncode == 0, result.stderr
+    # Plain stop removes what is left on the host network, and not the instance.
+    assert "remove the stopped containers with: openadkit stop; openadkit stop --instance 7\n" in result.stdout
+
+
+def test_config_and_validate_resolve_a_deployment_as_an_instance(tmp_path):
+    root, _ = runtime_tree(tmp_path)
+    calls = fake_docker(tmp_path)
+    assert run_cli(root, "config", "example", "--instance", "7", **INSTANCE).returncode == 0
+    config = next(row["args"] for row in recorded(calls) if row["args"][-3:] == ["config", "--format", "json"]
+                  and any(argument.endswith("openadkit-example-7.compose.json") for argument in row["args"]))
+    assert config[:3] == ["compose", "--project-name", "openadkit-example-7"]
+    result = run_cli(root, "validate", "example", "--instance", "7", **INSTANCE,
+                     FAKE_SERVICE_FIELDS=json.dumps({"acme": {"ports": [{"target": 80}]}}))
+    assert result.returncode != 0 and "cannot publish ports: acme" in result.stderr
 
 
 def test_a_service_that_fails_after_start_is_named_with_the_instance_option(monkeypatch):
@@ -1380,7 +1424,7 @@ def test_only_a_marker_naming_the_current_source_is_current(tmp_path):
     assert cli_data.is_outdated(target, resource) is False
 
 
-@pytest.mark.parametrize("live", ["project", "container"])
+@pytest.mark.parametrize("live", ["project", "instance", "container"])
 def test_forced_fetch_refuses_data_in_use(tmp_path, live):
     root, _ = runtime_tree(tmp_path, document=manifest(data=[files_resource(tmp_path)]))
     target = tmp_path / "home/data/map"
@@ -1389,13 +1433,20 @@ def test_forced_fetch_refuses_data_in_use(tmp_path, live):
     (target / "required.txt").write_text("keep")
     if live == "project":
         fake_docker(tmp_path, projects=["openadkit-example"])
+    elif live == "instance":
+        state = tmp_path / "home/.local/state/openadkit/runs/openadkit-example-7.json"
+        state.parent.mkdir(parents=True)
+        state.write_text(json.dumps({"schemaVersion": 1, "deployment": "example", "instance": 7}))
+        fake_docker(tmp_path, projects=["openadkit-example-7"])
     else:
         container = {"Id": "abc", "Name": "/other", "State": {"Status": "running"},
                      "Mounts": [{"Type": "bind", "Source": str(target)}]}
         fake_docker(tmp_path, projects=["openadkit-other"], containers=[container])
     result = run_cli(root, "fetch", "example", "--force")
     assert result.returncode != 0
-    assert ("example is running" if live == "project" else "is in use") in result.stderr
+    assert {"project": "example is running; stop it before deleting data: openadkit stop",
+            "instance": "example is running; stop it before deleting data: openadkit stop --instance 7",
+            "container": "is in use"}[live] in result.stderr
     assert (target / "required.txt").read_text() == "keep"
 
 
@@ -1634,7 +1685,10 @@ def test_restart_recreates_what_run_started_with_the_current_settings(tmp_path):
          "Mounts": [{"Destination": "/openadkit/config/base"}]},
         {"Id": "b", "Config": {"Labels": {"com.docker.compose.service": "acme"}},
          "Mounts": [{"Destination": "/openadkit/overlay_ws"}]},
-        {"Id": "c", "Config": {"Labels": {"com.docker.compose.service": "carla"}}, "Mounts": []},
+        # Compose's label for a service in another's namespace never matches config --hash: what run
+        # started it with is the reference.
+        {"Id": "c", "Config": {"Labels": {"com.docker.compose.service": "carla",
+                                          "com.docker.compose.config-hash": "resolved"}}, "Mounts": []},
         # In planning's process namespace, which ends when planning is recreated.
         {"Id": "d", "Config": {"Labels": {"com.docker.compose.service": "bridge"}}, "Mounts": [],
          "HostConfig": {"PidMode": "container:a"}},
@@ -1667,6 +1721,9 @@ def test_restart_recreates_what_run_started_with_the_current_settings(tmp_path):
     # A settings change recreates the services it changes, here one without config.
     services, output = recreated(FAKE_CHANGED="carla")
     assert services == ["acme", "bridge", "carla", "planning", "relay"] and "kept running" not in output
+    # The restart recorded what it started carla with, so the same settings change nothing again.
+    services, output = recreated(FAKE_CHANGED="carla")
+    assert services == ["acme", "bridge", "planning", "relay"] and "kept running: carla" in output
     calls.write_text("")
     assert run_cli(root, "restart", "acme", directory=tmp_path).returncode == 0
     up = next(row["args"] for row in recorded(calls) if "up" in row["args"])

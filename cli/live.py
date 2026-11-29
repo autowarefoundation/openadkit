@@ -18,6 +18,7 @@ from compose import (
     ROS_SHELL,
     SHELL_SETUP,
     docker,
+    instance_of,
     live_projects,
     print_command,
     read_run_state,
@@ -64,24 +65,26 @@ def format_autoware_state(state: dict[str, Any]) -> list[str]:
 
 
 # The running stack is found from Docker, not from a kit: any directory and
-# any release's CLI reach it. run allows one deployment per host, so the live
-# projects are all its own: its single-host project, or the roles of it that
-# run here; or copies run with --instance, each in a network of its own.
-def _select(projects: list[str], role: str | None, instance: int | None) -> list[str]:
+# any release's CLI reach it. run allows one deployment per host on the host
+# network, so its live projects are all its own: its single-host project, or
+# the roles of it that run here. Copies run with --instance, each in a network
+# of its own, go by their number: a command without one never acts on them.
+def _select(projects: list[str], role: str | None, instance: int | None, every: bool) -> list[str]:
+    if not every:
+        projects = [name for name in projects if instance_of(name) == instance]
     if role is not None:
         projects = [name for name in projects if name.endswith(f"_{role}")]
-    if instance is not None:
-        projects = [name for name in projects if (read_run_state(name) or {}).get("instance") == instance]
     return projects
 
 
-def running_projects(role: str | None = None, instance: int | None = None) -> list[str]:
-    return _select(sorted(live_projects()), role, instance)
+def running_projects(role: str | None = None, instance: int | None = None, *, every: bool = False) -> list[str]:
+    """Live projects on the host network, or instance `instance`'s; with `every`, instances too."""
+    return _select(sorted(live_projects()), role, instance, every)
 
 
-def stopped_projects(role: str | None = None, instance: int | None = None) -> list[str]:
+def stopped_projects(role: str | None = None, instance: int | None = None, *, every: bool = False) -> list[str]:
     """Projects whose containers are left but none runs; stop removes them."""
-    return _select(sorted(stopped_project_files()), role, instance)
+    return _select(sorted(stopped_project_files()), role, instance, every)
 
 
 def display_name(project: str) -> str:
@@ -91,7 +94,14 @@ def display_name(project: str) -> str:
 def not_running(role: str | None, instance: int | None = None) -> str:
     if instance is not None:
         return f"instance {instance} is not running here"
-    return f"role {role} is not running here" if role else "nothing is running"
+    if role is not None:
+        return f"role {role} is not running here"
+    instances = sorted({number for project in live_projects() | set(stopped_project_files())
+                        if (number := instance_of(project)) is not None})
+    if instances:
+        return (f"nothing runs on the host network; instances here: {', '.join(map(str, instances))}; "
+                "choose one with --instance")
+    return "nothing is running"
 
 
 def running_project(role: str | None, instance: int | None = None, *, stopped: bool = False) -> str:
@@ -102,7 +112,7 @@ def running_project(role: str | None, instance: int | None = None, *, stopped: b
         raise OpenADKitError(not_running(role, instance))
     if len(projects) > 1:
         names = ", ".join(display_name(project) for project in projects)
-        raise OpenADKitError(f"{names} run here; choose one with --role or --instance")
+        raise OpenADKitError(f"{names} run here; choose one with --role")
     return projects[0]
 
 

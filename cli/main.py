@@ -445,7 +445,8 @@ def print_run_next_steps(deployment, services: set[str], selection: Selection) -
             f"{deployment.host_settings})"
         )
     if selection.instance is not None:
-        print(f"instance: {selection.instance}, in a network of its own, without the visualizer")
+        network = deployment.project_name(None, selection.instance)
+        print(f"instance: {selection.instance}, in its own network {network}, without the visualizer")
     output = selection.environment.get("OUTPUT_HOST_PATH")
     if output:
         print(f"output: {output}")
@@ -455,10 +456,13 @@ def print_run_next_steps(deployment, services: set[str], selection: Selection) -
 ROLE_HELP = "role from this deployment's manifest (omit for single host; experimental)"
 LIVE_ROLE_HELP = "role to act on when several roles run on this host (experimental)"
 INSTANCE_HELP = (
-    "run a copy of the deployment as instance N, in a network of its own and without the visualizer, "
+    "instance N: a copy of the deployment in a network of its own, without the visualizer, "
     "beside other deployments (experimental)"
 )
-LIVE_INSTANCE_HELP = "instance to act on, by the number run started it with (experimental)"
+LIVE_INSTANCE_HELP = (
+    "instance to act on, by the number run started it with; without it, the deployment on the host network "
+    "(experimental)"
+)
 VERBOSE_HELP = "print the docker commands it runs, status queries aside (or set OPENADKIT_VERBOSE=1)"
 
 
@@ -485,6 +489,7 @@ def selection_arguments(parser: argparse.ArgumentParser) -> None:
         help="run in GPU mode, for a deployment with an optional one (one that requires a GPU always uses it)",
     )
     parser.add_argument("--role", metavar="ROLE", help=ROLE_HELP)
+    parser.add_argument("--instance", type=int, metavar="N", help=INSTANCE_HELP)
     parser.add_argument(
         "--ws", metavar="PATH",
         help="mount this built workspace as the overlay, for a deployment without its own",
@@ -507,7 +512,6 @@ def fetch_arguments(parser: argparse.ArgumentParser) -> None:
 
 def run_arguments(parser: argparse.ArgumentParser) -> None:
     selection_arguments(parser)
-    parser.add_argument("--instance", type=int, metavar="N", help=INSTANCE_HELP)
     parser.add_argument(
         "--no-visualizer", action="store_true", help="start without the visualizer, for hosts nobody watches"
     )
@@ -745,7 +749,7 @@ def run_command(root: Path, catalog: Catalog, deployment: Deployment, args: argp
             raise OpenADKitError(
                 f"{', '.join(live.display_name(project) for project in clashing)} already uses instance "
                 f"{selection.instance} or this instance's name on this host; choose another instance or stop it "
-                "with openadkit stop"
+                f"with: {compose.stop_commands(clashing)}"
             )
     else:
         # Deployments share host networking, fixed container names and the
@@ -755,7 +759,7 @@ def run_command(root: Path, catalog: Catalog, deployment: Deployment, args: argp
         if others:
             raise OpenADKitError(
                 f"{', '.join(live.display_name(project) for project in others)} is already running; "
-                "stop it with openadkit stop before starting this deployment"
+                f"stop it before starting this deployment: {compose.stop_commands(others)}"
             )
         conflict = compose.live_state_conflict(deployment, selection)
         if conflict:
@@ -766,7 +770,7 @@ def run_command(root: Path, catalog: Catalog, deployment: Deployment, args: argp
         if leftover:
             raise OpenADKitError(
                 f"{', '.join(live.display_name(project) for project in leftover)} left stopped containers on this "
-                "host; remove them with openadkit stop before starting this deployment"
+                f"host; remove them before starting this deployment: {compose.stop_commands(leftover)}"
             )
     model = prepare_host(deployment, selection)
     compose.require_local_images(catalog, selection, model, services - skipped)
@@ -781,6 +785,7 @@ def run_command(root: Path, catalog: Catalog, deployment: Deployment, args: argp
         "gpu": selection.gpu,
         "workspace": str(Path(args.ws).expanduser().resolve()) if args.ws else None,
         "skipped": sorted(skipped),
+        "hashes": compose.config_hashes(deployment, selection),
     })
     started = time.monotonic()
     compose.start(deployment, selection, services, skipped)
@@ -852,8 +857,10 @@ def clean_command(root: Path, catalog: Catalog, deployment: Deployment, args: ar
 
 def status_command(args: argparse.Namespace) -> int:
     """status and stop: what runs here, and what a stopped stack left behind."""
-    projects = live.running_projects(args.role, args.instance)
-    stopped = live.stopped_projects(args.role, args.instance)
+    # status lists instances too; stop without --instance leaves them running.
+    every = args.command == "status" and args.instance is None
+    projects = live.running_projects(args.role, args.instance, every=every)
+    stopped = live.stopped_projects(args.role, args.instance, every=every)
     if not projects and not stopped:
         print(live.not_running(args.role, args.instance))
         return 0
@@ -873,9 +880,7 @@ def status_command(args: argparse.Namespace) -> int:
         else:
             live.stop(project)
     if stopped and args.command == "status":
-        # stop without a role also stops what still runs here.
-        role = stopped[0].partition("_")[2] if len(stopped) == 1 else ""
-        print(f"remove the stopped containers with: openadkit stop{f' --role {role}' if role else ''}")
+        print(f"remove the stopped containers with: {compose.stop_commands(stopped)}")
     return 0
 
 
@@ -907,6 +912,7 @@ def restart_command(args: argparse.Namespace) -> int:
     )
     compose.check_overlay_build(deployment, selection, catalog.devel_image(selection.ros_distro))
     running = set(live.running_services(project))
+    hashes = compose.config_hashes(deployment, selection)
     if args.all_services:
         # A service run skipped stays out until it has a container, even a stopped one.
         skipped = set(state["skipped"]) - running
@@ -918,14 +924,19 @@ def restart_command(args: argparse.Namespace) -> int:
         known = compose.render(deployment, selection)
         services = set(live.resolve_services(project, args.services, known))
     else:
-        # What a restart is for: changed config or workspaces, and changed settings.
-        services = set(live.hooked_services(project)) | compose.changed_services(deployment, selection)
+        # What a restart is for: changed config or workspaces, and settings
+        # changed since run or the last restart started a service.
+        started = state.get("hashes") or {}
+        services = set(live.hooked_services(project)) | {
+            service for service in running if hashes.get(service) != started.get(service)}
     if not services:
         raise OpenADKitError(f"{live.display_name(project)} has no service that takes config overrides or an overlay workspace to restart")
     if not args.all_services:
         services |= live.namespace_followers(project, services)
     prepare_host(deployment, selection)
     compose.recreate(deployment, selection, services)
+    state["hashes"] = (state.get("hashes") or {}) | {service: hashes[service] for service in services if service in hashes}
+    compose.write_run_state(project, state)
     print(f"restarted: {', '.join(sorted(services))}")
     kept = sorted(running - services)
     if kept:

@@ -112,7 +112,12 @@ def namespace_file(deployment: Deployment, selection: Selection, command: list[s
     """The Compose file that gives an instance a network and IPC namespace of
     its own, held by one idle service that every other joins: no port, DDS
     traffic or shared memory of the instance meets another project's. Each
-    fixed container name takes the suffix -N."""
+    fixed container name takes the suffix -N.
+
+    The namespace's Docker network is named as the project, and every service
+    goes by its own name there: a container that joins the network, such as a
+    benchmark harness, reaches the instance's services without published ports.
+    DDS stays on loopback, so ROS traffic never leaves the instance."""
     project = deployment.project_name(None, selection.instance)
     if project in _namespace_files:
         return _namespace_files[project]
@@ -128,9 +133,13 @@ def namespace_file(deployment: Deployment, selection: Selection, command: list[s
     if not images:
         raise OpenADKitError(f"{deployment.name} names no image to hold an instance's network")
     joined = f"service:{NAMESPACE_SERVICE}"
-    override: dict[str, Any] = {"services": {
-        NAMESPACE_SERVICE: {"image": images[0], "entrypoint": ["sleep", "infinity"], "init": True, "ipc": "shareable"},
-    }}
+    override: dict[str, Any] = {
+        "services": {NAMESPACE_SERVICE: {
+            "image": images[0], "entrypoint": ["sleep", "infinity"], "init": True, "ipc": "shareable",
+            "networks": {"default": {"aliases": sorted(services)}},
+        }},
+        "networks": {"default": {"name": project}},
+    }
     for name, service in services.items():
         override["services"][name] = {"network_mode": joined, "ipc": joined} | (
             {"container_name": f"{service['container_name']}-{selection.instance}"} if service.get("container_name") else {})
@@ -245,7 +254,7 @@ def other_projects(deployment: Deployment) -> list[str]:
     names = {deployment.project_name(role) for role in (None, *deployment.roles)}
     own = {deployment.project_name(role) for role in (None, *deployment.roles) if _started_here(deployment, role, live)}
     # An instance under one of this deployment's names would be replaced in place.
-    return sorted(project for project in set(live) - own if project in names or not _is_instance(project))
+    return sorted(project for project in set(live) - own if project in names or instance_of(project) is None)
 
 
 def stopped_other_projects(deployment: Deployment, role: str | None) -> list[str]:
@@ -253,11 +262,7 @@ def stopped_other_projects(deployment: Deployment, role: str | None) -> list[str
     stopped = stopped_project_files()
     name = deployment.project_name(role)
     own = {name} if _started_here(deployment, role, stopped) else set()
-    return sorted(project for project in set(stopped) - own if project == name or not _is_instance(project))
-
-
-def _is_instance(project: str) -> bool:
-    return (read_run_state(project) or {}).get("instance") is not None
+    return sorted(project for project in set(stopped) - own if project == name or instance_of(project) is None)
 
 
 def instance_clashes(deployment: Deployment, selection: Selection) -> list[str]:
@@ -269,7 +274,7 @@ def instance_clashes(deployment: Deployment, selection: Selection) -> list[str]:
     projects = _project_files(stopped=True)
     own = deployment.project_name(None, selection.instance)
     clashing = [project for project in projects
-                if project != own and (read_run_state(project) or {}).get("instance") == selection.instance]
+                if project != own and instance_of(project) == selection.instance]
     if own in projects and not _started_here(deployment, None, projects, selection.instance):
         clashing.append(own)
     return sorted(clashing)
@@ -310,9 +315,16 @@ def live_state_conflict(deployment: Deployment, selection: Selection) -> str | N
 
 
 def require_stopped(deployment: Deployment) -> None:
-    """Refuse destructive cleanup while any project of this deployment is live."""
-    if live_roles(deployment):
-        raise OpenADKitError(f"{deployment.name} is running; stop it before deleting data: openadkit stop")
+    """Refuse destructive cleanup while any project of this deployment is live, an instance of it too.
+    Instance 2 of foo is not foo-2, whose project name it has."""
+    names = {deployment.project_name(role) for role in (None, *deployment.roles)}
+    projects = []
+    for project in sorted(live_projects()):
+        state = read_run_state(project) or {}
+        if state.get("deployment") == deployment.name if state.get("instance") is not None else project in names:
+            projects.append(project)
+    if projects:
+        raise OpenADKitError(f"{deployment.name} is running; stop it before deleting data: {stop_commands(projects)}")
 
 
 def require_data_unused(paths: Iterable[Path]) -> None:
@@ -677,25 +689,19 @@ def up(deployment: Deployment, selection: Selection, arguments: list[str]) -> No
     report_overrides(deployment, selection)
 
 
-def changed_services(deployment: Deployment, selection: Selection) -> set[str]:
-    """Running services whose Compose model differs from the current one, as
-    after a settings change: Compose labels each container with its hash."""
-    current = dict(
+def config_hashes(deployment: Deployment, selection: Selection) -> dict[str, str]:
+    """Each service's digest of its Compose model, which a settings change changes.
+
+    run and restart record what they started each service with. Compose's own
+    container label hashes a service that joins another's namespace (pid, or
+    an instance's network and IPC) with that container's id, so it never
+    matches this digest.
+    """
+    return dict(
         line.split(maxsplit=1)
         for line in run_compose(deployment, selection, ["config", "--hash", "*"]).stdout.splitlines()
         if len(line.split()) == 2
     )
-    ids = run_compose(deployment, selection, ["ps", "--quiet"]).stdout.split()
-    if not ids:
-        return set()
-    result = docker(
-        ["docker", "inspect", "--format",
-         '{{index .Config.Labels "com.docker.compose.service"}} '
-         '{{index .Config.Labels "com.docker.compose.config-hash"}}', *ids],
-        trace=False,
-    )
-    running = dict(line.split(maxsplit=1) for line in result.stdout.splitlines() if len(line.split()) == 2)
-    return {service for service, digest in running.items() if current.get(service) != digest}
 
 
 # What run started, by Compose project, so restart can recreate it from any
@@ -716,6 +722,22 @@ def read_run_state(project: str) -> dict[str, Any] | None:
     except (OSError, ValueError):
         return None
     return state if isinstance(state, dict) and state.get("schemaVersion") == 1 else None
+
+
+def instance_of(project: str) -> int | None:
+    """The number of a project run started with --instance; None for one on the host network."""
+    return (read_run_state(project) or {}).get("instance")
+
+
+def stop_commands(projects: Iterable[str]) -> str:
+    """The stops that remove these projects and nothing else: plain stop
+    leaves instances running, and stops every role on the host network."""
+    commands = []
+    for project in projects:
+        instance, role = instance_of(project), project.partition("_")[2]
+        option = f" --instance {instance}" if instance is not None else f" --role {role}" if role else ""
+        commands.append(f"openadkit stop{option}")
+    return "; ".join(dict.fromkeys(commands))
 
 
 def remove_run_state(project: str) -> None:

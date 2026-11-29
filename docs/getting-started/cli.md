@@ -52,8 +52,13 @@ returns once the deployment is ready.
   a network and IPC namespace of its own, so its ports, DDS traffic and shared
   memory never meet another deployment's, and has its own Compose project,
   container names (suffix `-N`) and `results/N/`. It starts without the
-  visualizer. The live commands take the same option to pick an instance:
-  `openadkit stop --instance 7`.
+  visualizer. Its Docker network is named `openadkit-<deployment>-<N>`, as
+  `run` prints: a container started there, such as a test harness
+  (`docker run --network openadkit-planning-simulation-7 ...`), reaches each of
+  the instance's services by its service name, while DDS stays inside the
+  instance. The live commands take the same option to pick an instance:
+  `openadkit stop --instance 7`; without it they act on the deployment on the
+  host network, so `openadkit stop` leaves instances running.
 
 Every run writes `results/run.json` in the deployment's output directory: what
 it started, how long it took to be ready and, with `--verify`, the step's
@@ -166,7 +171,7 @@ selection as `run`: `openadkit validate logging-simulation --gpu --data`
 includes the CenterPoint models.
 
 `config` prints a deployment's resolved Compose model as JSON, with `validate`'s
-`--ros-distro`, `--gpu`, `--role` and `--ws`;
+`--ros-distro`, `--gpu`, `--role`, `--instance` and `--ws`;
 [AutoSD](../platforms/autosd.md) builds on it.
 
 ## Settings

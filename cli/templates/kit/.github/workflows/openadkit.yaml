@@ -1,0 +1,41 @@
+# Validates, builds and runs this kit on GitHub's hosted runners. GitHub runs
+# workflows only from the root of a repository, so keep the kit there.
+name: openadkit
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The runner's Compose is older than the 5.0 the CLI needs.
+      - uses: docker/setup-compose-action@54042514f505b273907334ae2b9cdbb9a0213c1a # v2.4.0
+        with:
+          version: latest
+
+      # The latest CLI hands each command to the release the kit's extends pins.
+      - name: Install the Open AD Kit CLI
+        run: |
+          curl -fsSL https://github.com/autowarefoundation/openadkit/releases/latest/download/openadkit | bash -s -- install
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      # With several deployments, run takes the name of each.
+      - name: Validate, build and run the kit
+        run: |
+          openadkit validate
+          openadkit build
+          {{start}}
+
+      - name: Show the service logs
+        if: failure()
+        run: openadkit logs

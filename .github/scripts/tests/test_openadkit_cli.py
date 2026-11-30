@@ -1979,10 +1979,14 @@ def test_new_makes_a_kit_that_extends_this_open_ad_kit(tmp_path, installed):
     assert manifest["deployments"] == {"my-kit-example": {"base": "example"}} and manifest["externalImages"] == {}
     assert "my-kit-example, which runs example with the kit's files on top" in result.stdout
     # The kit's files are at its root; the deployment's own have their directory.
+    # Only a kit that pins a release gets CI, which installs that release.
     assert sorted(str(path.relative_to(kit)) for path in kit.rglob("*") if path.is_file()) == [
+        *([".github/workflows/openadkit.yaml"] if installed else []),
         ".gitignore", "README.md", "config/autoware/README.md", "deployments/my-kit-example/settings.env",
         "openadkit.json", "overlay_ws/src/README.md", "settings.env",
     ]
+    if installed:
+        assert "          openadkit run\n" in (kit / ".github/workflows/openadkit.yaml").read_text()
     assert "{{" not in "".join(str(path) + path.read_text() for path in kit.rglob("*") if path.is_file())
     if not installed:
         loaded = cli_catalog.load_catalog(kit)
@@ -1990,6 +1994,18 @@ def test_new_makes_a_kit_that_extends_this_open_ad_kit(tmp_path, installed):
         deployment = cli_catalog.get_deployment(kit, loaded, "my-kit-example")
         # Without a Compose file of its own it runs its base's.
         assert deployment.base.name == "example" and deployment.compose_files(False) == deployment.base.compose_files(False)
+
+
+def test_new_kit_ci_does_not_run_a_base_that_needs_a_gpu(tmp_path):
+    document = manifest()
+    document["requirements"]["gpu"] = "required"
+    root, _ = runtime_tree(tmp_path, release=True, document=document)
+    (tmp_path / "oak/releases").mkdir(parents=True)
+    (tmp_path / "oak/releases/openadkit-v1.2.3").symlink_to(root)
+    result = run_cli(root, "new", "my-kit", "--base", "example", directory=tmp_path, OPENADKIT_HOME=str(tmp_path / "oak"))
+    assert result.returncode == 0, result.stderr
+    workflow = (tmp_path / "my-kit/.github/workflows/openadkit.yaml").read_text()
+    assert "          # example needs a GPU runner for: openadkit run\n" in workflow
 
 
 def test_new_makes_a_kit_inside_a_checkout_relative_to_it(tmp_path):

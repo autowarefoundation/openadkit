@@ -281,6 +281,13 @@ Your kit's acceptance checks run where CI runs its own:
   runs the command in that running service, and without `command` the step
   waits for the service to exit and takes its exit code.
 
+A kit made from an installed release runs both on GitHub Actions:
+`.github/workflows/openadkit.yaml` validates, builds and runs it on each pull
+request and push to `main`. GitHub runs workflows only from a repository's
+root, so keep the kit there. With several deployments, the workflow's `run`
+needs the name of each. Hosted runners have no GPU, so for a base that needs one the workflow
+only validates and builds; running it takes a GPU runner of your own.
+
 Every release runs both checks on the
 [example kit](../releases/evidence.md#cells-and-levels), which uses every
 extension point. That shows the extension points work on the build; it does

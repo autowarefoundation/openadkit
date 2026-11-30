@@ -100,8 +100,11 @@ def create_kit(root: Path, catalog: Catalog, name: str, base: str, destination: 
     else:
         extends = str(root.resolve())
     command, purpose = first_run(root, catalog, base)
+    # Hosted runners have no GPU: the kit's CI only validates and builds a base that needs one.
+    gpu_only = get_deployment(root, catalog, base).requirements["gpu"] == "required"
     values = {"name": name, "base": base, "extends": extends, "version": catalog.version or "(a source checkout)",
-              "run": f"{command:<32} # {purpose}"}
+              "run": f"{command:<32} # {purpose}",
+              "start": f"# {base} needs a GPU runner for: {command}" if gpu_only else command}
 
     def fill(text: str) -> str:
         for key, value in values.items():
@@ -110,7 +113,11 @@ def create_kit(root: Path, catalog: Catalog, name: str, base: str, destination: 
 
     # The template names the first deployment's directory after the kit and its base.
     for source in sorted(KIT_TEMPLATE.rglob("*")):
-        output = target / fill(str(source.relative_to(KIT_TEMPLATE)))
+        relative = source.relative_to(KIT_TEMPLATE)
+        # CI installs the release a kit pins; a kit on a path pins none.
+        if relative.parts[0] == ".github" and not VERSION_RE.fullmatch(extends):
+            continue
+        output = target / fill(str(relative))
         if source.is_dir():
             output.mkdir(parents=True, exist_ok=True)
             continue

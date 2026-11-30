@@ -11,7 +11,8 @@ PINNED = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
 def test_actions_are_pinned_by_commit_with_their_version():
     # A tag can move to another commit; a commit cannot. The comment is what
     # Dependabot reads to raise the pin, and what a reader sees.
-    files = [*(ROOT / ".github/workflows").glob("*.yaml"), *(ROOT / ".github/actions").glob("*/action.yaml")]
+    files = [*(ROOT / ".github/workflows").glob("*.yaml"), *(ROOT / ".github/actions").glob("*/action.yaml"),
+             *(ROOT / "cli/templates/kit/.github/workflows").glob("*.yaml")]
     assert files
     loose = []
     for path in sorted(files):

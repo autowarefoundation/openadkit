@@ -557,6 +557,13 @@ def logs_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--follow", action="store_true", help="stream logs, from each service's last 100 lines")
 
 
+def stop_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--all", action="store_true", dest="all_projects",
+        help="stop every deployment here, instances included (experimental)",
+    )
+
+
 def restart_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "services", nargs="*", metavar="SERVICE",
@@ -777,7 +784,7 @@ def run_command(root: Path, catalog: Catalog, deployment: Deployment, args: argp
         print(f"already running: {deployment.name}{selection.selector}; updating it in place")
     model = prepare_host(deployment, selection)
     compose.require_local_images(catalog, selection, model, services - skipped)
-    compose.write_run_state(project_name, {
+    state = {
         "schemaVersion": 1,
         "cli": str(root_path()),
         "kit": str(root) if catalog.kind == "kit" else None,
@@ -788,10 +795,13 @@ def run_command(root: Path, catalog: Catalog, deployment: Deployment, args: argp
         "gpu": selection.gpu,
         "workspace": str(Path(args.ws).expanduser().resolve()) if args.ws else None,
         "skipped": sorted(skipped),
-        "hashes": compose.config_hashes(deployment, selection),
-    })
+    }
+    compose.write_run_state(project_name, state)
+    hashes = compose.config_hashes(deployment, selection)
     started = time.monotonic()
     compose.start(deployment, selection, services, skipped)
+    # What restart compares settings with, once every service runs with them.
+    compose.write_run_state(project_name, state | {"hashes": hashes})
     run_report = compose.run_report(deployment, selection, catalog, model, started)
     compose.write_run_report(selection, run_report)
     print_run_next_steps(deployment, services - skipped, selection)
@@ -860,12 +870,15 @@ def clean_command(root: Path, catalog: Catalog, deployment: Deployment, args: ar
 
 def status_command(args: argparse.Namespace) -> int:
     """status and stop: what runs here, and what a stopped stack left behind."""
-    # status lists instances too; stop without --instance leaves them running.
-    every = args.command == "status" and args.instance is None
+    every = getattr(args, "all_projects", False)
+    if every and (args.role or args.instance is not None):
+        raise UsageError("stop --all stops every deployment here; it takes no --role or --instance")
+    # status lists instances too; stop leaves them running unless named, or with --all.
+    every = every or (args.command == "status" and args.instance is None)
     projects = live.running_projects(args.role, args.instance, every=every)
     stopped = live.stopped_projects(args.role, args.instance, every=every)
     if not projects and not stopped:
-        print(live.not_running(args.role, args.instance))
+        print(live.not_running(args.role, args.instance, stop=args.command == "stop"))
         return 0
     several = len(projects) + len(stopped) > 1
     for project in projects:
@@ -1003,7 +1016,7 @@ COMMANDS = {
     "record": Command(
         "live", "record topics of the running deployment into a bag on the host", record_command, record_arguments
     ),
-    "stop": Command("live", "stop and remove the running deployment", status_command),
+    "stop": Command("live", "stop and remove the running deployment", status_command, stop_arguments),
 }
 
 # These act on a kit, so they run with the CLI of the release it pins and

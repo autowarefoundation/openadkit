@@ -51,14 +51,18 @@ returns once the deployment is ready.
   deployments, for example parallel test runs on one host. Instance `N` runs in
   a network and IPC namespace of its own, so its ports, DDS traffic and shared
   memory never meet another deployment's, and has its own Compose project,
-  container names (suffix `-N`) and `results/N/`. It starts without the
+  container names (suffix `-N`) and `results-N/`. It starts without the
   visualizer. Its Docker network is named `openadkit-<deployment>-<N>`, as
   `run` prints: a container started there, such as a test harness
   (`docker run --network openadkit-planning-simulation-7 ...`), reaches each of
-  the instance's services by its service name, while DDS stays inside the
-  instance. The live commands take the same option to pick an instance:
+  the instance's services by its service name. ROS traffic stays on the
+  instance's loopback, so a tool that needs its topics joins the instance's
+  namespace instead
+  (`docker run --network container:openadkit-planning-simulation-7-namespace-1 ...`).
+  The live commands take the same option to pick an instance:
   `openadkit stop --instance 7`; without it they act on the deployment on the
-  host network, so `openadkit stop` leaves instances running.
+  host network, so `openadkit stop` leaves instances running, and
+  `openadkit stop --all` stops everything.
 
 Every run writes `results/run.json` in the deployment's output directory: what
 it started, how long it took to be ready and, with `--verify`, the step's
@@ -84,6 +88,9 @@ openadkit stop
 These act on the deployment running on this host, from any directory, so they
 take no deployment name. With several roles of a split-host deployment on one
 host, see [Lifecycle Notes](../deployments/split-host.md#lifecycle-notes).
+
+With instances here, they act on the deployment on the host network, and
+`--instance N` picks instance `N`; `status` lists them all.
 
 `status` and `stop` also see a deployment whose containers have all stopped,
 after a failed start or a restart of Docker. Its containers stay, with their
@@ -279,10 +286,10 @@ instead.
 ## Uninstall
 
 Stop running deployments first; `uninstall` refuses while any is running,
-because it removes the launcher that `openadkit stop` needs.
+instances included, because it removes the launcher that `openadkit stop` needs.
 
 ```bash
-openadkit stop
+openadkit stop --all
 openadkit uninstall          # keep previously installed versions
 openadkit uninstall --all    # remove kept versions too
 ```

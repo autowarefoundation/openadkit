@@ -175,9 +175,10 @@ def _injections(
     # settings.env defaults OUTPUT_HOST_PATH to this directory.
     injections = {
         "ROS_DISTRO": distro,
-        # Where run.json goes too; an instance keeps its own.
-        "OPENADKIT_RESULTS_DIR": str(deployment.output_directory / "results" / (
-            str(instance) if instance is not None else "")),
+        # Where run.json goes too. An instance keeps its own beside it, not in
+        # it: Scenario Simulation's verdict reads every result below its own.
+        "OPENADKIT_RESULTS_DIR": str(deployment.output_directory / (
+            "results" if instance is None else f"results-{instance}")),
         # The deployments' data paths build on it (settings.env).
         "OPENADKIT_DATA_DIR": str(data_root()),
         **host_user_environment(),

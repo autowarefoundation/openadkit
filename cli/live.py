@@ -18,8 +18,8 @@ from compose import (
     ROS_SHELL,
     SHELL_SETUP,
     docker,
-    instance_of,
-    live_projects,
+    instance_numbers,
+    live_project_files,
     print_command,
     read_run_state,
     remove_run_state,
@@ -69,38 +69,35 @@ def format_autoware_state(state: dict[str, Any]) -> list[str]:
 # network, so its live projects are all its own: its single-host project, or
 # the roles of it that run here. Copies run with --instance, each in a network
 # of its own, go by their number: a command without one never acts on them.
-def _select(projects: list[str], role: str | None, instance: int | None, every: bool) -> list[str]:
-    if not every:
-        projects = [name for name in projects if instance_of(name) == instance]
-    if role is not None:
-        projects = [name for name in projects if name.endswith(f"_{role}")]
-    return projects
+def _select(projects: dict[str, list[str]], role: str | None, instance: int | None, every: bool) -> list[str]:
+    instances = instance_numbers(projects)
+    names = sorted(projects if every else (name for name in projects if instances.get(name) == instance))
+    return [name for name in names if role is None or name.endswith(f"_{role}")]
 
 
 def running_projects(role: str | None = None, instance: int | None = None, *, every: bool = False) -> list[str]:
     """Live projects on the host network, or instance `instance`'s; with `every`, instances too."""
-    return _select(sorted(live_projects()), role, instance, every)
+    return _select(live_project_files(), role, instance, every)
 
 
 def stopped_projects(role: str | None = None, instance: int | None = None, *, every: bool = False) -> list[str]:
     """Projects whose containers are left but none runs; stop removes them."""
-    return _select(sorted(stopped_project_files()), role, instance, every)
+    return _select(stopped_project_files(), role, instance, every)
 
 
 def display_name(project: str) -> str:
     return project[len(PROJECT_PREFIX):]
 
 
-def not_running(role: str | None, instance: int | None = None) -> str:
+def not_running(role: str | None, instance: int | None = None, *, stop: bool = False) -> str:
     if instance is not None:
         return f"instance {instance} is not running here"
     if role is not None:
         return f"role {role} is not running here"
-    instances = sorted({number for project in live_projects() | set(stopped_project_files())
-                        if (number := instance_of(project)) is not None})
+    instances = sorted(set(instance_numbers().values()))
     if instances:
         return (f"nothing runs on the host network; instances here: {', '.join(map(str, instances))}; "
-                "choose one with --instance")
+                f"choose one with --instance{', or stop them all with --all' if stop else ''}")
     return "nothing is running"
 
 

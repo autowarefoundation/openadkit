@@ -55,7 +55,8 @@ _openadkit() {
         build) options="--ros-distro --verbose --help" ;;
         new) options="--base --verbose --help" ;;
         clean) options="--yes --verbose --help" ;;
-        status | stop | shell) options="--role --instance --verbose --help" ;;
+        status | shell) options="--role --instance --verbose --help" ;;
+        stop) options="--role --instance --all --verbose --help" ;;
         restart) options="--role --instance --all --verbose --help" ;;
         logs) options="--role --instance --follow --verbose --help" ;;
         record) options="--role --instance --all --output --verbose --help" ;;

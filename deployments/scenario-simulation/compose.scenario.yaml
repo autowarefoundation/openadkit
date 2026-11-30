@@ -55,6 +55,8 @@ services:
       - ${OUTPUT_HOST_PATH}:${OUTPUT_DIRECTORY}
       - ${SCENARIO_HOST_PATH}:/scenarios:ro
       - ${MAP_PATH}:/autoware_map:ro
+      # A kit's vehicle description, which this image does not hold.
+      - ${OPENADKIT_OVERLAY_WS:?set by the openadkit CLI}:/openadkit/overlay_ws:ro
     command:
       - bash
       - -lc
@@ -99,6 +101,14 @@ services:
         # The interfaces scenario_test_runner engages Autoware through.
         wait_for_service /api/external/set/engage
         wait_for_service /api/operation_mode/change_to_autonomous
+
+        # The runner reads the vehicle's dimensions and simulator model from
+        # its description package. Only that package of the workspace joins
+        # this image's: the workspace is built for the Autoware images.
+        description="/openadkit/overlay_ws/install/$${VEHICLE_MODEL}_description"
+        if [ -d "$$description" ]; then
+          export AMENT_PREFIX_PATH="$$description:$$AMENT_PREFIX_PATH"
+        fi
 
         set -- "$$SCENARIO"
         if [ -z "$$1" ]; then

@@ -37,6 +37,7 @@ from manifest import (
     NAME_RE,
     VERSION_RE,
     OpenADKitError,
+    Unsupported,
     UsageError,
     load_json,
     require_string,
@@ -71,15 +72,18 @@ def read_extends(kit_root: Path) -> str:
     return require_string(load_json(kit_root / "openadkit.json").get("extends"), "extends")
 
 
-def first_run(root: Path, catalog: Catalog, base: str) -> tuple[str, str]:
-    """The command a new kit on base starts with, and what it does: the base's verify step if it has one."""
+def first_run(root: Path, catalog: Catalog, name: str) -> tuple[str, str]:
+    """The command a new kit named name starts with, and what it does: its
+    first deployment, with the base's verify step if it has one."""
+    base = next(iter(catalog.deployments))
     if get_deployment(root, catalog, base).verify:
-        return "openadkit run --verify", "start, wait until ready, run the base's verify step"
-    return "openadkit run", "start and wait until ready"
+        return f"openadkit run {name}-{base} --verify", "start, wait until ready, run the base's verify step"
+    return f"openadkit run {name}-{base}", "start and wait until ready"
 
 
-def create_kit(root: Path, catalog: Catalog, name: str, base: str, destination: Path) -> Path:
-    """A kit named name in destination, on top of base, from cli/templates/kit.
+def create_kit(root: Path, catalog: Catalog, name: str, destination: Path) -> Path:
+    """A kit named name in destination, from cli/templates/kit: a deployment on
+    each deployment of this Open AD Kit, and the packages of a vehicle of its own.
 
     An installed release is extended by its version, so the kit follows that
     install; anything else by its path, relative when the kit is inside it.
@@ -88,8 +92,6 @@ def create_kit(root: Path, catalog: Catalog, name: str, base: str, destination: 
         raise OpenADKitError("run openadkit new outside a kit: a kit extends an Open AD Kit, not another kit")
     if not NAME_RE.fullmatch(name):
         raise OpenADKitError(f"invalid kit name {name}: use lowercase letters, digits and -")
-    if base not in catalog.deployments:
-        raise OpenADKitError(f"{base} is not a deployment of this Open AD Kit; available: {available_deployments(catalog)}")
     target = destination.resolve() / name
     if target.exists() or target.is_symlink():
         raise OpenADKitError(f"{target} already exists")
@@ -99,23 +101,26 @@ def create_kit(root: Path, catalog: Catalog, name: str, base: str, destination: 
         extends = os.path.relpath(root.resolve(), target)
     else:
         extends = str(root.resolve())
-    command, purpose = first_run(root, catalog, base)
-    values = {"name": name, "base": base, "extends": extends, "version": catalog.version or "(a source checkout)",
-              "run": f"{command:<32} # {purpose}"}
+    command, purpose = first_run(root, catalog, name)
+    values = {
+        "name": name, "extends": extends,
+        "version": catalog.version or "(a source checkout)", "run": f"{command:<32} # {purpose}",
+        "first": f"{name}-{next(iter(catalog.deployments))}",
+        "deployments": ",\n".join(f'    "{name}-{base}": {{ "base": "{base}" }}' for base in catalog.deployments),
+    }
 
-    def fill(text: str) -> str:
-        for key, value in values.items():
+    def fill(text: str, base: str) -> str:
+        for key, value in (values | {"base": base}).items():
             text = text.replace("{{" + key + "}}", value)
         return text
 
-    # The template names the first deployment's directory after the kit and its base.
-    for source in sorted(KIT_TEMPLATE.rglob("*")):
-        output = target / fill(str(source.relative_to(KIT_TEMPLATE)))
-        if source.is_dir():
-            output.mkdir(parents=True, exist_ok=True)
-            continue
-        output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(fill(source.read_text(encoding="utf-8")), encoding="utf-8")
+    for source in sorted(path for path in KIT_TEMPLATE.rglob("*") if path.is_file()):
+        relative = str(source.relative_to(KIT_TEMPLATE))
+        # What the template holds under deployments/{{name}}-{{base}} is written for each deployment.
+        for base in catalog.deployments if "{{base}}" in relative else [""]:
+            output = target / fill(relative, base)
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(fill(source.read_text(encoding="utf-8"), base), encoding="utf-8")
     return target
 
 
@@ -531,10 +536,6 @@ def build_arguments(parser: argparse.ArgumentParser) -> None:
 
 def new_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("name", metavar="NAME", help="the kit's name and directory, created here")
-    parser.add_argument(
-        "--base", default="planning-simulation", metavar="DEPLOYMENT",
-        help="the deployment the kit builds on (default: planning-simulation)",
-    )
 
 
 def clean_arguments(parser: argparse.ArgumentParser) -> None:
@@ -586,10 +587,11 @@ def version_command(root: Path, catalog: Catalog, args: argparse.Namespace) -> i
 
 
 def new_command(root: Path, catalog: Catalog, args: argparse.Namespace) -> int:
-    target = create_kit(root, catalog, args.name, args.base, Path.cwd())
+    target = create_kit(root, catalog, args.name, Path.cwd())
     print(f"created: {target}")
-    print(f"deployment: {args.name}-{args.base}, which runs {args.base} with the kit's files on top")
-    print(f"next: cd {args.name} && {first_run(root, catalog, args.base)[0]}")
+    names = ", ".join(f"{args.name}-{base}" for base in catalog.deployments)
+    print(f"deployments: {names}; each runs its base with the kit's files on top")
+    print(f"next: cd {args.name} && {first_run(root, catalog, args.name)[0]}")
     return 0
 
 
@@ -953,7 +955,7 @@ COMMANDS = {
     "build": Command(
         "catalog", "build an overlay workspace in the pinned devel image", build_command, build_arguments
     ),
-    "new": Command("catalog", "create a kit on top of a deployment", new_command, new_arguments),
+    "new": Command("catalog", "create a kit: a vehicle of your own on every deployment", new_command, new_arguments),
     "clean": Command("deployment", "delete a deployment's downloaded data", clean_command, clean_arguments),
     "status": Command("live", "show the running deployment", status_command),
     "logs": Command("live", "show the running deployment's logs", logs_command, logs_arguments),
@@ -1025,16 +1027,21 @@ def build_parser() -> OpenADKitParser:
 
 
 def handle_each(handler: Callable[..., int], root: Path, catalog: Catalog, args: argparse.Namespace) -> list[int]:
-    """Run a command on every deployment of a kit: one that fails does not hide the next."""
+    """Run a command on every deployment of a kit: one that fails does not hide
+    the next, and one that does not run on this host as asked is only named."""
     results = []
     for name in catalog.deployments:
         try:
             results.append(handler(root, catalog, get_deployment(root, catalog, name), args))
         except UsageError:
             raise
+        except Unsupported as error:
+            print(f"skipped: {error}", file=sys.stderr)
         except OpenADKitError as error:
             print(f"error: {name}: {error}", file=sys.stderr)
             results.append(1)
+    if not results:
+        raise OpenADKitError("none of this kit's deployments runs on this host as asked")
     return results
 
 
@@ -1122,7 +1129,7 @@ def dispatch(parser: OpenADKitParser, args: argparse.Namespace) -> int:
         # A kit named by its directory is the kit, as when the command runs inside it.
         kit_argument, args.deployment = args.deployment, None
     if not args.deployment and catalog.kind == "kit" and len(catalog.deployments) == 1:
-        # A kit made by `openadkit new` is one deployment; naming it again adds nothing.
+        # Naming a kit's only deployment adds nothing.
         args.deployment = next(iter(catalog.deployments))
     json_output = getattr(args, "json_output", False)
     if not args.deployment and catalog.kind == "kit" and args.command in ALL_DEPLOYMENTS_COMMANDS and not json_output:

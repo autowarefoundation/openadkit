@@ -3,8 +3,9 @@
 `openadkit new` makes a kit: your own project, which extends this release
 without copying it. A kit holds one or more deployments. Each runs a deployment
 of the release, its base, with the kit's files on top, so the kit holds only
-your differences. Every base is a simulation: a kit shows your vehicle's
-software in simulation, not on the vehicle.
+your differences. A new kit has a deployment on each deployment of the release,
+and the packages of a vehicle of its own. Every base is a simulation: a kit
+shows your vehicle's software in simulation, not on the vehicle.
 
 Without a kit, a deployment of the release takes your settings from the
 [host settings file](../getting-started/cli.md#settings) and your packages from
@@ -14,13 +15,12 @@ its [evidence](../releases/evidence.md), and takes the next release when you
 change `extends` ([Upgrade](kit-guide.md#upgrade-without-losing-your-work)).
 
 ```bash
-openadkit new my-kit                       # on top of planning-simulation
-openadkit new my-kit --base scenario-simulation
+openadkit new my-kit
 ```
 
 --8<-- "includes/cli-command-context.md"
 
-## One Kit, One or More Deployments
+## One Kit, Several Deployments
 
 ```text
 my-kit/
@@ -28,9 +28,15 @@ my-kit/
 ├── settings.env                          # every deployment
 ├── config/autoware/                      # every deployment
 ├── overlay_ws/src/                       # every deployment
+│   ├── kit_vehicle_description/          # the kit's vehicle and sensor kit
+│   ├── kit_vehicle_launch/
+│   ├── kit_sensor_kit_description/
+│   └── kit_sensor_kit_launch/
 └── deployments/
-    └── my-kit-planning-simulation/
-        └── settings.env                  # this deployment only
+    ├── my-kit-planning-simulation/
+    │   └── settings.env                  # this deployment only
+    ├── my-kit-logging-simulation/
+    └── ...                               # one for each deployment of the release
 ```
 
 `openadkit.json` is the kit's one manifest. It pins the release (`extends`) and
@@ -42,7 +48,11 @@ lists the kit's deployments, each with its `base`:
   "kind": "kit",
   "extends": "v2.0.0",
   "deployments": {
-    "my-kit-planning-simulation": { "base": "planning-simulation" }
+    "my-kit-planning-simulation": { "base": "planning-simulation" },
+    "my-kit-logging-simulation": { "base": "logging-simulation" },
+    "my-kit-scenario-simulation": { "base": "scenario-simulation" },
+    "my-kit-carla-simulation": { "base": "carla-simulation" },
+    "my-kit-safety-island-simulation": { "base": "safety-island-simulation" }
   },
   "externalImages": {}
 }
@@ -57,40 +67,35 @@ lists the kit's deployments, each with its `base`:
   downloads and verify step; `requirements` in its manifest entry may narrow
   the first three. Without a `compose.yaml` it runs its base's services.
 
-`new` names the first deployment after the kit and its base. The name is yours
+`new` names each deployment after the kit and its base. The name is yours
 to change: it is the key in `openadkit.json`, and its directory follows it. It
 cannot be the name of a deployment of the release, such as
 `planning-simulation`.
 
-### Another Deployment of the Same Kit
+### Add or Remove a Deployment
 
-To run the same vehicle on another base, add one entry:
-
-```json
-"deployments": {
-  "my-kit-planning-simulation": { "base": "planning-simulation" },
-  "my-kit-logging-simulation": { "base": "logging-simulation" }
-}
-```
-
-It gets the kit's settings, config overrides and packages. Make
-`deployments/my-kit-logging-simulation/` only when it needs files of its own.
-What you wrote at the kit root now applies to both, so move what only one of
-them needs into its directory.
+To drop a deployment you do not use, remove its entry and its directory. To
+add one, such as the deployment of a later release, add an entry with its
+`base`. It gets the kit's settings, config overrides and packages; make its
+directory only when it needs files of its own. What you write at the kit root
+applies to every deployment, so what only one of them needs goes into its
+directory.
 
 ## Run and Stop
 
 ```bash
 cd my-kit
-openadkit run --verify          # start, wait until ready, run the base's verify step
+openadkit run my-kit-planning-simulation --verify   # start, wait until ready, run the base's verify step
 openadkit stop
 ```
 
-Inside a kit with one deployment the commands need no name; from elsewhere,
-name the kit by its directory: `openadkit run ./my-kit`. With several
-deployments, `run` takes the name of one, while `validate` and `fetch` without
-a name act on each of them. From elsewhere, one of them is
-`./my-kit/deployments/<name>`, also while it has no directory of its own. A kit on a source checkout
+`run` takes the name of a deployment, or its directory:
+`openadkit run deployments/my-kit-planning-simulation`, and
+`./my-kit/deployments/<name>` from elsewhere, also while it has no directory of
+its own. `validate` and `fetch` without a name act on each deployment;
+`validate` names and skips one that does not run on this host, on the ROS
+distro or in the GPU mode you asked for. A kit with one deployment needs no
+name, and from elsewhere its directory names it: `openadkit run ./my-kit`. A kit on a source checkout
 runs that checkout's local build, or the CI build `OPENADKIT_BUILD` names; see
 [Overlay Workspace](kit-guide.md#3-overlay-workspace).
 
@@ -139,8 +144,8 @@ Keep parameter changes in `config/autoware/` and packages in `overlay_ws/`
 rather than mounting over `/opt/autoware` or replacing a base service's
 command.
 
-- [A New Vehicle](new-vehicle.md): your vehicle and sensor packages, and your
-  map.
+- [A New Vehicle](new-vehicle.md): the kit's vehicle and sensor packages, and
+  your map.
 - [Kit Guide](kit-guide.md): the settings order, config overrides, the overlay
   workspace, extra services and image replacement.
 - [Manifest and Output Reference](reference.md): every field of

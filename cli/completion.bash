@@ -53,7 +53,7 @@ _openadkit() {
         fetch) options="--force --verbose --help" ;;
         run) options="--ros-distro --gpu --role --ws --no-visualizer --verify --verbose --help" ;;
         build) options="--ros-distro --verbose --help" ;;
-        new) options="--base --verbose --help" ;;
+        new) options="--verbose --help" ;;
         clean) options="--yes --verbose --help" ;;
         status | stop | shell) options="--role --verbose --help" ;;
         restart) options="--role --all --verbose --help" ;;

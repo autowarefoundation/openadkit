@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import os
@@ -838,6 +839,12 @@ def build_container(name: str, workspace: Path, image: str, colcon: Sequence[str
     )
 
 
+@functools.cache
+def warn_once(message: str) -> None:
+    """A warning that a command on every deployment of a kit gives once."""
+    print(f"warning: {message}", file=sys.stderr)
+
+
 def check_overlay_build(deployment: Deployment, selection: Selection, image: str | None) -> None:
     """Warn about an overlay workspace that holds packages but no build, and
     stop on an install that build made for another image or ROS distro."""
@@ -845,13 +852,13 @@ def check_overlay_build(deployment: Deployment, selection: Selection, image: str
     stamp = read_overlay_stamp(workspace)
     if stamp is None:
         if not (workspace / "install").exists() and holds_packages(workspace):
-            print(f"warning: overlay workspace: {workspace} holds packages that are not built; "
-                  f"build it: openadkit build {workspace}", file=sys.stderr)
+            warn_once(f"overlay workspace: {workspace} holds packages that are not built; "
+                      f"build it: openadkit build {workspace}")
         return
     if stamp.get("rosDistro") == selection.ros_distro and (not image or stamp.get("image") == image):
         if not stamp.get("complete"):
-            print(f"warning: overlay workspace: the last build of {workspace} failed, so some packages may "
-                  f"be missing; build it: openadkit build {workspace}", file=sys.stderr)
+            warn_once(f"overlay workspace: the last build of {workspace} failed, so some packages may "
+                      f"be missing; build it: openadkit build {workspace}")
         return
     raise OpenADKitError(
         f"overlay workspace {workspace} was built for {stamp.get('rosDistro')} in {stamp.get('image')}; "

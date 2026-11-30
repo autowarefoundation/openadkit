@@ -1,14 +1,14 @@
 # {{name}}
 
-A kit on Open AD Kit {{version}}. It has one deployment, `{{name}}-{{base}}`,
-which runs `{{base}}` with this kit's files on top.
+A kit on Open AD Kit {{version}}. It has a deployment on each deployment of
+the release: `{{name}}-<base>` runs `<base>` with this kit's files on top.
 
 | File | What it holds | Applies to |
 | --- | --- | --- |
 | `openadkit.json` | The release the kit extends, its deployments with the base of each, and the extra images it pins (`externalImages`) | |
 | `settings.env` | Settings that differ from the base | Every deployment |
 | `config/autoware/` | Config overrides: `<package>/<path in its share directory>`, with only the keys you change | Every deployment |
-| `overlay_ws/src/` | Your ROS packages | Every deployment |
+| `overlay_ws/src/` | Your ROS packages, the vehicle's four among them | Every deployment |
 | `deployments/<name>/settings.env` | Settings one deployment alone needs | That deployment |
 | `deployments/<name>/config/autoware/` | Config overrides one deployment alone needs | That deployment |
 | `deployments/<name>/compose.yaml` | Its services, when it adds or changes any | That deployment |
@@ -17,17 +17,34 @@ Settings apply in this order, and a later one wins: the base, the kit, the
 deployment, then your host settings file. Config overrides apply in the same
 order, without the host settings file.
 
+`run` takes the name of a deployment, or its directory under `deployments/`;
+`validate` and `fetch` without one act on all of them.
+
 ```bash
 {{run}}
-openadkit build                  # after you add ROS packages to overlay_ws/src
+openadkit build                  # after you change the ROS packages in overlay_ws/src
 openadkit restart                # the services pick up the build
 openadkit stop
 ```
 
+## Your Vehicle
+
+The kit runs the sample vehicle until you select its own. The four
+`kit_*` packages in `overlay_ws/src` start as the sample vehicle:
+
+1. Change them to your vehicle: its dimensions in
+   `kit_vehicle_description/config`, its sensor poses in
+   `kit_sensor_kit_description/config`.
+2. Build them: `openadkit build`.
+3. Remove the `#` from `VEHICLE_MODEL` and `SENSOR_MODEL` in `settings.env`.
+
+CARLA Simulation simulates the sensors of its own sensor kit: before step 3,
+add `SENSOR_MODEL=carla_sensor_kit` to its deployment's `settings.env`.
+
 ## Add a Service
 
 A deployment without a `compose.yaml` runs its base's services. To add one,
-write `deployments/{{name}}-{{base}}/compose.yaml`:
+write `deployments/{{first}}/compose.yaml`:
 
 ```yaml
 include:
@@ -39,14 +56,12 @@ services:
     init: true
 ```
 
-## Add a Deployment
+## Add or Remove a Deployment
 
-To run the same vehicle on another base, add an entry to `deployments` in
-`openadkit.json`, for example
-`"{{name}}-logging-simulation": { "base": "logging-simulation" }`. It gets the
-kit's settings, config overrides and packages. Make its directory under
-`deployments/` only when it needs files of its own. With several deployments,
-`run` takes the name of one; `validate` and `fetch` act on all of them.
+A deployment is an entry of `deployments` in `openadkit.json`, which names its
+base, and its directory under `deployments/`, which holds only what it alone
+needs. To drop one you do not use, remove both. To add one, add the entry: it
+gets the kit's settings, config overrides and packages.
 
 See the [Kit Guide](https://autowarefoundation.github.io/openadkit/kits/kit-guide/)
 for every extension point and how to upgrade.

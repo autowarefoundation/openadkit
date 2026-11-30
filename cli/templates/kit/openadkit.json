@@ -3,9 +3,7 @@
   "kind": "kit",
   "extends": "{{extends}}",
   "deployments": {
-    "{{name}}-{{base}}": {
-      "base": "{{base}}"
-    }
+{{deployments}}
   },
   "externalImages": {}
 }

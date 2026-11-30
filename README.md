@@ -57,10 +57,10 @@ A deployment is a ready-to-run Autoware stack for one task. `openadkit list` pri
 A kit holds only your differences from a deployment: your ROS packages, config overrides and extra services. [Create a Kit](https://autowarefoundation.github.io/openadkit/kits/create-a-kit/) covers the layout and each extension point.
 
 ```bash
-openadkit new my-kit        # on top of planning-simulation
+openadkit new my-kit        # your vehicle on every deployment
 cd my-kit
-openadkit run --verify      # start, wait until ready, run the verify step
-openadkit build             # after you add ROS packages to overlay_ws/src
+openadkit run my-kit-planning-simulation --verify   # start, wait until ready, run the verify step
+openadkit build             # after you change the ROS packages in overlay_ws/src
 openadkit restart           # the services pick up the build
 ```
 

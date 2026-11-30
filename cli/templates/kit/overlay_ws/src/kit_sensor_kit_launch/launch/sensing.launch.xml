@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<launch>
+  <arg name="launch_driver" default="true"/>
+  <arg name="vehicle_mirror_param_file"/>
+  <arg name="pointcloud_container_name" default="pointcloud_container"/>
+
+  <!-- The sample sensor kit's lidar, IMU and GNSS pipelines. Your sensors' launch files go here. -->
+  <include file="$(find-pkg-share sample_sensor_kit_launch)/launch/sensing.launch.xml">
+    <arg name="launch_driver" value="$(var launch_driver)"/>
+    <arg name="vehicle_mirror_param_file" value="$(var vehicle_mirror_param_file)"/>
+    <arg name="pointcloud_container_name" value="$(var pointcloud_container_name)"/>
+  </include>
+</launch>

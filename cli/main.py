@@ -772,6 +772,9 @@ def run_command(root: Path, catalog: Catalog, deployment: Deployment, args: argp
                 f"{', '.join(live.display_name(project) for project in leftover)} left stopped containers on this "
                 f"host; remove them before starting this deployment: {compose.stop_commands(leftover)}"
             )
+    # The checks above let only this run's own project be live: up recreates what changed.
+    if project_name in compose.live_projects():
+        print(f"already running: {deployment.name}{selection.selector}; updating it in place")
     model = prepare_host(deployment, selection)
     compose.require_local_images(catalog, selection, model, services - skipped)
     compose.write_run_state(project_name, {

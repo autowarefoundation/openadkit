@@ -1059,6 +1059,18 @@ def test_an_instance_starts_without_the_visualizer_beside_a_run_with_one(tmp_pat
     assert "--scale=visualizer=0" in up and "visualizer: http" not in result.stdout
 
 
+@pytest.mark.parametrize("option", [[], ["--instance", "7"]])
+def test_run_says_when_it_updates_a_running_deployment_in_place(tmp_path, option):
+    root, _ = runtime_tree(tmp_path)
+    fake_docker(tmp_path, services=("app",))
+    result = run_cli(root, "run", "example", *option, **INSTANCE)
+    assert result.returncode == 0, result.stderr
+    assert "already running" not in result.stdout
+    result = run_cli(root, "run", "example", *option, **INSTANCE)
+    assert result.returncode == 0, result.stderr
+    assert f"already running: example{' --instance 7' if option else ''}; updating it in place" in result.stdout
+
+
 def test_a_single_host_run_starts_beside_an_instance(tmp_path):
     root, _ = runtime_tree(tmp_path)
     fake_docker(tmp_path, services=("app",))

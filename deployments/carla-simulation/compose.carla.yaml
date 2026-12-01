@@ -65,7 +65,9 @@ services:
     # (load_world_if_different) and waits up to `timeout` seconds for it.
     # Healthy while the bridge node lives (the check this replaces, from
     # ../shared/services/autoware.yaml) and CARLA runs that map, so `run`
-    # waits for the load and fails when it never comes.
+    # waits for the load and fails when it never comes. The probe asks CARLA
+    # over RPC, which can stall while the interface spawns the ego and its
+    # sensors, so three failures in a row make it unhealthy, not one.
     healthcheck:
       test: >-
         ! cat /tmp/openadkit/died 2>/dev/null &&
@@ -74,6 +76,7 @@ services:
         name = client.get_world().get_map().name;
         sys.exit(None if name.split('/')[-1] == '${CARLA_WORLD}' else f'CARLA runs {name}, not ${CARLA_WORLD}')"
       start_period: ${CARLA_LOAD_TIMEOUT}s
+      retries: 3
     command: >
       ros2 launch autoware_carla_interface autoware_carla_interface.launch.xml
       host:=${CARLA_RPC_HOST}

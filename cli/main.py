@@ -103,7 +103,7 @@ def create_kit(root: Path, catalog: Catalog, name: str, destination: Path) -> Pa
         extends = str(root.resolve())
     command, purpose = first_run(root, catalog, name)
     values = {
-        "name": name, "extends": extends,
+        "name": name, "extends": json.dumps(extends),
         "version": catalog.version or "(a source checkout)", "run": f"{command:<32} # {purpose}",
         "first": f"{name}-{next(iter(catalog.deployments))}",
         "deployments": ",\n".join(f'    "{name}-{base}": {{ "base": "{base}" }}' for base in catalog.deployments),

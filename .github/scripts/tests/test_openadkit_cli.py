@@ -2012,6 +2012,15 @@ def test_new_makes_a_kit_inside_a_checkout_relative_to_it(tmp_path):
     assert json.loads((root / "kits/inner/openadkit.json").read_text())["extends"] == "../.."
 
 
+def test_new_writes_a_path_with_quotes_and_backslashes_as_it_is(tmp_path):
+    root, _ = runtime_tree(tmp_path / 'my "oak" \\b')
+    work = tmp_path / "work"
+    work.mkdir()
+    result = run_cli(root, "new", "my-kit", directory=work)
+    assert result.returncode == 0, result.stderr
+    assert json.loads((work / "my-kit/openadkit.json").read_text())["extends"] == str(root.resolve())
+
+
 @pytest.mark.parametrize(("name", "message"), [
     ("Bad_Name", "invalid kit name"),
     ("taken", "already exists"),

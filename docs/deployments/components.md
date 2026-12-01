@@ -12,8 +12,8 @@ build graph. The [image reference](../releases/container-images.md#image-referen
 
 The runtime images hold what Autoware runs. They leave out what only a
 compiler reads, such as headers and static libraries, and only the visualizer
-carries RViz and its plugins. A kit compiles its overlay workspace in the
-`universe-common-devel` image, which keeps both.
+carries RViz and its plugins. A kit compiles its overlay workspace in
+Autoware's `universe-devel` image, which keeps both for every Autoware package.
 
 ## Component Images
 

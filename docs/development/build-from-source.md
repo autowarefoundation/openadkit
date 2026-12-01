@@ -24,7 +24,7 @@ the same file CI uses.
 ```mermaid
 flowchart LR
     CORE["autoware:core-devel (build)<br/>autoware:base (runtime)"] --> UC["universe-common"]
-    CORE --> UCD["universe-common-devel<br/>(builds overlay workspaces)"]
+    CORE --> UCD["universe-common-devel"]
     UC --> COMP["sensing-perception<br/>localization-mapping<br/>planning, control<br/>vehicle-system<br/>visualizer, simulator"]
     CUDA["autoware:base-cuda-{devel,runtime}"] --> GPU["sensing-perception-cuda<br/>planning-cuda"]
     UCD -.-> GPU
@@ -105,17 +105,15 @@ docker buildx bake -f components/docker-bake.hcl --load planning-simulation
   with `--set <target>.tags=...`. A source checkout pulls none of these: `run`
   stops on a missing one and names the Bake command that builds it.
 - For Jazzy, build with `ROS_DISTRO=jazzy` and run with `--ros-distro jazzy`.
-- To build a [kit](../kits/create-a-kit.md)'s overlay workspace against these
-  images, load the devel image too; `openadkit build` uses its local tag:
-
-    ```bash
-    docker buildx bake -f components/docker-bake.hcl --load universe-common-devel
-    ```
+- A [kit](../kits/create-a-kit.md)'s overlay workspace needs no local build:
+  `openadkit build` runs in the upstream Autoware devel images that
+  `openadkit.json` pins as `DEVEL_IMAGE` and `DEVEL_GPU_IMAGE`. They belong to
+  the Autoware release in `.github/autoware.ref`; move the pins with it.
 
 ### Run a CI Build's Images
 
 To skip the local build, run the images of one CI build instead: every
-component image and the devel image come from that build. The build summary of
+component image comes from that build. The build summary of
 `build-all-images` shows its build tag.
 
 ```bash

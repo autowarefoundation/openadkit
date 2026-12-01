@@ -10,7 +10,9 @@ upstream repository with `git format-patch -1 <commit>`:
 <repository> is the path vcs imports it to under autoware/src (a key of the
 Autoware lock, such as universe/autoware_universe). The commit message must
 name the fix upstream in a line `Upstream: <https URL>` (the merged commit or
-the open pull request), so every patch is a fix upstream already has.
+the open pull request), so every patch is a fix upstream already has. A patch
+cannot change a public header or an interface definition: kits build their
+overlay workspaces in upstream's devel images, which hold the release as tagged.
 
     autoware_patches.py list [ROOT]          JSON list of the patches
     autoware_patches.py apply SRC [ROOT]     apply them to the imported sources
@@ -28,6 +30,11 @@ from typing import Any, NoReturn
 PATCH_DIR = Path(".github/autoware-patches")
 UPSTREAM_RE = re.compile(r"^Upstream:\s*(https://\S+)\s*$", re.MULTILINE)
 SUBJECT_RE = re.compile(r"^Subject:\s*(?:\[PATCH[^\]]*\]\s*)?(.+)$", re.MULTILINE)
+# What an overlay workspace compiles against: installed headers and interface
+# definitions. Kits build in upstream's devel images, which hold the release
+# as tagged, so a patch must leave these as they are.
+CHANGED_RE = re.compile(r'^diff --git "?a/(.+?)"? "?b/(.+?)"?$', re.MULTILINE)
+OVERLAY_INTERFACE_RE = re.compile(r"(?:^|/)include/.+\.(?:h|hh|hpp|hxx|ipp)$|\.(?:msg|srv|action|idl)$")
 
 
 def fail(message: str) -> NoReturn:
@@ -46,6 +53,11 @@ def list_patches(root: Path) -> list[dict[str, Any]]:
         upstream = UPSTREAM_RE.search(text)
         if upstream is None:
             fail(f"{path}: name the fix upstream in a line 'Upstream: <https URL>'")
+        # Both names of each file, so a rename counts as well.
+        for changed in (name for names in CHANGED_RE.findall(text) for name in names):
+            if OVERLAY_INTERFACE_RE.search(changed):
+                fail(f"{path}: changes {changed}, which overlay workspaces compile against in "
+                     "upstream's devel images; such a fix needs an Autoware release")
         subject = SUBJECT_RE.search(text)
         patches.append({
             "repository": relative.parent.as_posix(),

@@ -115,6 +115,12 @@ A name that matches a component image variable, such as `PLANNING_IMAGE`,
 replaces that component; see
 [Image Replacement](kit-guide.md#5-image-replacement).
 
+`DEVEL_IMAGE` and `DEVEL_GPU_IMAGE` are the images `openadkit build` and
+`openadkit build --gpu` build the
+[overlay workspace](kit-guide.md#3-overlay-workspace) in. A release pins
+Autoware's `universe-devel` and `universe-devel-cuda` there; a kit that pins
+its own builds in that image instead.
+
 ## Release Manifest
 
 A release's own `openadkit.json` is written by its packaging; a kit reads it

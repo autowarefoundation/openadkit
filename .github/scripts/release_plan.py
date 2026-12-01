@@ -229,8 +229,9 @@ def build_plan(args: argparse.Namespace) -> dict[str, Any]:
 
     catalog = product["catalog"]
     component_images = dict(catalog.component_images)
-    # The devel image ships pinned too, so integrators build overlays in it.
-    runtime_targets = sorted(set(component_images.values()) | {runtime.DEVEL_IMAGE_TARGET})
+    # Our own devel image stays pinned: a CLI from before the upstream devel
+    # pins (externalImages) builds overlays in it.
+    runtime_targets = sorted(set(component_images.values()) | {runtime.OWN_DEVEL_IMAGE_TARGET})
     context_images: dict[str, dict[str, str]] = {}
     for distro in product["distros"]:
         distro_images: dict[str, str] = {}

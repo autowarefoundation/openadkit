@@ -116,7 +116,9 @@ When a node of an Autoware service dies, the service turns `unhealthy` and
 config overrides and overlay workspace, and keeps to the same readiness checks.
 
 - With no service, it recreates every service that takes config overrides or
-  an overlay workspace, and every service whose settings changed. A changed
+  an overlay workspace, every service
+  [the kit builds](../kits/kit-guide.md#4-extra-services), and every service
+  whose settings changed. A changed
   parameter file, a rebuilt workspace or a new `settings.env` value applies
   without restarting a simulator such as CARLA; `restart` names the services it
   left running.

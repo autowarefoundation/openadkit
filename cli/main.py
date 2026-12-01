@@ -550,7 +550,7 @@ def logs_arguments(parser: argparse.ArgumentParser) -> None:
 def restart_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "services", nargs="*", metavar="SERVICE",
-        help="services to recreate (default: those that take config overrides or an overlay workspace, and those whose settings changed)",
+        help="services to recreate (default: those that take config overrides or an overlay workspace, those the kit builds, and those whose settings changed)",
     )
     parser.add_argument(
         "--all", action="store_true", dest="all_services",
@@ -886,6 +886,7 @@ def restart_command(args: argparse.Namespace) -> int:
     selection = settings.resolve(deployment, catalog, state["rosDistro"], state["gpu"], role=state["role"])
     compose.check_overlay_build(deployment, selection, catalog.devel_image(selection.ros_distro))
     running = set(live.running_services(project))
+    model = prepare_host(deployment, selection)
     if args.all_services:
         # A service run skipped stays out until it has a container, even a stopped one.
         skipped = set(state["skipped"]) - running
@@ -897,13 +898,16 @@ def restart_command(args: argparse.Namespace) -> int:
         known = compose.render(deployment, selection)
         services = set(live.resolve_services(project, args.services, known))
     else:
-        # What a restart is for: changed config or workspaces, and changed settings.
+        # What a restart is for: changed config, workspaces or image sources, and changed settings.
         services = set(live.hooked_services(project)) | compose.changed_services(deployment, selection)
+        services |= compose.built_services(model) & running
     if not services:
-        raise OpenADKitError(f"{live.display_name(project)} has no service that takes config overrides or an overlay workspace to restart")
+        raise OpenADKitError(
+            f"{live.display_name(project)} has no service that takes config overrides or an overlay workspace,"
+            " or builds its image, to restart"
+        )
     if not args.all_services:
         services |= live.pid_followers(project, services)
-    prepare_host(deployment, selection)
     compose.recreate(deployment, selection, services)
     print(f"restarted: {', '.join(sorted(services))}")
     kept = sorted(running - services)

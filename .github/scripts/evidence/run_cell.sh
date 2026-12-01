@@ -4,7 +4,7 @@ set -uo pipefail
 
 # Run one evidence cell against a staged kit (run from the kit root):
 #   L0: ./openadkit validate, in a kit for each of its deployments; in one cell
-#       per distro, launch_arguments.py too
+#       per distro, launch_arguments.py and kit_template.py too
 #   L1: ./openadkit run, which returns once the deployment's healthchecks pass
 #   L2: the deployment's verify step (./openadkit run --verify): the drive to
 #       the goal, or the scenario samples, plus a domain-isolation check when the
@@ -199,6 +199,11 @@ fi
 # launch argument the catalog deployments pass.
 if [ "$(field launch_arguments)" = all ]; then
     python3 "${script_dir}/launch_arguments.py" "${cli}" "${distro}" 2>&1 | tee "${out}/launch-arguments.log" || l0_rc=1
+    # The vehicle and sensor kit of `openadkit new` start as the sample ones of these images.
+    template="$(cd -- "$(dirname -- "${cli}")" && pwd)/cli/templates/kit/overlay_ws/src"
+    vehicle_image=$("${cli}" config planning-simulation --ros-distro "${distro}" | jq -er '.services.vehicle.image') &&
+        docker run --rm -i -v "${template}:/template:ro" "${vehicle_image}" python3 - <"${script_dir}/kit_template.py" 2>&1 |
+        tee "${out}/kit-template.log" || l0_rc=1
 fi
 if [ "${l0_rc}" -eq 0 ]; then
     l0_ok=true

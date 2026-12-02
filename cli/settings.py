@@ -5,7 +5,9 @@ from __future__ import annotations
 import functools
 import os
 import re
+import shlex
 import subprocess
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -102,6 +104,13 @@ def unused_host_settings(deployment: Deployment, pinned: bool) -> dict[Path, lis
     return {path: names for path, names in unused.items() if names}
 
 
+def builds_on_others(path: Path, name: str) -> bool:
+    """Whether the file gives the setting a value that Compose fills in, such
+    as one with ${VEHICLE_MODEL}: written again, it would hold what that is now."""
+    lines = path.read_text().splitlines() if path.is_file() else []
+    return any("$" in line for line in lines if (match := SETTING_LINE.match(line)) and match.group(1) == name)
+
+
 def edit_settings_file(path: Path, assignments: dict[str, str], removals: list[str]) -> None:
     """Set and remove settings in a settings file, keeping its other lines."""
     lines = path.read_text().splitlines() if path.is_file() else []
@@ -115,24 +124,19 @@ def edit_settings_file(path: Path, assignments: dict[str, str], removals: list[s
             raise OpenADKitError(f"{path} does not set {name}")
         lines = [line for line in lines if not assigns(line, name)]
     for name, value in assignments.items():
-        # Compose reads none of these right inside single quotes.
-        if re.search(r"['\\\n]", value):
-            raise OpenADKitError(f"{name}: put a value with a quote, backslash or line break in {path} yourself")
-        entry = f"{name}={value}" if PLAIN_VALUE.fullmatch(value) else f"{name}='{value}'"
+        # Compose reads a value as it is inside single quotes, or inside
+        # double quotes when it holds nothing those give a meaning to.
+        quote = "" if PLAIN_VALUE.fullmatch(value) else next(
+            (quote for quote, special in (("'", r"['\\\n]"), ('"', r'["$\\\n]')) if not re.search(special, value)), None)
+        if quote is None:
+            raise OpenADKitError(f"{name}: put a value with both kinds of quote, a backslash or a line break in {path} yourself")
+        entry = f"{name}={quote}{value}{quote}"
         index = next((index for index, line in enumerate(lines) if assigns(line, name)), len(lines))
         lines = [line for line in lines if not assigns(line, name)]
         lines.insert(index, entry)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join(f"{line}\n" for line in lines))
     _env_file_settings.cache_clear()
-
-
-def settings_up_to(deployment: Deployment, path: Path, gpu: bool) -> dict[str, str]:
-    """The settings as the files up to path set them, path included. A kit's
-    file is read before its deployments' own, and the host settings file last."""
-    own = {deployment.directory / name for name in ("settings.env", "settings.gpu.env")}
-    later = set() if path == deployment.host_settings else {*deployment.host_settings_files} | (own if path not in own else set())
-    return _env_file_settings(tuple(file for file in deployment.env_files(gpu) if file == path or file not in later))
 
 
 def compose_environment(files: Iterable[Path], environment: dict[str, str], cwd: Path) -> dict[str, str]:
@@ -171,6 +175,51 @@ def _env_file_settings(files: tuple[Path, ...]) -> dict[str, str]:
     }
 
 
+def launch_argument_layers(
+    deployment: Deployment, gpu: bool, environment: dict[str, str] | None = None
+) -> dict[str, dict[Path, list[str]]]:
+    """The words each env file gives each <SERVICE>_LAUNCH_ARGS setting, in
+    the order Compose reads the files.
+
+    With an environment, as Compose resolves them in it, a value built on the
+    shell or on what the CLI sets included, and only the settings that more
+    than one file sets: Compose resolves the others itself.
+    """
+    files = deployment.env_files(gpu)
+    setters = {path: {name for name in defined_names(path) if name.endswith("_LAUNCH_ARGS")} for path in files}
+    if environment is not None:
+        counts = Counter(name for names in setters.values() for name in names)
+        setters = {path: {name for name in names if counts[name] > 1} for path, names in setters.items()}
+    layers: dict[str, dict[Path, list[str]]] = {}
+    for index, path in enumerate(files):
+        names = setters[path]
+        # A value can build on a setting of an earlier file.
+        prefix = files[: index + 1]
+        values = {} if not names else (
+            _env_file_settings(tuple(prefix)) if environment is None
+            else compose_environment(prefix, environment, deployment.working_directory)
+        )
+        for name in names:
+            try:
+                layers.setdefault(name, {})[path] = shlex.split(values.get(name, ""))
+            except ValueError as error:
+                raise OpenADKitError(f"{path}: {name}: {error}") from error
+    return layers
+
+
+def launch_arguments(
+    deployment: Deployment, gpu: bool, environment: dict[str, str] | None = None
+) -> dict[str, dict[str, tuple[str, Path]]]:
+    """The words of each <SERVICE>_LAUNCH_ARGS setting, name:=value by its
+    name, each with the env file that gives it. A later file adds arguments
+    and replaces those of the same name, where Compose alone would replace the
+    setting whole."""
+    return {
+        name: {word.partition(":=")[0]: (word, path) for path, words in files.items() for word in words}
+        for name, files in launch_argument_layers(deployment, gpu, environment).items()
+    }
+
+
 def host_user_environment() -> dict[str, str]:
     """Host user ids, so files written to host mounts belong to the user.
 
@@ -187,7 +236,8 @@ class Selection:
     ros_distro: str
     gpu: bool
     role: str | None
-    # What the CLI sets: distro, host user, mounts, images, role network.
+    # What the CLI sets: distro, host user, mounts, images, role network, and
+    # a launch arguments setting of several env files as they give it together.
     injections: dict[str, str]
     # Every env-file setting and injection, as Compose interpolates them.
     environment: dict[str, str]
@@ -377,6 +427,8 @@ def resolve(
         # reads those itself, ${VAR} and all.
         images = {name: image for name, image in images.items() if name not in file_settings}
     injections.update(images)
+    merged = launch_arguments(deployment, gpu, _compose_environment(deployment, gpu, injections))
+    injections.update({name: shlex.join(word for word, _ in words.values()) for name, words in merged.items()})
 
     environment = _resolved(deployment, gpu, injections)
     # Env files and injections stay authoritative for data paths and

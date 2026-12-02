@@ -7,6 +7,7 @@ import argparse
 import functools
 import json
 import os
+import shlex
 import subprocess
 import sys
 import time
@@ -796,8 +797,31 @@ def shown_value(value: Any) -> str:
     return text if len(text) <= 60 else text[:57] + "..."
 
 
+def argument_files(root: Path, deployment: Deployment, selection: Selection) -> dict[tuple[str, str], str]:
+    """The settings file that passes each launch argument, by its setting and name."""
+    return {
+        (setting, argument): shown_path(root, path)
+        for setting, words in settings.launch_arguments(deployment, selection.gpu).items()
+        for argument, (_, path) in words.items()
+    }
+
+
+def argument_row(
+    service: launch_args.LaunchService, argument: str, default: str | None, files: dict[tuple[str, str], str]
+) -> tuple[str, str]:
+    """A launch argument's value and what sets it: a setting, Open AD Kit, or
+    the settings file that passes it."""
+    if argument not in service.passed:
+        return default or "", "default"
+    in_file = files.get((service.setting, argument), "the shell")
+    return service.passed[argument], service.fixed.get(argument) or ("Open AD Kit" if argument in service.fixed else in_file)
+
+
 def find_rows(
-    services: dict[str, launch_args.LaunchService], settings_rows: list[tuple[str, str, str]], word: str
+    services: dict[str, launch_args.LaunchService],
+    settings_rows: list[tuple[str, str, str]],
+    files: dict[tuple[str, str], str],
+    word: str,
 ) -> list[tuple[str, str, str, str]]:
     """The settings, launch arguments and node parameters whose name contains
     word: kind, name, value and what sets it."""
@@ -806,12 +830,10 @@ def find_rows(
     for service in services.values():
         defaults, found = probed.get(service.name, ({}, []))
         # What its command passes is known without the image, also when no launch file declares it.
-        for argument in sorted({*defaults, *service.passed}):
-            by = service.fixed.get(argument) or ("Open AD Kit" if argument in service.fixed else service.setting)
-            rows.append((
-                "argument", f"{service.name}:{argument}", service.passed.get(argument, defaults.get(argument) or ""),
-                by if argument in service.passed else "default",
-            ))
+        rows += [
+            ("argument", f"{service.name}:{argument}", *argument_row(service, argument, defaults.get(argument), files))
+            for argument in sorted({*defaults, *service.passed})
+        ]
         rows += [
             ("parameter", f"{node.name}:{name}", shown_value(parameter.value), parameter.source)
             for node in found for name, parameter in sorted(node.parameters.items())
@@ -865,8 +887,9 @@ def config_command(root: Path, catalog: Catalog, deployment: Deployment, args: a
         return 0
     selection = select(root, catalog, deployment, args)
     services = launch_args.launch_services(deployment, selection)
+    files = argument_files(root, deployment, selection)
     if args.find:
-        rows = find_rows(services, setting_rows(root, catalog, deployment, selection), args.find)
+        rows = find_rows(services, setting_rows(root, catalog, deployment, selection), files, args.find)
         _print_table(("KIND", "NAME", "VALUE", "SET BY"), rows)
         print(f"\nchange one: openadkit config {deployment.name} --set NAME=VALUE, then openadkit restart")
         return 0
@@ -886,8 +909,8 @@ def config_command(root: Path, catalog: Catalog, deployment: Deployment, args: a
         return 0
     if args.service:
         service = launch_service(deployment, services, args.service)
-        _print_table(("ARGUMENT", "DEFAULT", "SET BY", "DESCRIPTION"), [
-            (name, "" if default is None else default, service.fixed.get(name) or ("Open AD Kit" if name in service.fixed else ""), description)
+        _print_table(("ARGUMENT", "VALUE", "SET BY", "DESCRIPTION"), [
+            (name, *argument_row(service, name, default, files), description)
             for name, (default, description) in sorted(launch_args.declared(service).items())
         ])
         print()
@@ -897,13 +920,16 @@ def config_command(root: Path, catalog: Catalog, deployment: Deployment, args: a
         return 0
     _print_table(("SETTING", "SET IN", "VALUE"), setting_rows(root, catalog, deployment, selection))
     print()
-    _print_table(
-        ("SERVICE", "LAUNCH ARGUMENTS SETTING", "VALUE"),
-        [(service.name, service.setting, launch_args.passthrough_value(selection, service.setting))
-         for service in services.values()],
-    )
+    # The launch arguments a settings file passes; the settings above pass the others.
+    _print_table(("LAUNCH ARGUMENT", "SET IN", "VALUE"), [
+        (f"{service.name}:{argument}", *reversed(argument_row(service, argument, None, files)))
+        for service in services.values() for argument in sorted(service.passed) if argument not in service.fixed
+    ])
     print(f"\nfind a setting, a launch argument or a node parameter: openadkit config {deployment.name} --find WORD")
-    print(f"list a service's launch arguments and nodes: openadkit config {deployment.name} --service SERVICE")
+    print(
+        f"list a service's launch arguments and nodes: openadkit config {deployment.name} --service SERVICE"
+        f" ({', '.join(services)})"
+    )
     print(f"change one: openadkit config {deployment.name} --set NAME=VALUE, then openadkit restart")
     return 0
 
@@ -976,7 +1002,8 @@ def edit_settings(
 ) -> None:
     """--set and --unset for a setting: edit a settings file, refusing a name
     the deployment does not use. A launch argument, named SERVICE:ARGUMENT, is
-    changed through the setting that holds it."""
+    a word of the service's launch arguments setting, where the file holds
+    only its own arguments."""
     path = settings_file(deployment, args.layer)
     old = deployment.old_host_settings
     if path == deployment.host_settings and old.is_file() and not path.exists():
@@ -986,25 +1013,40 @@ def edit_settings(
     assignments: dict[str, str] = {}
     removals = []
     selection = None
-    through = []
+    # The words of each edited launch arguments setting, as this file holds them.
+    words: dict[str, list[str]] = {}
     for name, value in changes:
         service_name, colon, argument = name.partition(":")
         if colon:
             if selection is None:
                 selection = select(root, catalog, deployment, args)
                 services = launch_args.launch_services(deployment, selection)
-                # A file read later replaces a launch arguments setting whole, so its arguments stay there.
-                held = settings.settings_up_to(deployment, path, selection.gpu)
+                layers = settings.launch_argument_layers(deployment, selection.gpu)
             service = launch_service(deployment, services, service_name)
-            current = assignments.get(service.setting, held.get(service.setting, ""))
-            name, value = launch_args.setting_edit(service, argument, value, current)
-            through.append(f"{service_name}:{argument} is changed through {name}")
-        elif not settings.SETTING_NAME.fullmatch(name):
+            launch_args.require_free(service, argument)
+            if service.setting not in words and settings.builds_on_others(path, service.setting):
+                raise OpenADKitError(
+                    f"{service.setting} is built on other settings in {shown_path(root, path)}: change it there yourself"
+                )
+            held = words.setdefault(service.setting, layers.get(service.setting, {}).get(path, []))
+            kept = [word for word in held if word.partition(":=")[0] != argument]
+            if value is None and len(kept) == len(held):
+                raise OpenADKitError(f"{shown_path(root, path)} does not pass {argument} to {service_name}")
+            words[service.setting] = kept if value is None else [*kept, f"{argument}:={value}"]
+            continue
+        if not settings.SETTING_NAME.fullmatch(name):
             raise UsageError(f"{name!r} is not a setting, nor a launch argument named SERVICE:ARGUMENT")
         if value is None:
             removals.append(name)
         else:
             assignments[name] = value
+    for name, held in words.items():
+        if name in assignments or name in removals:
+            raise UsageError(f"change {name} whole or by argument, not both in one command")
+        if held:
+            assignments[name] = shlex.join(held)
+        else:
+            removals.append(name)
     unknown = sorted(set(assignments).difference(settings.known_settings(deployment, catalog.pinned)))
     if unknown:
         raise OpenADKitError(
@@ -1026,12 +1068,19 @@ def edit_settings(
             else:
                 path.write_text(before)
             raise
-    for line in through:
-        print(line)
-    sources = settings.setting_sources(deployment, args.gpu or deployment.requirements["gpu"] == "required")
+    gpu = args.gpu or deployment.requirements["gpu"] == "required"
+    sources = settings.setting_sources(deployment, gpu)
+    layers = settings.launch_argument_layers(deployment, gpu)
+    passed = settings.launch_arguments(deployment, gpu)
     for name in assignments:
-        if sources[name] != path:
-            print(f"note: {shown_path(root, sources[name])} also sets {name}, and wins", file=sys.stderr)
+        if not name.endswith("_LAUNCH_ARGS"):
+            if sources[name] != path:
+                print(f"note: {shown_path(root, sources[name])} also sets {name}, and wins", file=sys.stderr)
+            continue
+        # A file read later wins by argument, not by setting.
+        for word in layers[name][path]:
+            if (later := passed[name][word.partition(":=")[0]])[1] != path:
+                print(f"note: {shown_path(root, later[1])} also passes {later[0]} in {name}, and wins", file=sys.stderr)
     print(f"updated {shown_path(root, path)}")
 
 

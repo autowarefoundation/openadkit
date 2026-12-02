@@ -1,5 +1,6 @@
 """Launch arguments: what each `ros2 launch` service accepts, and the
-<SERVICE>_LAUNCH_ARGS setting that passes more of them than the settings do."""
+<SERVICE>_LAUNCH_ARGS setting that passes them, next to the ones its command
+passes itself."""
 
 from __future__ import annotations
 
@@ -24,8 +25,8 @@ from settings import Selection, configuration_environment
 WRAPPER = "/openadkit/launch/component.launch.py"
 # A setting resolved as a marker; a path, so it also stands where a setting names a bind mount.
 MARKER = re.compile(r"/@([A-Za-z_][A-Za-z0-9_]*)@")
-ARGUMENT_NAME = re.compile(r"[\w.-]+")
-# A setting in a launch argument's value, such as module_preset:=${PLANNING_MODULE_PRESET}.
+ARGUMENT_NAME = re.compile(r"[\w./-]+")
+# A setting in a launch argument's value, such as vehicle_model:=${VEHICLE_MODEL}.
 ARGUMENT_SETTING = re.compile(r":=\S*?(?<!\$)\$\{([A-Za-z_][A-Za-z0-9_]*)")
 
 
@@ -48,8 +49,6 @@ class LaunchService:
     fixed: dict[str, str | None]
     # The value its command passes for each argument, those of its launch arguments setting included.
     passed: dict[str, str]
-    # The arguments whose value holds more than their setting, such as a path that ends in it.
-    partial: set[str]
     # The words after `ros2 launch`, and the container's environment, as the service runs.
     command: list[str]
     environment: dict[str, str]
@@ -102,14 +101,11 @@ def launch_services(deployment: Deployment, selection: Selection) -> dict[str, L
             continue
         launch: list[str] = []
         fixed: dict[str, str | None] = {}
-        partial = set()
         for word in words[2:]:
             argument, separator, value = word.partition(":=")
             if separator:
                 marker = MARKER.search(value)
                 fixed[argument] = marker.group(1) if marker else unmarked.get(argument)
-                if marker and marker.group(0) != value:
-                    partial.add(argument)
             elif not MARKER.fullmatch(word):
                 launch.append(word)
         resolved = model[name]
@@ -123,33 +119,23 @@ def launch_services(deployment: Deployment, selection: Selection) -> dict[str, L
         ]
         passed = dict(word.split(":=", 1) for word in resolved["command"][2:] if ":=" in word)
         found[name] = LaunchService(
-            name, resolved["image"], launch, fixed, passed, partial,
+            name, resolved["image"], launch, fixed, passed,
             resolved["command"][2:], resolved.get("environment") or {}, mounts,
         )
     return found
 
 
-def setting_edit(service: LaunchService, argument: str, value: str | None, current: str) -> tuple[str, str | None]:
-    """A launch argument as the setting that holds it, with that setting's new
-    value, or None to remove it: the setting that passes the argument, or else
-    the service's launch arguments setting, whose value is `current`."""
+def require_free(service: LaunchService, argument: str) -> None:
+    """Refuse a launch argument that the service's launch arguments setting
+    cannot pass: a name that is none, or one its command passes itself."""
     if not ARGUMENT_NAME.fullmatch(argument):
         raise OpenADKitError(f"{argument!r} is not a launch argument's name; name one as SERVICE:ARGUMENT")
     if argument in service.fixed:
         setting = service.fixed[argument]
-        if setting is None:
-            raise OpenADKitError(f"Open AD Kit sets {argument} of {service.name}")
-        if argument in service.partial:
-            raise OpenADKitError(f"{argument} of {service.name} is built on {setting}: set {setting} instead")
-        return setting, value
-    try:
-        words = shlex.split(current)
-    except ValueError as error:
-        raise OpenADKitError(f"{service.setting}: {error}") from error
-    kept = [word for word in words if word.partition(":=")[0] != argument]
-    if value is None and len(kept) == len(words):
-        raise OpenADKitError(f"{service.setting} does not pass {argument}")
-    return service.setting, shlex.join(kept if value is None else [*kept, f"{argument}:={value}"])
+        raise OpenADKitError(
+            f"{setting} sets {argument} of {service.name}: set {setting} instead" if setting
+            else f"Open AD Kit sets {argument} of {service.name}"
+        )
 
 
 def parse_show_args(text: str) -> dict[str, tuple[str | None, str]]:
@@ -201,12 +187,20 @@ def check(deployment: Deployment, selection: Selection, *, pull: bool) -> None:
     an argument the service's command already passes. Warn about an argument
     its launch files do not declare: `ros2 launch` ignores an argument nothing
     reads, but --show-args misses one a launch file reads without declaring.
+    The release's own arguments are not looked up: its evidence runs them.
 
     Pulls the images it reads, or else skips a service whose image is missing.
     """
+    sources = settings.launch_arguments(deployment, selection.gpu)
+    release = {path for layer in (deployment.base or deployment).env_layers for path in layer.files(selection.gpu)}
+    # What a kit or the host passes; a setting no file sets comes from the shell.
+    own = {
+        (name, argument) for name, words in sources.items() for argument, (_, path) in words.items() if path not in release
+    }
     given = {
         name for name in {*selection.environment, *os.environ}
         if name.endswith("_LAUNCH_ARGS") and passthrough_value(selection, name).strip()
+        and (name not in sources or name in {setting for setting, _ in own})
     }
     if not given:
         return
@@ -229,7 +223,7 @@ def check(deployment: Deployment, selection: Selection, *, pull: bool) -> None:
                 via = service.fixed[argument]
                 hint = f"set {via} instead" if via else "Open AD Kit sets it"
                 problems.append(f"{setting}: {service.name} already passes {argument}; {hint}")
-            else:
+            elif setting not in sources or (setting, argument) in own:
                 wanted.setdefault(setting, []).append(argument)
     if wanted and pull:
         run_compose(

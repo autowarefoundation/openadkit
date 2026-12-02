@@ -22,8 +22,7 @@ read four packages:
 
     ```bash
     MAP_PATH=${OPENADKIT_KIT}/map
-    LANELET2_MAP_FILE=my_town.osm
-    POINTCLOUD_MAP_FILE=my_town.pcd
+    MAP_LAUNCH_ARGS=lanelet2_map_file:=my_town.osm pointcloud_map_file:=my_town.pcd
     ```
 
     A map too large for the kit's repository stays outside it: give its

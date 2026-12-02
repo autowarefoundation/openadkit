@@ -178,10 +178,12 @@ override component images there; release images stay pinned. A kit adds its
 own files to this order; see the
 [Kit Guide](../kits/kit-guide.md#1-settings).
 
-Most settings are arguments of Autoware's launch files, such as
-`VEHICLE_MODEL`; the rest are host paths and options of Open AD Kit's own
-services. A node parameter is changed with a
-[config override](../kits/kit-guide.md#2-config-overrides) instead.
+A setting is a host path, an option of Open AD Kit's own services, or a value
+that several services share, such as `VEHICLE_MODEL`. A launch argument of one
+service is in that service's `<SERVICE>_LAUNCH_ARGS` setting, where a file read
+later adds arguments and replaces those of the same name. A node parameter is
+changed with a [config override](../kits/kit-guide.md#2-config-overrides)
+instead.
 
 To list, find and change settings, launch arguments and node parameters with
 one command, see [Configuration](configuration.md).
@@ -237,8 +239,9 @@ checks, updates and deletes only marked data. A directory that holds files and
 no marker is yours, such as your own map at `MAP_PATH`, and so is a link you
 made to a directory with files, such as data moved to another disk: the deployment uses it
 as it is, whatever its files are called, and `fetch`, `--force` and `clean`
-leave it alone. Name its files in the settings where the deployment has them,
-such as `LANELET2_MAP_FILE` and `POINTCLOUD_MAP_FILE`.
+leave it alone. Name its files where the deployment has them, such as the map
+service's launch arguments `map:lanelet2_map_file` and
+`map:pointcloud_map_file`.
 
 A path that does not exist, or an empty directory, counts as missing: the CLI
 downloads the sample data there, and says so first when the path is outside

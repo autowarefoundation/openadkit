@@ -2846,8 +2846,11 @@ def test_settings_file_edits_keep_the_other_lines(tmp_path):
     assert path.read_text() == "# mine\nA=new\nC='x y'\n"
     with pytest.raises(cli_manifest.OpenADKitError, match="does not set B"):
         cli_settings.edit_settings_file(path, {}, ["B"])
+    # The quotes that leave the value as it is.
+    cli_settings.edit_settings_file(path, {"A": "it's"}, [])
+    assert path.read_text() == "# mine\nA=\"it's\"\nC='x y'\n"
     with pytest.raises(cli_manifest.OpenADKitError, match="yourself"):
-        cli_settings.edit_settings_file(path, {"A": "it's"}, [])
+        cli_settings.edit_settings_file(path, {"A": "it's $HOME"}, [])
 
 
 def test_a_host_setting_nothing_reads_is_warned_about(tmp_path):
@@ -2894,8 +2897,12 @@ def launch_selection(tmp_path, monkeypatch, launch_args="", environment=None):
                         lambda service: {"planning_input_objects_topic_name": (None, "")})
     monkeypatch.setattr(cli_launch_args, "image_present", lambda image: True)
     monkeypatch.setattr(cli_launch_args, "run_compose", lambda *args, **options: None)
-    deployment = types.SimpleNamespace(name="example")
+    deployment = types.SimpleNamespace(name="example", base=None, env_layers=())
     environment = {"PLANNING_LAUNCH_ARGS": launch_args} if environment is None else environment
+    # The host settings file passes them: what the release's own files pass is not looked up.
+    host = tmp_path / "host/settings.env"
+    words = {} if "'" in launch_args else {word.partition(":=")[0]: (word, host) for word in launch_args.split()}
+    monkeypatch.setattr(cli_settings, "launch_arguments", lambda deployment, gpu: {"PLANNING_LAUNCH_ARGS": words} if words else {})
     return deployment, cli_settings.Selection("humble", False, None, {}, environment)
 
 
@@ -2930,41 +2937,89 @@ def test_launch_args_pass_only_arguments_no_setting_passes(tmp_path, monkeypatch
     assert warning in stderr if warning else "warning" not in stderr
 
 
-def test_a_launch_argument_is_changed_through_the_setting_that_holds_it(tmp_path, monkeypatch):
+def test_a_launch_argument_the_command_passes_is_not_set_as_a_launch_argument(tmp_path, monkeypatch):
     planning = cli_launch_args.launch_services(*launch_selection(tmp_path, monkeypatch, "a:=1 b:=2"))["planning"]
     assert planning.passed == {"module_preset": "default", "data_path": "/data", "a": "1", "b": "2"}
-    edit = cli_launch_args.setting_edit
-    # The setting that passes it, or else the service's launch arguments setting.
-    assert edit(planning, "module_preset", "x", "a:=1") == ("PLANNING_MODULE_PRESET", "x")
-    assert edit(planning, "module_preset", None, "a:=1") == ("PLANNING_MODULE_PRESET", None)
-    assert edit(planning, "b", "3", "a:=1 b:=2") == ("PLANNING_LAUNCH_ARGS", "a:=1 b:=3")
-    assert edit(planning, "a", None, "a:=1 b:=2") == ("PLANNING_LAUNCH_ARGS", "b:=2")
-    # A path that ends in a setting is not that setting's value.
-    planning.fixed["graph"] = "GRAPH_FILE"
-    planning.partial.add("graph")
-    for argument, value, message in (
-        ("data_path", "/x", "Open AD Kit sets data_path of planning"),
-        ("graph", "/x.yaml", "graph of planning is built on GRAPH_FILE: set GRAPH_FILE instead"),
-        ("c", None, "PLANNING_LAUNCH_ARGS does not pass c"),
-        ("c:", "1", "'c:' is not a launch argument's name"),
+    require_free = cli_launch_args.require_free
+    require_free(planning, "b")
+    require_free(planning, "not_passed_yet")
+    require_free(planning, "perception/use_base_link_z")
+    for argument, message in (
+        ("data_path", "Open AD Kit sets data_path of planning"),
+        # Other services can read the setting too, so it is changed by its own name.
+        ("module_preset", "PLANNING_MODULE_PRESET sets module_preset of planning: set PLANNING_MODULE_PRESET instead"),
+        ("c:", "'c:' is not a launch argument's name"),
     ):
         with pytest.raises(cli_manifest.OpenADKitError, match=message):
-            edit(planning, argument, value, "a:=1")
+            require_free(planning, argument)
 
 
-def test_a_launch_arguments_setting_is_edited_as_the_files_up_to_the_edited_one_give_it(tmp_path, monkeypatch):
-    base, kit, own, gpu, host = (tmp_path / name for name in (
-        "base/settings.env", "kit/settings.env", "kit/deployments/custom/settings.env",
-        "kit/deployments/custom/settings.gpu.env", "home/custom/settings.env"))
-    old = tmp_path / "home/custom.env"
+def test_a_later_settings_file_adds_launch_arguments_and_replaces_those_of_the_same_name(tmp_path, monkeypatch, capsys):
+    import main as cli_main
+    services = cli_launch_args.launch_services(*launch_selection(tmp_path, monkeypatch))
+    base, kit, own, host = (tmp_path / name for name in (
+        "base/settings.env", "kit/settings.env", "kit/deployments/custom/settings.env", "home/custom/settings.env"))
+    base.parent.mkdir()
+    base.write_text("PLANNING_LAUNCH_ARGS=a:=1 b:=2\nMAP_LAUNCH_ARGS=m:=1\n")
     deployment = types.SimpleNamespace(
-        directory=own.parent, host_settings=host, host_settings_files=(old, host),
-        env_files=lambda gpu_mode: [base, kit, own, gpu, old, host])
-    monkeypatch.setattr(cli_settings, "_env_file_settings", lambda files: files)
-    # A file read later replaces the setting whole, so what it holds is not copied into an earlier one.
-    assert cli_settings.settings_up_to(deployment, kit, True) == (base, kit)
-    assert cli_settings.settings_up_to(deployment, own, True) == (base, kit, own, gpu)
-    assert cli_settings.settings_up_to(deployment, host, True) == (base, kit, own, gpu, old, host)
+        name="custom", base=object(), root=kit.parent, directory=own.parent, host_settings=host,
+        old_host_settings=tmp_path / "home/custom.env", requirements={"gpu": "none"},
+        env_files=lambda gpu: [path for path in (base, kit, own, host) if path.is_file()])
+
+    def file_settings(files):
+        lines = [line for path in files for line in path.read_text().splitlines()]
+        return {name: value.strip("'") for name, _, value in (line.partition("=") for line in lines)}
+
+    # launch_selection stands in for the files' launch arguments; here the files give them.
+    monkeypatch.undo()
+    file_settings.cache_clear = lambda: None
+    monkeypatch.setattr(cli_settings, "_env_file_settings", file_settings)
+    monkeypatch.setattr(cli_settings, "known_settings", lambda *arguments: dict.fromkeys(
+        ("PLANNING_LAUNCH_ARGS", "PLANNING_MODULE_PRESET")))
+    selection = types.SimpleNamespace(gpu=False)
+    monkeypatch.setattr(cli_main, "select", lambda *arguments: selection)
+    monkeypatch.setattr(cli_settings, "resolve", lambda *arguments, **options: selection)
+    monkeypatch.setattr(cli_launch_args, "launch_services", lambda deployment, selection: services)
+    monkeypatch.setattr(cli_launch_args, "check", lambda *arguments, **options: None)
+
+    def edit(*changes, layer=None):
+        arguments = types.SimpleNamespace(layer=layer, gpu=False, ros_distro=None, role=None)
+        cli_main.edit_settings(kit.parent, types.SimpleNamespace(pinned=False), deployment, arguments, list(changes))
+        return capsys.readouterr()
+
+    def passed():
+        return cli_settings.launch_arguments(deployment, False)
+
+    assert passed() == {
+        "PLANNING_LAUNCH_ARGS": {"a": ("a:=1", base), "b": ("b:=2", base)}, "MAP_LAUNCH_ARGS": {"m": ("m:=1", base)}}
+    # The kit's file holds only its own arguments; the base's stay where they are.
+    assert "updated settings.env" in edit(("planning:b", "3"), ("planning:c", "4")).out
+    assert kit.read_text() == "PLANNING_LAUNCH_ARGS='b:=3 c:=4'\n"
+    assert passed()["PLANNING_LAUNCH_ARGS"] == {"a": ("a:=1", base), "b": ("b:=3", kit), "c": ("c:=4", kit)}
+    # A file read later wins by argument.
+    edit(("planning:b", "5"), layer="host")
+    # What Compose is given holds only the settings that several files set,
+    # resolved with what the CLI sets: Compose resolves the others itself.
+    deployment.working_directory = tmp_path
+    monkeypatch.setattr(cli_settings, "compose_environment", lambda files, environment, cwd: {
+        "PLANNING_LAUNCH_ARGS": f"files:={len(files)} distro:={environment['ROS_DISTRO']}"})
+    assert cli_settings.launch_arguments(deployment, False, {"ROS_DISTRO": "humble"}) == {
+        "PLANNING_LAUNCH_ARGS": {"files": ("files:=3", host), "distro": ("distro:=humble", host)}}
+    assert "home/custom/settings.env also passes b:=5 in PLANNING_LAUNCH_ARGS, and wins" in edit(("planning:b", "6")).err
+    assert passed()["PLANNING_LAUNCH_ARGS"]["b"] == ("b:=5", host)
+    # Its last argument takes the setting out of the file.
+    edit(("planning:b", None), ("planning:c", None))
+    assert kit.read_text() == ""
+    with pytest.raises(cli_manifest.OpenADKitError, match="settings.env does not pass a to planning"):
+        edit(("planning:a", None))
+    with pytest.raises(cli_manifest.OpenADKitError, match="set PLANNING_MODULE_PRESET instead"):
+        edit(("planning:module_preset", "x"))
+    with pytest.raises(cli_manifest.OpenADKitError, match="whole or by argument, not both"):
+        edit(("PLANNING_LAUNCH_ARGS", "x:=1"), ("planning:y", "2"))
+    # Written again, a value that Compose fills in would hold what it is now.
+    kit.write_text("PLANNING_LAUNCH_ARGS=model:=${VEHICLE_MODEL}\n")
+    with pytest.raises(cli_manifest.OpenADKitError, match="is built on other settings in settings.env"):
+        edit(("planning:y", "2"))
 
 
 def probed_node(service, name="/planning/planner", **parameters):
@@ -2981,20 +3036,21 @@ def test_find_lists_the_settings_arguments_and_parameters_a_word_names(tmp_path,
     monkeypatch.setattr(cli_nodes, "probe_all", lambda found: {
         "planning": ({"module_preset": "default", "extra": None, "other_preset": "x"}, [node])})
     settings_rows = [("PLANNING_MODULE_PRESET", "settings.env", "default"), ("VEHICLE_MODEL", "default", "sample")]
-    # What sets each: a setting, the launch arguments setting, the launch files' default, or a file.
-    assert cli_main.find_rows(services, settings_rows, "PRESET") == [
+    files = {("PLANNING_LAUNCH_ARGS", "extra"): "kit/settings.env"}
+    # What sets each: a setting, the settings file that passes it, the launch files' default, or a file.
+    assert cli_main.find_rows(services, settings_rows, files, "PRESET") == [
         ("setting", "PLANNING_MODULE_PRESET", "default", "settings.env"),
         ("argument", "planning:module_preset", "default", "PLANNING_MODULE_PRESET"),
         ("argument", "planning:other_preset", "x", "default"),
         ("parameter", "/planning/planner:preset_margin", "1.5", "planning_config/config/planner.param.yaml (kit)"),
     ]
-    assert cli_main.find_rows(services, settings_rows, "extra") == [
-        ("argument", "planning:extra", "1", "PLANNING_LAUNCH_ARGS")]
+    assert cli_main.find_rows(services, settings_rows, files, "extra") == [
+        ("argument", "planning:extra", "1", "kit/settings.env")]
     # A parameter the launch files pass, and one of a file outside a package.
-    assert [row[2:] for row in cli_main.find_rows(services, settings_rows, "planner:")][:2] == [
+    assert [row[2:] for row in cli_main.find_rows(services, settings_rows, files, "planner:")][:2] == [
         ("map", "the launch files"), ("true", "/tmp/x.yaml")]
     # Without its image, a service still shows what its command passes.
-    assert cli_main.find_rows(services, settings_rows, "component") == [
+    assert cli_main.find_rows(services, settings_rows, files, "component") == [
         ("argument", "map:component", "component_map", "Open AD Kit")]
 
 

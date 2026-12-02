@@ -196,9 +196,21 @@ def test_every_ros2_launch_service_takes_its_launch_args_setting(compose_context
     launched = {service for service, value in model.items() if (value.get("command") or [])[:2] == ["ros2", "launch"]}
     services = launch_args.launch_services(deployment, selection)
     assert launched and set(services) == launched
+    # The CLI does not check what the release's own files pass, so this does: no argument twice.
+    passed = settings.launch_arguments(deployment, selection.gpu)
+    assert not [(name, argument) for name, service in services.items() for argument in passed.get(service.setting, {}) if argument in service.fixed]
     if name == "carla-simulation":
         # A healthcheck duration reads this setting too, so it resolves as its value, not as a marker.
         assert services["carla-interface"].fixed["timeout"] == "CARLA_LOAD_TIMEOUT"
+
+
+def test_a_gpu_settings_file_replaces_a_launch_argument_and_keeps_the_others(compose_context):
+    # Compose alone would replace PLANNING_LAUNCH_ARGS whole with what settings.gpu.env gives it.
+    deployment = catalog.get_deployment(ROOT, compose_context, "planning-simulation")
+    selection = settings.resolve(deployment, compose_context, "humble", True)
+    model = json.loads(compose.run_compose(deployment, selection, ["config", "--format", "json"]).stdout)["services"]
+    arguments = dict(word.split(":=", 1) for word in model["planning"]["command"] if ":=" in word)
+    assert arguments["planning_setting"] == "diffusion_planner" and arguments["module_preset"] == "default"
 
 
 def test_third_party_services_stay_in_the_deployments_that_use_them():

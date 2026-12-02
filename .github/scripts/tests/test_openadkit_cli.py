@@ -1882,8 +1882,26 @@ def test_forced_fetch_replaces_managed_data_and_removes_the_old(tmp_path):
     assert not list(tmp_path.glob(".dataset.stage.*"))
 
 
-def test_two_runs_that_install_the_same_data_take_turns(tmp_path, monkeypatch):
-    # Instances started at once: the second waits for the first's data, and keeps it.
+def test_present_data_in_a_directory_the_user_cannot_write_is_used(tmp_path, capsys):
+    # Data another user installed, shared read-only: a run takes no lock to use it.
+    resource = files_resource(tmp_path)
+    shared = tmp_path / "shared"
+    target = shared / "installed"
+    target.mkdir(parents=True)
+    (target / "required.txt").write_text("data")
+    (target / cli_data.MARKER).write_text(json.dumps({"source": cli_data.source_digest(resource)}))
+    selection = cli_settings.Selection("humble", False, None, {}, {"MAP_PATH": str(target)})
+    shared.chmod(0o555)
+    try:
+        cli_data.install_resource(resource, selection, False)
+    finally:
+        shared.chmod(0o755)
+    assert "data already present" in capsys.readouterr().out
+    assert sorted(path.name for path in shared.iterdir()) == ["installed"]
+
+
+def test_two_runs_that_install_the_same_data_take_turns(tmp_path, monkeypatch, capsys):
+    # Instances started at once: the second waits for the first's data, says so, and keeps it.
     resource = files_resource(tmp_path)
     selection = cli_settings.Selection("humble", False, None, {}, {"MAP_PATH": str(tmp_path / "installed")})
     second = threading.Thread(target=cli_data.install_resource, args=(resource, selection, False))
@@ -1909,6 +1927,8 @@ def test_two_runs_that_install_the_same_data_take_turns(tmp_path, monkeypatch):
     cli_data.install_resource(resource, selection, False)
     second.join()
     assert len(downloads) == 1 and cli_data.is_managed(tmp_path / "installed")
+    output = capsys.readouterr().out
+    assert output.count("waiting for another run to install data") == 1 and "data already present" in output
 
 
 class SettingsDeployment:

@@ -42,7 +42,12 @@ def resource_stage(parent: Path, name: str) -> Iterator[Path]:
 def destination_lock(target: Path) -> Iterator[None]:
     """Held while the CLI installs data at target, so two runs never publish there at once."""
     with open(target.parent / f".{target.name}.lock", "a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            # A download can take minutes: say why nothing happens meanwhile.
+            print(f"waiting for another run to install data: {target}", flush=True)
+            fcntl.flock(lock, fcntl.LOCK_EX)
         yield
 
 
@@ -389,6 +394,18 @@ def resource_destination(resource: dict[str, Any], selection: Selection) -> Path
     return destination
 
 
+def is_present(target: Path, resource: dict[str, Any], force: bool) -> bool:
+    """Whether an install without force keeps what target holds, which it then
+    says: anything but complete data from an older declaration.
+    validate_install_targets refused incomplete data before any download."""
+    if force or not target.exists() or is_empty(target):
+        return False
+    if validate_dataset(target, resource["requiredFiles"]) and is_outdated(target, resource):
+        return False
+    print(f"data already present: {target}")
+    return True
+
+
 def install_resource(
     resource: dict[str, Any],
     selection: Selection,
@@ -399,19 +416,20 @@ def install_resource(
     if is_own(target):
         print(f"using your own data: {target}")
         return
+    # Present data takes no lock, so it may sit in a directory this user cannot write.
+    if is_present(target, resource, force):
+        return
     # A run that installs the same data meanwhile waits, then finds it present.
     with destination_lock(target):
+        if is_present(target, resource, force):
+            return
         if not target.exists() or is_empty(target):
             if not target.is_relative_to(data_root()):
                 # A path of the user's own that holds nothing, perhaps mistyped: say what goes there.
                 print(f"{resource['destinationEnv']} names {target}, which holds nothing: installing {resource['name']} there")
-        elif target.exists() or target.is_symlink():
-            if not force and validate_dataset(target, required) and is_outdated(target, resource):
+        else:
+            if not force:
                 print(f"updating data: {target} (the deployment now declares other content)")
-            elif not force:
-                # validate_install_targets refused incomplete data before any download.
-                print(f"data already present: {target}")
-                return
             if target.is_symlink() or not target.is_dir():
                 raise OpenADKitError(f"unsafe data target: {target}")
             refuse_unmanaged(target, "replace")

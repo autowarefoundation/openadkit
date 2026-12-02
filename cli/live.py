@@ -44,6 +44,19 @@ def autoware_state(project: str) -> dict[str, Any] | None:
     return state if isinstance(state, dict) else None
 
 
+def node_parameters(project: str, service: str, node: str) -> dict[str, Any] | None:
+    """The parameters a running node has now, read in its service; None when it does not answer."""
+    script = (Path(__file__).parent / "live_parameters.py").read_text(encoding="utf-8")
+    result = run_project(
+        project, ["exec", "-T", service, "bash", "-c", ROS_SHELL + 'exec python3 -c "$0" "$@"', script, node]
+    )
+    try:
+        values = json.loads(result.stdout.strip().splitlines()[-1])
+    except (IndexError, json.JSONDecodeError):
+        return None
+    return values if isinstance(values, dict) else None
+
+
 def format_autoware_state(state: dict[str, Any]) -> list[str]:
     lines = []
     for name in ("localization", "routing", "mode", "mrm"):

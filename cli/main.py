@@ -763,7 +763,9 @@ def setting_rows(root: Path, catalog: Catalog, deployment: Deployment, selection
 
 
 def shown_value(value: Any) -> str:
-    return value if isinstance(value, str) else json.dumps(value)
+    """A value as a table shows it: a long one, such as a list of plugins, is cut."""
+    text = value if isinstance(value, str) else json.dumps(value)
+    return text if len(text) <= 60 else text[:57] + "..."
 
 
 def find_rows(
@@ -787,6 +789,20 @@ def find_rows(
             for node in found for name, parameter in sorted(node.parameters.items())
         ]
     return [row for row in rows if word.lower() in row[1].lower()]
+
+
+def parameter_rows(node: nodes.Node, running: dict[str, Any] | None) -> list[tuple[str, ...]]:
+    """A node's parameters with the file each comes from. With the values of
+    the running node, a column says where they differ: another value, or
+    `not read` for a parameter of a file that the node does not declare."""
+    rows = []
+    for name, parameter in sorted(node.parameters.items()):
+        row = [name, shown_value(parameter.value), parameter.source]
+        if running is not None:
+            now = running[name] if name in running else "not read"
+            row.insert(2, "" if now == parameter.value else shown_value(now))
+        rows.append(tuple(row))
+    return rows
 
 
 def node_named(deployment: Deployment, found: list[nodes.Node], name: str) -> nodes.Node:
@@ -829,9 +845,15 @@ def config_command(root: Path, catalog: Catalog, deployment: Deployment, args: a
     if args.node:
         found = [node for _, service_nodes in nodes.probe_all(services.values()).values() for node in service_nodes]
         node = node_named(deployment, found, args.node)
-        _print_table(("PARAMETER", "VALUE", "SET IN"), [
-            (name, shown_value(parameter.value), parameter.source) for name, parameter in sorted(node.parameters.items())
-        ])
+        # A node the launch files give no name has one that only its code knows.
+        project = deployment.project_name(selection.role)
+        running = None
+        if "/@" not in node.name and project in live.running_projects():
+            running = live.node_parameters(project, node.service.name, node.name)
+        headers = ("PARAMETER", "VALUE", "RUNNING", "SET IN") if running is not None else ("PARAMETER", "VALUE", "SET IN")
+        _print_table(headers, parameter_rows(node, running))
+        if running is not None:
+            print("\nRUNNING: empty where the running node has the value, or else what it has")
         print(f"\nset one: openadkit config {deployment.name} --set {node.name}:PARAMETER=VALUE")
         return 0
     if args.service:

@@ -3027,6 +3027,18 @@ def test_a_probe_names_each_node_and_the_file_each_parameter_comes_from(tmp_path
     assert "the launch files of planning are not read: planning-image is not pulled yet" in capsys.readouterr().err
 
 
+def test_a_running_node_shows_where_its_values_differ(tmp_path, monkeypatch):
+    import main as cli_main
+    service = cli_launch_args.launch_services(*launch_selection(tmp_path, monkeypatch))["planning"]
+    node = probed_node(service, margin=(5.0, "/x.yaml", None), rate=(10, "/x.yaml", None), unused=(1, "/x.yaml", None),
+                       plugins=(["a" * 40, "b" * 40], "/x.yaml", None))
+    assert cli_main.parameter_rows(node, None)[0] == ("margin", "5.0", "/x.yaml")
+    # The same value, another one, and a parameter of the file that the node does not declare.
+    rows = cli_main.parameter_rows(node, {"margin": 4.0, "rate": 10.0, "plugins": ["a" * 40, "b" * 40], "use_sim_time": True})
+    assert [row[2] for row in rows] == ["4.0", "", "", "not read"]
+    assert rows[1][1].endswith("...") and len(rows[1][1]) == 60
+
+
 def edit_override_text(text, changes):
     """The override edit as it runs in an image, here with this Python."""
     pytest.importorskip("yaml")

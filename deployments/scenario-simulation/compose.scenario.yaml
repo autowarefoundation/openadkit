@@ -104,11 +104,18 @@ services:
 
         # The runner reads the vehicle's dimensions and simulator model from
         # its description package. Only that package of the workspace joins
-        # this image's: the workspace is built for the Autoware images.
-        description="/openadkit/overlay_ws/install/$${VEHICLE_MODEL}_description"
-        if [ -d "$$description" ]; then
-          export AMENT_PREFIX_PATH="$$description:$$AMENT_PREFIX_PATH"
-        fi
+        # this image's, through a prefix of its own whichever way colcon
+        # installed it: the workspace is built for the Autoware images.
+        package="$${VEHICLE_MODEL}_description"
+        for share in "/openadkit/overlay_ws/install/$$package/share/$$package" "/openadkit/overlay_ws/install/share/$$package"; do
+          if [ -d "$$share" ]; then
+            mkdir -p /tmp/vehicle/share/ament_index/resource_index/packages
+            touch "/tmp/vehicle/share/ament_index/resource_index/packages/$$package"
+            ln -sfn "$$share" "/tmp/vehicle/share/$$package"
+            export AMENT_PREFIX_PATH="/tmp/vehicle:$$AMENT_PREFIX_PATH"
+            break
+          fi
+        done
 
         set -- "$$SCENARIO"
         if [ -z "$$1" ]; then

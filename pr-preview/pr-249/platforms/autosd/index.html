@@ -565,6 +565,8 @@
       
         
       
+        
+      
     
     
     
@@ -636,6 +638,34 @@
     
   
     CLI & Maintenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
   
 
     
@@ -1797,10 +1827,10 @@ kernel and provides:</p>
   BlueChi orchestration, with no Docker daemon</li>
 </ul>
 <h2 id="generate-a-deployment">Generate a Deployment<a class="headerlink" href="#generate-a-deployment" title="Permanent link">#</a></h2>
-<p>Compose stays the single source. <code>openadkit config</code> prints a deployment's resolved
+<p>Compose stays the single source. <code>openadkit compose</code> prints a deployment's resolved
 Compose model, and <code>platforms/autosd/quadlet.py</code> translates it:</p>
 <div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>fetch<span class="w"> </span>planning-simulation
-openadkit<span class="w"> </span>config<span class="w"> </span>planning-simulation<span class="w"> </span><span class="se">\</span>
+openadkit<span class="w"> </span>compose<span class="w"> </span>planning-simulation<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span><span class="p">|</span><span class="w"> </span>python3<span class="w"> </span>platforms/autosd/quadlet.py<span class="w"> </span>--output<span class="w"> </span>out<span class="w"> </span>--without<span class="w"> </span>visualizer<span class="w"> </span><span class="se">\</span>
 <span class="w">      </span>--root-password-hash<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>openssl<span class="w"> </span>passwd<span class="w"> </span>-6<span class="w"> </span>password<span class="k">)</span><span class="s2">"</span>
 </code></pre></div>
@@ -1808,7 +1838,7 @@ openadkit<span class="w"> </span>config<span class="w"> </span>planning-simulati
 clone of the repository at the same tag (the release bundle does not include
 it): the release's CLI puts the image digests in the model, so the result is
 pinned. A source checkout names the tags of a local build instead. Kits work
-the same way, such as <code>openadkit config ./my-kit</code>.</p>
+the same way, such as <code>openadkit compose ./my-kit</code>.</p>
 <table>
 <thead>
 <tr>

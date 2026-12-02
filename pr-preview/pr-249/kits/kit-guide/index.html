@@ -565,6 +565,8 @@
       
         
       
+        
+      
     
     
     
@@ -636,6 +638,34 @@
     
   
     CLI & Maintenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
   
 
     
@@ -2072,7 +2102,7 @@ release tag or, for development, the path of a source checkout. The kit's
   <code>OPENADKIT_HOME</code> when set) and hands the command to its launcher. A missing version is
   downloaded and verified on first use, as a build tool's wrapper does; your
   active <code>openadkit</code> stays as it is.</li>
-<li><strong>Only the commands that act on a kit download it:</strong> <code>validate</code>, <code>config</code>,
+<li><strong>Only the commands that act on a kit download it:</strong> <code>validate</code>, <code>config</code>, <code>compose</code>,
   <code>fetch</code>, <code>run</code>, <code>build</code> and <code>clean</code>. <code>list</code>, <code>version</code> and Tab completion
   run with the pinned release when it is installed; while it is missing, they
   stop and name it. <code>--help</code> is always that of the CLI you called. A directory
@@ -2149,7 +2179,7 @@ mode is selected:</p>
 <li>The base's <code>settings.env</code></li>
 <li>The kit's <code>settings.env</code>, if present</li>
 <li>The deployment's <code>settings.env</code>, if present</li>
-<li>The host settings file, <code>~/.config/openadkit/&lt;deployment&gt;.env</code>, if present</li>
+<li>The host settings file, <code>~/.config/openadkit/&lt;deployment&gt;/settings.env</code>, if present</li>
 </ol>
 <p>Shell exports do not override values set in these files. The CLI adds the ROS
 distro, the host UID and GID, the config override and overlay workspace mounts,
@@ -2171,8 +2201,11 @@ or in <code>deployments/&lt;name&gt;/</code> for one deployment. For example,
 <span class="w">  </span><span class="nt">ros__parameters</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">update_rate</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">20.0</span>
 </code></pre></div>
+<p><code>openadkit config --set &lt;node&gt;:&lt;parameter&gt;=&lt;value&gt;</code> finds the file and writes
+the override for you; see <a href="../../getting-started/configuration/">Configuration</a>.</p>
 <p>On each start the images' entrypoint merges the overrides over the package's
-own files: the base deployment's layer, then the kit's, then the deployment's.
+own files: the base deployment's layer, then the kit's, then the deployment's,
+then the host's (<code>~/.config/openadkit/&lt;deployment&gt;/config/autoware/</code>).
 YAML mappings merge recursively; scalars and lists replace the old value, and a
 non-YAML file replaces its counterpart. Nothing is written into the image:
 remove an override and restart to return to the remaining layers.</p>

@@ -16,7 +16,7 @@
         <link rel="prev" href="../">
       
       
-        <link rel="next" href="../troubleshooting/">
+        <link rel="next" href="../configuration/">
       
       
         
@@ -567,6 +567,8 @@
       
         
       
+        
+      
     
     
     
@@ -834,6 +836,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -2020,12 +2050,12 @@ checkout, call its launcher by path: <code>./openadkit</code> in the checkout, o
 <td>Stop and remove the running deployment</td>
 </tr>
 <tr>
-<td><a href="#validate-before-running"><code>validate</code>, <code>config</code></a></td>
+<td><a href="#validate-before-running"><code>validate</code>, <code>compose</code></a></td>
 <td>Check a deployment, or print its Compose model, without starting it</td>
 </tr>
 <tr>
-<td><a href="#settings"><code>settings</code></a></td>
-<td>List a deployment's settings and launch arguments, and change them</td>
+<td><a href="../configuration/"><code>config</code></a></td>
+<td>List, find and change a deployment's settings, launch arguments and node parameters</td>
 </tr>
 <tr>
 <td><a href="#downloaded-data"><code>fetch</code>, <code>clean</code></a></td>
@@ -2157,7 +2187,7 @@ anything. <code>--data</code> also reports each data resource as <code>ok</code>
 as <code>own</code>. It follows the same GPU
 selection as <code>run</code>: <code>openadkit validate logging-simulation --gpu --data</code>
 includes the CenterPoint models.</p>
-<p><code>config</code> prints a deployment's resolved Compose model as JSON, with <code>validate</code>'s
+<p><code>compose</code> prints a deployment's resolved Compose model as JSON, with <code>validate</code>'s
 <code>--ros-distro</code>, <code>--gpu</code>, <code>--role</code> and <code>--ws</code>;
 <a href="../../platforms/autosd/">AutoSD</a> builds on it.</p>
 <h2 id="settings">Settings<a class="headerlink" href="#settings" title="Permanent link">#</a></h2>
@@ -2166,7 +2196,7 @@ files win):</p>
 <ol>
 <li><code>deployments/&lt;name&gt;/settings.env</code>: the deployment defaults</li>
 <li><code>deployments/&lt;name&gt;/settings.gpu.env</code>: GPU settings, loaded with <code>--gpu</code> and for a deployment that requires a GPU</li>
-<li><code>~/.config/openadkit/&lt;deployment&gt;.env</code>: your host settings file</li>
+<li><code>~/.config/openadkit/&lt;deployment&gt;/settings.env</code>: your host settings file</li>
 </ol>
 <p>Shell exports do not override variables defined in these files. Put host
 settings such as <code>MAP_PATH</code> or <code>REMOTE_PASSWORD</code> in your host settings file: it
@@ -2176,32 +2206,15 @@ own files to this order; see the
 <a href="../../kits/kit-guide/#1-settings">Kit Guide</a>.</p>
 <p>Most settings are arguments of Autoware's launch files, such as
 <code>VEHICLE_MODEL</code>; the rest are host paths and options of Open AD Kit's own
-services. To change a node parameter instead, use a
-<a href="../../kits/kit-guide/#2-config-overrides">config override</a>.</p>
-<div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>settings<span class="w"> </span>planning-simulation<span class="w">                     </span><span class="c1"># every setting, where it is set and its value</span>
-openadkit<span class="w"> </span>settings<span class="w"> </span>planning-simulation<span class="w"> </span>--service<span class="w"> </span>planning<span class="w">  </span><span class="c1"># planning's launch arguments and what sets them</span>
-openadkit<span class="w"> </span>settings<span class="w"> </span>planning-simulation<span class="w"> </span>--set<span class="w"> </span><span class="nv">LATERAL_CONTROLLER_MODE</span><span class="o">=</span>pid
-openadkit<span class="w"> </span>settings<span class="w"> </span>planning-simulation<span class="w"> </span>--unset<span class="w"> </span>LATERAL_CONTROLLER_MODE
-openadkit<span class="w"> </span>restart<span class="w">                                          </span><span class="c1"># apply a change to the running deployment</span>
-</code></pre></div>
-<p><code>--set</code> and <code>--unset</code> edit your host settings file, and <code>--set</code> refuses a name
-the deployment does not use. A command that reads the settings warns about a
-name in the host settings file that the deployment does not use, such as a
-misspelled one: Compose would ignore it.</p>
-<p>Each service that runs <code>ros2 launch</code> also takes a <code>&lt;SERVICE&gt;_LAUNCH_ARGS</code>
-setting, such as <code>PLANNING_LAUNCH_ARGS</code>, with launch arguments that no setting
-passes:</p>
-<div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>settings<span class="w"> </span>planning-simulation<span class="w"> </span>--set<span class="w"> </span><span class="s1">'PLANNING_LAUNCH_ARGS=planning_input_objects_topic_name:=/my/objects'</span>
-</code></pre></div>
-<p><code>--service</code> lists the arguments the service's launch files declare, read from
-its image. <code>validate</code>, <code>run</code> and <code>restart</code> refuse an argument that the
-service's command already passes: change that one through the setting
-<code>--service</code> names. They warn about one the launch files do not declare, which
-<code>ros2 launch</code> ignores unless a launch file reads it without declaring it.</p>
-<p>To try a node parameter on the running deployment, set it with
-<code>openadkit shell &lt;service&gt; ros2 param set &lt;node&gt; &lt;parameter&gt; &lt;value&gt;</code>. Only a
-node that applies parameter changes uses the new value, and a restart drops it;
-keep it with a config override.</p>
+services. A node parameter is changed with a
+<a href="../../kits/kit-guide/#2-config-overrides">config override</a> instead.</p>
+<p>To list, find and change settings, launch arguments and node parameters with
+one command, see <a href="../configuration/">Configuration</a>.</p>
+<p>The host's files for a deployment are in one directory, in the layout of a
+kit: <code>settings.env</code>, and <code>config/autoware/</code> for
+<a href="../../kits/kit-guide/#2-config-overrides">config overrides</a>. A host settings
+file at the path it had before, <code>~/.config/openadkit/&lt;deployment&gt;.env</code>, is
+still read, before the new one.</p>
 <table>
 <thead>
 <tr>
@@ -2212,7 +2225,7 @@ keep it with a config override.</p>
 </thead>
 <tbody>
 <tr>
-<td>Host settings</td>
+<td>Host settings and config overrides</td>
 <td><code>~/.config/openadkit</code> (or under <code>XDG_CONFIG_HOME</code>)</td>
 <td><code>settings/</code></td>
 </tr>
@@ -2315,7 +2328,7 @@ too: Docker and its apt source, your <code>docker</code> group membership and
 <code>/etc/sysctl.d/99-openadkit-dds.conf</code>.</p>
 <h2 id="names-directories-and-output">Names, Directories and Output<a class="headerlink" href="#names-directories-and-output" title="Permanent link">#</a></h2>
 <ul>
-<li><strong>A directory instead of a name:</strong> <code>validate</code>, <code>config</code>, <code>fetch</code>, <code>run</code> and
+<li><strong>A directory instead of a name:</strong> <code>validate</code>, <code>config</code>, <code>compose</code>, <code>fetch</code>, <code>run</code> and
   <code>clean</code> also take a deployment's directory, such as <code>openadkit run ./my-kit</code>.
   An argument with a <code>/</code> or a leading <code>.</code> is a directory, and the kit around it
   is used wherever you run the command. A kit's own directory stands for the
@@ -2387,13 +2400,13 @@ too: Docker and its apt source, your <code>docker</code> group membership and
         
         
           
-          <a href="../troubleshooting/" class="md-footer__link md-footer__link--next" aria-label="Next: Troubleshooting">
+          <a href="../configuration/" class="md-footer__link md-footer__link--next" aria-label="Next: Configuration">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Troubleshooting
+                Configuration
               </div>
             </div>
             <div class="md-footer__button md-icon">

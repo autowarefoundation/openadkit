@@ -399,6 +399,28 @@ def warn_unused_host_settings(deployment: Deployment, catalog: Catalog) -> None:
         )
 
 
+def warn_unread_overrides(root: Path, deployment: Deployment, selection: Selection) -> None:
+    """Name a config override of a file that no node reads, when the nodes
+    read another package's copy of it. Only in the layers a user writes: the
+    host's, and those of a kit."""
+    layers = ("KIT", "DEPLOYMENT", "HOST") if deployment.base else ("HOST",)
+    directories = [
+        path for layer in layers
+        if (path := deployment.overlay_paths[f"OPENADKIT_CONFIG_{layer}"]) is not None and (path / "autoware").is_dir()
+    ]
+    services = launch_args.launch_services(deployment, selection) if directories else {}
+    # The launch files are read in the images: without one of them a file may only look unread.
+    if not services or not all(launch_args.image_present(service.image) for service in services.values()):
+        return
+    found = [node for _, service_nodes in nodes.probe_all(services.values()).values() for node in service_nodes]
+    for path, instead in nodes.unread_overrides(directories, found):
+        print(
+            f"warning: {shown_path(root, path)} changes nothing: no node of {deployment.name} reads that file; "
+            f"they read {instead.removeprefix('autoware/')}",
+            file=sys.stderr,
+        )
+
+
 def warn_if_modified(root, deployment, catalog) -> None:
     if deployment_modified(root, deployment, catalog):
         print(
@@ -697,6 +719,7 @@ def validate_command(root: Path, catalog: Catalog, deployment: Deployment, args:
     selection = select(root, catalog, deployment, args)
     check_deployment(deployment, catalog, selection)
     launch_args.check(deployment, selection, pull=False)
+    warn_unread_overrides(root, deployment, selection)
     results = data.check_installed_data(deployment, selection) if args.data else None
     if args.json_output:
         print(json.dumps({

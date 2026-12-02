@@ -3039,6 +3039,20 @@ def test_a_running_node_shows_where_its_values_differ(tmp_path, monkeypatch):
     assert rows[1][1].endswith("...") and len(rows[1][1]) == 60
 
 
+def test_an_override_of_a_copy_no_node_reads_is_named(tmp_path, monkeypatch):
+    service = cli_launch_args.launch_services(*launch_selection(tmp_path, monkeypatch))["planning"]
+    read = "/opt/autoware/control_config/share/control_config/config/validator/validator.param.yaml"
+    found = [probed_node(service, rate=(1.0, read, None))]
+    kit = tmp_path / "kit/config"
+    for path in ("autoware/control_config/config/validator/validator.param.yaml",   # the file the node reads
+                 "autoware/validator/config/validator.param.yaml",                  # the package's own copy
+                 "autoware/autoware_launch/config/system/graph.yaml"):              # no parameter file of a node
+        (kit / path).parent.mkdir(parents=True, exist_ok=True)
+        (kit / path).write_text("/**:\n  ros__parameters: {}\n")
+    assert cli_nodes.unread_overrides([kit, tmp_path / "missing"], found) == [
+        (kit / "autoware/validator/config/validator.param.yaml", "autoware/control_config/config/validator/validator.param.yaml")]
+
+
 def edit_override_text(text, changes):
     """The override edit as it runs in an image, here with this Python."""
     pytest.importorskip("yaml")

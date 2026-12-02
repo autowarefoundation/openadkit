@@ -4,7 +4,7 @@ set -uo pipefail
 
 # Run one evidence cell against a staged kit (run from the kit root):
 #   L0: ./openadkit validate, in a kit for each of its deployments; in one cell
-#       per distro, launch_arguments.py too
+#       per distro, launch_arguments.py too, and the launch pass of `config`
 #   L1: ./openadkit run, which returns once the deployment's healthchecks pass
 #   L2: the deployment's verify step (./openadkit run --verify): the drive to
 #       the goal, or the scenario samples, plus a domain-isolation check when the
@@ -199,6 +199,10 @@ fi
 # launch argument the catalog deployments pass.
 if [ "$(field launch_arguments)" = all ]; then
     python3 "${script_dir}/launch_arguments.py" "${cli}" "${distro}" 2>&1 | tee "${out}/launch-arguments.log" || l0_rc=1
+    # `openadkit config` reads every service's nodes from its launch files (cli/launch_probe.py),
+    # which reaches into launch_ros: a ROS update that breaks it fails here, on this distro.
+    "${cli}" config "${deployment}" --ros-distro "${distro}" --find frame >"${out}/config-find.log" 2>&1 &&
+        grep -q '^parameter ' "${out}/config-find.log" && ! grep -q 'are not read' "${out}/config-find.log" || l0_rc=1
 fi
 if [ "${l0_rc}" -eq 0 ]; then
     l0_ok=true

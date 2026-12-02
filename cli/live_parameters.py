@@ -31,7 +31,8 @@ names = call(ListParameters, "list_parameters", ListParameters.Request(depth=0))
 values = {}
 for start in range(0, len(names), 50):
     batch = names[start:start + 50]
-    for parameter, value in zip(batch, call(GetParameters, "get_parameters", GetParameters.Request(names=batch)).values):
+    answer = call(GetParameters, "get_parameters", GetParameters.Request(names=batch))
+    for parameter, value in zip(batch, answer.values, strict=True):
         value = parameter_value_to_python(value)
         values[parameter] = value if isinstance(value, (bool, int, float, str)) or value is None else list(value)
 print(json.dumps(values))

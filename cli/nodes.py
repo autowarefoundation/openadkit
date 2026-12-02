@@ -124,6 +124,19 @@ def probe_all(services: Iterable[LaunchService]) -> dict[str, tuple[dict[str, st
         return dict(zip((service.name for service in present), pool.map(probe, present), strict=True))
 
 
+def unread_overrides(directories: Iterable[Path], found: list[Node]) -> list[tuple[Path, str]]:
+    """The config override files that change nothing, each with the file the
+    nodes read in its place: an override of one package's copy of a parameter
+    file, while the nodes are given another package's copy of it."""
+    read = {parameter.override for node in found for parameter in node.parameters.values() if parameter.override}
+    copies = {Path(override).name: override for override in sorted(read)}
+    return [
+        (path, copies[path.name])
+        for directory in directories for path in sorted(directory.glob("autoware/*/**/*.yaml"))
+        if path.name in copies and path.relative_to(directory).as_posix() not in read
+    ]
+
+
 def edit_override(service: LaunchService, path: Path, changes: dict[str, tuple[str | None, Any]]) -> str:
     """A config override file's text with the changes: empty when nothing is left in it."""
     result = run_in_image(service, EDIT, [json.dumps([path.read_text() if path.is_file() else "", changes])])

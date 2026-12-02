@@ -12,7 +12,7 @@ The commands you need after the first run. `openadkit --help` and
 | [`restart`](#restart) | Apply changed settings, config overrides and overlay workspaces |
 | [`stop`](#runtime-controls) | Stop and remove the running deployment |
 | [`validate`, `compose`](#validate-before-running) | Check a deployment, or print its Compose model, without starting it |
-| [`config`](#settings) | List, find and change a deployment's settings and launch arguments |
+| [`config`](configuration.md) | List, find and change a deployment's settings, launch arguments and node parameters |
 | [`fetch`, `clean`](#downloaded-data) | Download or delete a deployment's data |
 | [`new`, `build`](../kits/create-a-kit.md) | Create a kit and build its overlay workspace |
 | [`setup`](index.md#set-up-the-host) | Install the host dependencies |
@@ -180,53 +180,21 @@ own files to this order; see the
 
 Most settings are arguments of Autoware's launch files, such as
 `VEHICLE_MODEL`; the rest are host paths and options of Open AD Kit's own
-services. To change a node parameter instead, use a
-[config override](../kits/kit-guide.md#2-config-overrides).
+services. A node parameter is changed with a
+[config override](../kits/kit-guide.md#2-config-overrides) instead.
 
-```bash
-openadkit config planning-simulation                     # every setting, where it is set and its value
-openadkit config planning-simulation --find preset       # the settings and launch arguments with "preset" in their name
-openadkit config planning-simulation --service planning  # planning's launch arguments and what sets them
-openadkit config planning-simulation --set LATERAL_CONTROLLER_MODE=pid
-openadkit config planning-simulation --unset LATERAL_CONTROLLER_MODE
-openadkit restart                                        # apply a change to the running deployment
-```
+To list, find and change settings, launch arguments and node parameters with
+one command, see [Configuration](configuration.md).
 
-`--set` and `--unset` edit your host settings file. In a kit they edit the
-kit's `settings.env`, which every deployment of the kit reads; `--layer
-deployment` edits the one deployment's, and `--layer host` your host settings
-file. `--set` refuses a name the deployment does not use. A command that reads
-the settings warns about a name in the host settings file that the deployment
-does not use, such as a misspelled one: Compose would ignore it.
-
-A launch argument is named `<service>:<argument>`, as `--find` and `--service`
-show it:
-
-```bash
-openadkit config planning-simulation --set planning:module_preset=default
-openadkit config planning-simulation --set planning:planning_input_objects_topic_name=/my/objects
-```
-
-The first is set through the setting that passes it, `PLANNING_MODULE_PRESET`.
-No setting passes the second, so it goes to the service's
-`<SERVICE>_LAUNCH_ARGS` setting, here `PLANNING_LAUNCH_ARGS`, which holds the
-launch arguments no setting passes. An argument that Open AD Kit sets itself is
-refused.
-
-`--find` and `--service` read the arguments a service's launch files declare
-from its image. `validate`, `run` and `restart` refuse an argument in a
-`<SERVICE>_LAUNCH_ARGS` setting that the service's command already passes. They
-warn about one the launch files do not declare, which `ros2 launch` ignores
-unless a launch file reads it without declaring it.
-
-To try a node parameter on the running deployment, set it with
-`openadkit shell <service> ros2 param set <node> <parameter> <value>`. Only a
-node that applies parameter changes uses the new value, and a restart drops it;
-keep it with a config override.
+The host's files for a deployment are in one directory, in the layout of a
+kit: `settings.env`, and `config/autoware/` for
+[config overrides](../kits/kit-guide.md#2-config-overrides). A host settings
+file at the path it had before, `~/.config/openadkit/<deployment>.env`, is
+still read, before the new one.
 
 | Directory | Default | With `OPENADKIT_HOME` |
 | --- | --- | --- |
-| Host settings | `~/.config/openadkit` (or under `XDG_CONFIG_HOME`) | `settings/` |
+| Host settings and config overrides | `~/.config/openadkit` (or under `XDG_CONFIG_HOME`) | `settings/` |
 | Run records, which `restart` reads | `~/.local/state/openadkit` (or under `XDG_STATE_HOME`) | `state/` |
 | Installed releases | `~/.local/share/openadkit` (or under `XDG_DATA_HOME`) | `releases/` |
 | Results and recordings | `~/openadkit-output/<deployment>/{results,recordings}` | `output/` |

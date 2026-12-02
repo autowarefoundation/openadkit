@@ -99,6 +99,7 @@ nav:
   - Getting Started:
       - getting-started/index.md
       - CLI & Maintenance: getting-started/cli.md
+      - Configuration: getting-started/configuration.md
       - Troubleshooting: getting-started/troubleshooting.md
   - Deployments:
       - deployments/index.md

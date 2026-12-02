@@ -412,7 +412,7 @@ def warn_unread_overrides(root: Path, deployment: Deployment, selection: Selecti
     # The launch files are read in the images: without one of them a file may only look unread.
     if not services or not all(launch_args.image_present(service.image) for service in services.values()):
         return
-    found = [node for _, service_nodes in nodes.probe_all(services.values()).values() for node in service_nodes]
+    found = nodes.read(services.values())
     for path, instead in nodes.unread_overrides(directories, found):
         print(
             f"warning: {shown_path(root, path)} changes nothing: no node of {deployment.name} reads that file; "
@@ -866,7 +866,7 @@ def config_command(root: Path, catalog: Catalog, deployment: Deployment, args: a
         print(f"\nchange one: openadkit config {deployment.name} --set NAME=VALUE, then openadkit restart")
         return 0
     if args.node:
-        found = [node for _, service_nodes in nodes.probe_all(services.values()).values() for node in service_nodes]
+        found = nodes.read(services.values())
         node = node_named(deployment, found, args.node)
         # A node the launch files give no name has one that only its code knows.
         project = deployment.project_name(selection.role)
@@ -914,7 +914,7 @@ def edit_parameters(
         raise UsageError(f"--layer {layer} is for a kit; {deployment.name} keeps its changes in the host's files")
     directory = {"kit": deployment.root, "deployment": deployment.directory, "host": deployment.host_directory}[layer] / "config"
     services = launch_args.launch_services(deployment, select(root, catalog, deployment, args))
-    found = [node for _, service_nodes in nodes.probe_all(services.values()).values() for node in service_nodes]
+    found = nodes.read(services.values())
     edits: dict[str, dict[str, tuple[str | None, Any]]] = {}
     readers = {}
     for name, value in changes:

@@ -124,6 +124,11 @@ def probe_all(services: Iterable[LaunchService]) -> dict[str, tuple[dict[str, st
         return dict(zip((service.name for service in present), pool.map(probe, present), strict=True))
 
 
+def read(services: Iterable[LaunchService]) -> list[Node]:
+    """Every node of the services whose image is here."""
+    return [node for _, found in probe_all(services).values() for node in found]
+
+
 def unread_overrides(directories: Iterable[Path], found: list[Node]) -> list[tuple[Path, str]]:
     """The config override files that change nothing, each with the file the
     nodes read in its place: an override of one package's copy of a parameter

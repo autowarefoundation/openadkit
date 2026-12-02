@@ -17,8 +17,9 @@ Settings apply in this order, and a later one wins: the base, the kit, the
 deployment, then your host settings file. Config overrides apply in the same
 order, without the host settings file.
 
-`run` takes the name of a deployment, or its directory under `deployments/`;
-`validate` and `fetch` without one act on all of them.
+`run` takes the name of a deployment, or its directory under `deployments/`.
+`validate` without one checks all of them, and `fetch` without one downloads
+the data of all of them: name the ones you use, `openadkit fetch {{first}}`.
 
 ```bash
 {{run}}

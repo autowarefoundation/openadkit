@@ -92,7 +92,8 @@ openadkit stop
 `run` takes the name of a deployment, or its directory:
 `openadkit run deployments/my-kit-planning-simulation`, and
 `./my-kit/deployments/<name>` from elsewhere, also while it has no directory of
-its own. `validate` and `fetch` without a name act on each deployment;
+its own. `validate` and `fetch` without a name act on each deployment, so
+`fetch` downloads the data of all of them: name the ones you use.
 `validate` names and skips one that does not run on this host, on the ROS
 distro or in the GPU mode you asked for. A kit with one deployment needs no
 name, and from elsewhere its directory names it: `openadkit run ./my-kit`. A kit on a source checkout

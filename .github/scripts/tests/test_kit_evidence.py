@@ -60,5 +60,7 @@ def test_staged_example_is_made_by_openadkit_new_with_the_fixture_on_top(tmp_pat
     vehicle = example / "overlay_ws/src/kit_vehicle_description"
     assert (vehicle / "package.xml").is_file() and "vehicle_height: 2.1" in (vehicle / "config/vehicle_info.param.yaml").read_text()
     assert "VEHICLE_MODEL=kit_vehicle\n" in (example / "settings.env").read_text()
+    # CARLA Simulation keeps the sensor kit it simulates over the kit's.
+    assert (example / "deployments/example-kit-carla-simulation/settings.env").read_text().endswith("\nSENSOR_MODEL=carla_sensor_kit\n")
     assert (example / "README.md").read_text().startswith("# example-kit\n") and not (example / "external-images.json").exists()
     assert not any((example / "overlay_ws" / product).exists() for product in ("build", "install", "log"))

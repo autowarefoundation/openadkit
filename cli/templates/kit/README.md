@@ -38,8 +38,8 @@ The kit runs the sample vehicle until you select its own. The four
 2. Build them: `openadkit build`.
 3. Remove the `#` from `VEHICLE_MODEL` and `SENSOR_MODEL` in `settings.env`.
 
-CARLA Simulation simulates the sensors of its own sensor kit: before step 3,
-add `SENSOR_MODEL=carla_sensor_kit` to its deployment's `settings.env`.
+CARLA Simulation keeps its own sensor kit, whose sensors it simulates: its
+deployment's `settings.env` selects it.
 
 ## Add a Service
 

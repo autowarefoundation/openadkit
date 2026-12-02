@@ -52,10 +52,10 @@ release tests this path: the example kit drives with four such packages.
 
 ## CARLA Simulation Keeps Its Sensor Kit
 
-The kit's settings apply to every deployment, and CARLA simulates the sensors
-of its own sensor kit. Before you select the kit's vehicle, keep that sensor
-kit in the CARLA deployment's own `deployments/<name>/settings.env`, which
-wins over the kit's:
+The kit's settings apply to every deployment, but CARLA simulates the sensors
+of its own sensor kit. So `openadkit new` keeps that sensor kit in the CARLA
+deployment's own `deployments/<name>/settings.env`, which wins over the kit's.
+A CARLA deployment you add yourself needs the same line:
 
 ```bash
 SENSOR_MODEL=carla_sensor_kit

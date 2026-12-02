@@ -1962,9 +1962,10 @@ def test_a_manifest_holds_only_what_the_files_do_not_say(tmp_path):
 
 @pytest.mark.parametrize("installed", [False, True])
 def test_new_makes_a_kit_that_extends_this_open_ad_kit(tmp_path, installed):
-    root, directory = runtime_tree(tmp_path, release=True)
-    # A second deployment of the release: the kit gets one on each.
+    root, directory = runtime_tree(tmp_path, release=True, config="MAP_PATH=$HOME/data/map\nSENSOR_MODEL=sample_sensor_kit\n")
+    # A second deployment of the release, on a sensor kit of its own: the kit gets one on each.
     shutil.copytree(directory, root / "deployments/other")
+    (root / "deployments/other/settings.env").write_text("MAP_PATH=$HOME/data/map\nSENSOR_MODEL=own_sensor_kit\n")
     edit_manifest(root, lambda document: document["deployments"].update(
         other={"path": "deployments/other", "checksum": cli_catalog.deployment_checksum(root / "deployments/other")}))
     install = tmp_path / "oak/releases"
@@ -1995,6 +1996,9 @@ def test_new_makes_a_kit_that_extends_this_open_ad_kit(tmp_path, installed):
     assert sorted(path.parent.name for path in (kit / "overlay_ws/src").glob("*/package.xml")) == [
         "kit_sensor_kit_description", "kit_sensor_kit_launch", "kit_vehicle_description", "kit_vehicle_launch"]
     assert "\n# VEHICLE_MODEL=kit_vehicle\n# SENSOR_MODEL=kit_sensor_kit\n" in (kit / "settings.env").read_text()
+    # A base on a sensor kit other than the sample one keeps it, whichever the kit selects.
+    assert "SENSOR_MODEL" not in (kit / "deployments/my-kit-example/settings.env").read_text()
+    assert (kit / "deployments/my-kit-other/settings.env").read_text().endswith("\nSENSOR_MODEL=own_sensor_kit\n")
     assert "{{" not in "".join(str(path) + path.read_text() for path in kit.rglob("*") if path.is_file())
     if not installed:
         loaded = cli_catalog.load_catalog(kit)

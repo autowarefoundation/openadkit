@@ -1886,7 +1886,7 @@ finds it by name and writes the change to the right file.</p>
 <tr>
 <td>Launch argument</td>
 <td><code>&lt;service&gt;:&lt;argument&gt;</code>, such as <code>planning:module_preset</code></td>
-<td>The setting that passes it, or the service's <code>&lt;SERVICE&gt;_LAUNCH_ARGS</code> setting</td>
+<td>The service's <code>&lt;SERVICE&gt;_LAUNCH_ARGS</code> setting, in a settings file</td>
 </tr>
 <tr>
 <td>Node parameter</td>
@@ -1925,26 +1925,30 @@ the running node has the configured value, shows the node's value where it
 differs, and says <code>not read</code> for a parameter of a file that the node does not
 declare. A node without a name in the launch files has no such column.</p>
 <h2 id="change">Change<a class="headerlink" href="#change" title="Permanent link">#</a></h2>
-<div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>config<span class="w"> </span>planning-simulation<span class="w"> </span>--set<span class="w"> </span><span class="nv">LATERAL_CONTROLLER_MODE</span><span class="o">=</span>pid
-openadkit<span class="w"> </span>config<span class="w"> </span>planning-simulation<span class="w"> </span>--set<span class="w"> </span>planning:module_preset<span class="o">=</span>default
+<div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>config<span class="w"> </span>planning-simulation<span class="w"> </span>--set<span class="w"> </span><span class="nv">VEHICLE_MODEL</span><span class="o">=</span>my_vehicle
+openadkit<span class="w"> </span>config<span class="w"> </span>planning-simulation<span class="w"> </span>--set<span class="w"> </span>control:lateral_controller_mode<span class="o">=</span>pure_pursuit
 openadkit<span class="w"> </span>config<span class="w"> </span>planning-simulation<span class="w"> </span>--set<span class="w"> </span>&lt;node&gt;:obstacle_stop.stop_planning.stop_margin<span class="o">=</span><span class="m">3</span>.0
-openadkit<span class="w"> </span>config<span class="w"> </span>planning-simulation<span class="w"> </span>--unset<span class="w"> </span>LATERAL_CONTROLLER_MODE
+openadkit<span class="w"> </span>config<span class="w"> </span>planning-simulation<span class="w"> </span>--unset<span class="w"> </span>control:lateral_controller_mode
 openadkit<span class="w"> </span>restart<span class="w">                                        </span><span class="c1"># apply a change to the running deployment</span>
 </code></pre></div>
 <ul>
-<li><strong>A setting</strong> is written to a settings file. A name the deployment does not
-  use is refused.</li>
-<li><strong>A launch argument</strong> is changed through the setting that passes it:
-  <code>planning:module_preset</code> through <code>PLANNING_MODULE_PRESET</code>. One that no
-  setting passes goes to the service's <code>&lt;SERVICE&gt;_LAUNCH_ARGS</code> setting, next
-  to the arguments it already holds. An argument that Open AD Kit sets itself
-  is refused.</li>
+<li><strong>A setting</strong> is what is not a launch argument of one service: a host path,
+  an option of Open AD Kit's own services, or a value that several services
+  share, such as <code>VEHICLE_MODEL</code>. It is written to a settings file. A name the
+  deployment does not use is refused.</li>
+<li><strong>A launch argument</strong> is written to the service's <code>&lt;SERVICE&gt;_LAUNCH_ARGS</code>
+  setting, such as <code>CONTROL_LAUNCH_ARGS=lateral_controller_mode:=pure_pursuit</code>.
+  The file holds only its own arguments: a file read later adds arguments and
+  replaces those of the same name. An argument that the service's command
+  passes itself is refused: Open AD Kit sets it, or a shared setting does, and
+  the error names that setting.</li>
 <li><strong>A node parameter</strong> is written as a config override of the file the node
   reads it from. The override holds only the changed parameters and keeps the
   parameter's type. It changes the file, so it changes the parameter for every
   node that reads it there, and the command names those nodes. A parameter the
   launch files pass directly without a file is refused.</li>
-<li><strong><code>--unset</code></strong> removes the setting, or the parameter from its override.</li>
+<li><strong><code>--unset</code></strong> removes the setting, the argument or the parameter from the
+  file <code>--set</code> would write. What an earlier layer gives then applies again.</li>
 </ul>
 <h3 id="where-a-change-is-written">Where a Change Is Written<a class="headerlink" href="#where-a-change-is-written" title="Permanent link">#</a></h3>
 <p>Settings and config overrides have the same layers, and a later one wins:</p>
@@ -1979,7 +1983,8 @@ openadkit<span class="w"> </span>restart<span class="w">                        
 </tr>
 </tbody>
 </table>
-<p>When a later layer sets the same setting, the command says so: that one wins.</p>
+<p>When a later layer sets the same setting or launch argument, the command says
+so: that one wins.</p>
 <p>The host's files are kept across upgrades. A host settings file at the path it
 had before, <code>~/.config/openadkit/&lt;deployment&gt;.env</code>, is still read, before the
 new one, and every command that reads it says where to move it.</p>
@@ -1987,9 +1992,9 @@ new one, and every command that reads it says where to move it.</p>
 <ul>
 <li><strong>A setting name the deployment does not use</strong>, in the host settings file:
   every command that reads the settings warns. Compose would ignore it.</li>
-<li><strong>A launch argument:</strong> <code>validate</code>, <code>run</code> and <code>restart</code> refuse one in a
-  <code>&lt;SERVICE&gt;_LAUNCH_ARGS</code> setting that the service's command already passes,
-  and warn about one the launch files do not declare.</li>
+<li><strong>A launch argument</strong> of a kit or the host: <code>validate</code>, <code>run</code> and <code>restart</code>
+  refuse one that the service's command already passes, and warn about one the
+  launch files do not declare.</li>
 <li><strong>A config override of a file no node reads:</strong> a parameter file can exist in
   two packages while the nodes are given one. <code>validate</code> names an override of
   the other copy, with the file the nodes read.</li>
@@ -1998,8 +2003,12 @@ new one, and every command that reads it says where to move it.</p>
 </ul>
 <h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">#</a></h2>
 <ul>
-<li>A launch argument value with a space, and a setting value with a quote or a
-  backslash, are not written by <code>--set</code>: edit the file.</li>
+<li>A value with a backslash, or with both kinds of quote, is not written by
+  <code>--set</code>: edit the file.</li>
+<li>A <code>&lt;SERVICE&gt;_LAUNCH_ARGS</code> line that is built on other settings, such as
+  <code>${VEHICLE_MODEL}</code>, is not edited by argument: edit the file.</li>
+<li>A settings file of a kit that sets a name the deployment does not use gets
+  no warning; the host settings file does.</li>
 <li>A config override file the command edits is written again as YAML, without
   the comments it had.</li>
 <li>To try a node parameter on the running deployment only, set it with

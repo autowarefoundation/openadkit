@@ -2181,6 +2181,10 @@ mode is selected:</p>
 <li>The deployment's <code>settings.env</code>, if present</li>
 <li>The host settings file, <code>~/.config/openadkit/&lt;deployment&gt;/settings.env</code>, if present</li>
 </ol>
+<p>A service's launch arguments are in its <code>&lt;SERVICE&gt;_LAUNCH_ARGS</code> setting. There
+a later file wins by argument: give only the arguments the kit changes, and the
+base's others stay. <code>openadkit config &lt;deployment&gt; --set &lt;service&gt;:&lt;argument&gt;=&lt;value&gt;</code>
+writes them (<a href="../../getting-started/configuration/">Configuration</a>).</p>
 <p>Shell exports do not override values set in these files. The CLI adds the ROS
 distro, the host UID and GID, the config override and overlay workspace mounts,
 <code>OPENADKIT_ROOT</code> (the release's root), <code>OPENADKIT_BASE_DEPLOYMENT</code> (the

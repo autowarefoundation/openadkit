@@ -1735,8 +1735,7 @@ read four packages:</p>
    deployment of the kit runs your vehicle.</li>
 <li>Point <code>MAP_PATH</code> at your map and name its files. In the kit's
    <code>settings.env</code> this applies to every deployment of the kit:<div class="highlight"><pre><span></span><code><span class="nv">MAP_PATH</span><span class="o">=</span><span class="si">${</span><span class="nv">OPENADKIT_KIT</span><span class="si">}</span>/map
-<span class="nv">LANELET2_MAP_FILE</span><span class="o">=</span>my_town.osm
-<span class="nv">POINTCLOUD_MAP_FILE</span><span class="o">=</span>my_town.pcd
+<span class="nv">MAP_LAUNCH_ARGS</span><span class="o">=</span>lanelet2_map_file:<span class="o">=</span>my_town.osm<span class="w"> </span>pointcloud_map_file:<span class="o">=</span>my_town.pcd
 </code></pre></div>
 <p>A map too large for the kit's repository stays outside it: give its
   absolute path in the host settings file instead. The CLI uses a map

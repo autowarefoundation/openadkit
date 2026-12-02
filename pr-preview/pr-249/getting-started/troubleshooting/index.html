@@ -2198,8 +2198,8 @@ a vehicle, one failed node must not take its whole service down mid-drive.</p>
   again.</li>
 <li><code>run</code> and <code>restart</code> fail when a node dies while the deployment starts, and
   name the service. A map loader that dies there usually
-  cannot find a file: check <code>MAP_PATH</code> and the file names in
-  <code>LANELET2_MAP_FILE</code> and <code>POINTCLOUD_MAP_FILE</code>.</li>
+  cannot find a file: check <code>MAP_PATH</code> and the file names in the launch
+  arguments <code>map:lanelet2_map_file</code> and <code>map:pointcloud_map_file</code>.</li>
 <li>The <code>api</code> service reports a dead node within three minutes, the others within
   ten seconds: its check also covers Autoware's readiness and runs less often.</li>
 <li>A component that fails to load into a running container is not a process that

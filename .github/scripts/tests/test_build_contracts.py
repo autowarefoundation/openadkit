@@ -194,7 +194,11 @@ def test_every_ros2_launch_service_takes_its_launch_args_setting(compose_context
     selection = settings.resolve(deployment, compose_context, "humble", False)
     model = json.loads(compose.run_compose(deployment, selection, ["config", "--format", "json"]).stdout)["services"]
     launched = {service for service, value in model.items() if (value.get("command") or [])[:2] == ["ros2", "launch"]}
-    assert launched and set(launch_args.launch_services(deployment, selection)) == launched
+    services = launch_args.launch_services(deployment, selection)
+    assert launched and set(services) == launched
+    if name == "carla-simulation":
+        # A healthcheck duration reads this setting too, so it resolves as its value, not as a marker.
+        assert services["carla-interface"].fixed["timeout"] == "CARLA_LOAD_TIMEOUT"
 
 
 def test_third_party_services_stay_in_the_deployments_that_use_them():

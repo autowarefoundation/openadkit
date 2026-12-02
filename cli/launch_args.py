@@ -70,20 +70,31 @@ def launch_services(deployment: Deployment, selection: Selection) -> dict[str, L
     A second model resolves as a marker each setting a launch argument reads,
     so each command shows which setting sets which argument, also in a kit
     that includes its base. Only those: a marker is no number or duration.
+    One that a number or a duration reads as well keeps its value, and the
+    text of the files tells which argument it sets.
     """
     model = _services(deployment, selection)
     files = configuration_environment(deployment, selection.gpu)
-    read = {
-        name for path in settings.setting_files(deployment)
-        for name in ARGUMENT_SETTING.findall(path.read_text(errors="ignore"))
-    }
+    texts = [path.read_text(errors="ignore") for path in settings.setting_files(deployment)]
+    read = {name for text in texts for name in ARGUMENT_SETTING.findall(text)}
     # The CLI's own settings stay real, and so does the shell Compose runs in: a marker is no HOME.
     names = {
         name for name in read
         if name not in selection.injections and not name.startswith("OPENADKIT_") and (name in files or name not in os.environ)
     }
     markers = {name: f"/@{name}@" for name in names | set(map(passthrough_setting, model))}
-    probe = _services(deployment, dataclasses.replace(selection, injections={**selection.injections, **markers}))
+    unmarked: dict[str, str] = {}
+    while True:
+        try:
+            probe = _services(deployment, dataclasses.replace(selection, injections={**selection.injections, **markers}))
+            break
+        except OpenADKitError as error:
+            refused = set(MARKER.findall(str(error))) & markers.keys()
+            if not refused:
+                raise
+            for name in refused:
+                del markers[name]
+                unmarked.update(dict.fromkeys(re.findall(rf"([\w.-]+):=\$\{{{name}\}}", "\n".join(texts)), name))
     found = {}
     for name, service in sorted(probe.items()):
         words = service.get("command") or []
@@ -96,7 +107,7 @@ def launch_services(deployment: Deployment, selection: Selection) -> dict[str, L
             argument, separator, value = word.partition(":=")
             if separator:
                 marker = MARKER.search(value)
-                fixed[argument] = marker.group(1) if marker else None
+                fixed[argument] = marker.group(1) if marker else unmarked.get(argument)
                 if marker and marker.group(0) != value:
                     partial.add(argument)
             elif not MARKER.fullmatch(word):

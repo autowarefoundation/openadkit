@@ -50,6 +50,9 @@ class LaunchService:
     passed: dict[str, str]
     # The arguments whose value holds more than their setting, such as a path that ends in it.
     partial: set[str]
+    # The words after `ros2 launch`, and the container's environment, as the service runs.
+    command: list[str]
+    environment: dict[str, str]
     mounts: list[tuple[str, str]]
 
     @property
@@ -108,7 +111,10 @@ def launch_services(deployment: Deployment, selection: Selection) -> dict[str, L
             if volume.get("type") == "bind" and Path(volume["source"]).exists()
         ]
         passed = dict(word.split(":=", 1) for word in resolved["command"][2:] if ":=" in word)
-        found[name] = LaunchService(name, resolved["image"], launch, fixed, passed, partial, mounts)
+        found[name] = LaunchService(
+            name, resolved["image"], launch, fixed, passed, partial,
+            resolved["command"][2:], resolved.get("environment") or {}, mounts,
+        )
     return found
 
 

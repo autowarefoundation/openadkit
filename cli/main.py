@@ -11,7 +11,6 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Sequence
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NoReturn
@@ -20,6 +19,7 @@ import compose
 import data
 import launch_args
 import live
+import nodes
 import settings
 from catalog import (
     Catalog,
@@ -508,21 +508,22 @@ def validate_arguments(parser: argparse.ArgumentParser) -> None:
 def config_arguments(parser: argparse.ArgumentParser) -> None:
     selection_arguments(parser)
     parser.add_argument(
-        "--find", metavar="WORD", help="list the settings and launch arguments whose name contains WORD"
+        "--find", metavar="WORD", help="list the settings, launch arguments and node parameters whose name contains WORD"
     )
+    parser.add_argument("--node", metavar="NODE", help="list the parameters this node is given and the file each comes from")
     parser.add_argument(
         "--service", metavar="SERVICE", help="list the launch arguments this service accepts and what sets them"
     )
     parser.add_argument(
         "--set", action="append", default=[], metavar="NAME=VALUE",
-        help="set a setting, or a launch argument named SERVICE:ARGUMENT",
+        help="set a setting, a launch argument named SERVICE:ARGUMENT, or a node parameter named NODE:PARAMETER",
     )
     parser.add_argument(
-        "--unset", action="append", default=[], metavar="NAME", help="remove a setting or a launch argument"
+        "--unset", action="append", default=[], metavar="NAME", help="remove a setting, a launch argument or a node parameter's override"
     )
     parser.add_argument(
         "--layer", choices=("host", "kit", "deployment"),
-        help="the settings file --set and --unset edit (default: the kit's in a kit, or else your host settings file)",
+        help="where --set and --unset write (default: the kit in a kit, or else your host settings file)",
     )
 
 
@@ -760,21 +761,19 @@ def setting_rows(root: Path, catalog: Catalog, deployment: Deployment, selection
     return rows
 
 
+def shown_value(value: Any) -> str:
+    return value if isinstance(value, str) else json.dumps(value)
+
+
 def find_rows(
     services: dict[str, launch_args.LaunchService], settings_rows: list[tuple[str, str, str]], word: str
 ) -> list[tuple[str, str, str, str]]:
-    """The settings and launch arguments whose name contains word: kind, name, value and what sets it."""
+    """The settings, launch arguments and node parameters whose name contains
+    word: kind, name, value and what sets it."""
     rows = [("setting", name, value, source) for name, source, value in settings_rows]
-    present = [service for service in services.values() if launch_args.image_present(service.image)]
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        declared = dict(zip((service.name for service in present), pool.map(launch_args.declared, present), strict=True))
+    probed = nodes.probe_all(services.values())
     for service in services.values():
-        if service.name not in declared:
-            print(
-                f"note: only the launch arguments {service.name} passes are searched: {service.image} is not pulled yet",
-                file=sys.stderr,
-            )
-        defaults = {name: default for name, (default, _) in declared.get(service.name, {}).items()}
+        defaults, found = probed.get(service.name, ({}, []))
         # What its command passes is known without the image, also when no launch file declares it.
         for argument in sorted({*defaults, *service.passed}):
             by = service.fixed.get(argument) or ("Open AD Kit" if argument in service.fixed else service.setting)
@@ -782,14 +781,43 @@ def find_rows(
                 "argument", f"{service.name}:{argument}", service.passed.get(argument, defaults.get(argument) or ""),
                 by if argument in service.passed else "default",
             ))
+        rows += [
+            ("parameter", f"{node.name}:{name}", shown_value(parameter.value), parameter.source)
+            for node in found for name, parameter in sorted(node.parameters.items())
+        ]
     return [row for row in rows if word.lower() in row[1].lower()]
+
+
+def node_named(deployment: Deployment, found: list[nodes.Node], name: str) -> nodes.Node:
+    """A node by its full name."""
+    node = next((node for node in found if node.name == name), None)
+    if node is None:
+        close = [node.name for node in found if name.rsplit("/", 1)[-1] in node.name][:5]
+        hint = f"; did you mean {', '.join(close)}" if close else ""
+        raise OpenADKitError(
+            f"{deployment.name} has no node {name}{hint}; list the nodes with: openadkit config {deployment.name} --service SERVICE"
+        )
+    return node
 
 
 def config_command(root: Path, catalog: Catalog, deployment: Deployment, args: argparse.Namespace) -> int:
     if args.set or args.unset:
-        if args.service or args.find:
-            raise UsageError("--service and --find list; they do not combine with --set or --unset")
-        return edit_settings(root, catalog, deployment, args)
+        if args.service or args.find or args.node:
+            raise UsageError("--service, --find and --node list; they do not combine with --set or --unset")
+        changes: list[tuple[str, str | None]] = [(name, None) for name in args.unset]
+        for item in args.set:
+            name, separator, value = item.partition("=")
+            if not separator:
+                raise UsageError(f"--set takes NAME=VALUE, got {item!r}")
+            changes.append((name, value))
+        # A node's name starts with its namespace.
+        parameters = [change for change in changes if change[0].startswith("/")]
+        if parameters:
+            edit_parameters(root, catalog, deployment, args, parameters)
+        if len(parameters) < len(changes):
+            edit_settings(root, catalog, deployment, args, [change for change in changes if change not in parameters])
+        print("a running deployment applies it with: openadkit restart")
+        return 0
     selection = select(root, catalog, deployment, args)
     services = launch_args.launch_services(deployment, selection)
     if args.find:
@@ -797,13 +825,24 @@ def config_command(root: Path, catalog: Catalog, deployment: Deployment, args: a
         _print_table(("KIND", "NAME", "VALUE", "SET BY"), rows)
         print(f"\nchange one: openadkit config {deployment.name} --set NAME=VALUE, then openadkit restart")
         return 0
+    if args.node:
+        found = [node for _, service_nodes in nodes.probe_all(services.values()).values() for node in service_nodes]
+        node = node_named(deployment, found, args.node)
+        _print_table(("PARAMETER", "VALUE", "SET IN"), [
+            (name, shown_value(parameter.value), parameter.source) for name, parameter in sorted(node.parameters.items())
+        ])
+        print(f"\nset one: openadkit config {deployment.name} --set {node.name}:PARAMETER=VALUE")
+        return 0
     if args.service:
         service = launch_service(deployment, services, args.service)
         _print_table(("ARGUMENT", "DEFAULT", "SET BY", "DESCRIPTION"), [
             (name, "" if default is None else default, service.fixed.get(name) or ("Open AD Kit" if name in service.fixed else ""), description)
             for name, (default, description) in sorted(launch_args.declared(service).items())
         ])
-        print(f"\nset one: openadkit config {deployment.name} --set {service.name}:ARGUMENT=VALUE")
+        print()
+        _print_table(("NODE", "PARAMETERS"), [(node.name, str(len(node.parameters))) for node in nodes.probe(service)[1]])
+        print(f"\nset an argument: openadkit config {deployment.name} --set {service.name}:ARGUMENT=VALUE")
+        print(f"list a node's parameters: openadkit config {deployment.name} --node NODE")
         return 0
     _print_table(("SETTING", "SET IN", "VALUE"), setting_rows(root, catalog, deployment, selection))
     print()
@@ -812,10 +851,56 @@ def config_command(root: Path, catalog: Catalog, deployment: Deployment, args: a
         [(service.name, service.setting, launch_args.passthrough_value(selection, service.setting))
          for service in services.values()],
     )
-    print(f"\nfind a setting or a launch argument: openadkit config {deployment.name} --find WORD")
-    print(f"list a service's launch arguments: openadkit config {deployment.name} --service SERVICE")
+    print(f"\nfind a setting, a launch argument or a node parameter: openadkit config {deployment.name} --find WORD")
+    print(f"list a service's launch arguments and nodes: openadkit config {deployment.name} --service SERVICE")
     print(f"change one: openadkit config {deployment.name} --set NAME=VALUE, then openadkit restart")
     return 0
+
+
+def edit_parameters(
+    root: Path, catalog: Catalog, deployment: Deployment, args: argparse.Namespace, changes: list[tuple[str, str | None]]
+) -> None:
+    """--set and --unset for a node parameter, named NODE:PARAMETER: edit the
+    config override of the file the node reads it from, in the kit or in the
+    one deployment."""
+    if deployment.base is None or args.layer == "host":
+        raise OpenADKitError("a node parameter is changed with a config override, which a kit holds: make one with openadkit new")
+    directory = (deployment.directory if args.layer == "deployment" else deployment.root) / "config"
+    services = launch_args.launch_services(deployment, select(root, catalog, deployment, args))
+    found = [node for _, service_nodes in nodes.probe_all(services.values()).values() for node in service_nodes]
+    edits: dict[str, dict[str, tuple[str | None, Any]]] = {}
+    readers = {}
+    for name, value in changes:
+        node_name, _, parameter_name = name.rpartition(":")
+        node = node_named(deployment, found, node_name)
+        parameter = node.parameters.get(parameter_name)
+        if parameter is None:
+            raise OpenADKitError(
+                f"{node.name} is given no parameter {parameter_name}; list them with: openadkit config {deployment.name} --node {node.name}"
+            )
+        if parameter.override is None:
+            raise OpenADKitError(f"{name}: the launch files pass it and its source was not found, so no config override changes it")
+        edits.setdefault(parameter.override, {})[parameter_name] = (value, parameter.value)
+        readers[parameter.override] = node.service
+        # An override changes the file, so it changes the parameter for every node that reads it there.
+        shared = sorted({
+            other.name for other in found
+            if other is not node and (theirs := other.parameters.get(parameter_name)) and theirs.file == parameter.file
+        })
+        if shared:
+            print(f"note: {parameter_name} of {parameter.source} is also read by {', '.join(shared)}", file=sys.stderr)
+    # Every file's new text first, so a refused change leaves all of them as they were.
+    texts = {
+        directory / override: nodes.edit_override(readers[override], directory / override, keys)
+        for override, keys in edits.items()
+    }
+    for path, text in texts.items():
+        if text:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        else:
+            path.unlink()
+        print(f"{'updated' if text else 'removed'} {shown_path(root, path)}")
 
 
 def settings_file(deployment: Deployment, layer: str | None) -> Path:
@@ -830,16 +915,12 @@ def settings_file(deployment: Deployment, layer: str | None) -> Path:
     return (deployment.root if layer == "kit" else deployment.directory) / "settings.env"
 
 
-def edit_settings(root: Path, catalog: Catalog, deployment: Deployment, args: argparse.Namespace) -> int:
-    """--set and --unset: edit a settings file, refusing a name the deployment
-    does not use. A launch argument, named SERVICE:ARGUMENT, is changed through
-    the setting that holds it."""
-    changes: list[tuple[str, str | None]] = [(name, None) for name in args.unset]
-    for item in args.set:
-        name, separator, value = item.partition("=")
-        if not separator:
-            raise UsageError(f"--set takes NAME=VALUE, got {item!r}")
-        changes.append((name, value))
+def edit_settings(
+    root: Path, catalog: Catalog, deployment: Deployment, args: argparse.Namespace, changes: list[tuple[str, str | None]]
+) -> None:
+    """--set and --unset for a setting: edit a settings file, refusing a name
+    the deployment does not use. A launch argument, named SERVICE:ARGUMENT, is
+    changed through the setting that holds it."""
     path = settings_file(deployment, args.layer)
     assignments: dict[str, str] = {}
     removals = []
@@ -890,8 +971,7 @@ def edit_settings(root: Path, catalog: Catalog, deployment: Deployment, args: ar
     for name in assignments:
         if sources[name] != path:
             print(f"note: {shown_path(root, sources[name])} also sets {name}, and wins", file=sys.stderr)
-    print(f"updated {shown_path(root, path)}; a running deployment applies it with: openadkit restart")
-    return 0
+    print(f"updated {shown_path(root, path)}")
 
 
 def protect_outdated_data(deployment: Deployment, selection) -> None:

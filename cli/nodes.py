@@ -1,0 +1,132 @@
+"""The nodes of a deployment and the parameters each is given, read with
+launch_probe.py in every launch service's image, and the config overrides that
+change them."""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from compose import docker
+from launch_args import LaunchService, image_present
+from manifest import OpenADKitError
+
+PROBE = Path(__file__).with_name("launch_probe.py")
+# A file of a package's share directory, which a config override can change.
+SHARE_FILE = re.compile(r"/share/([^/]+)/(.+)")
+# Runs in an image, which has a YAML parser: argv[1] is an override file's text
+# and its changes, each a parameter with its new value as YAML text (null to
+# remove it) and the value the node has now.
+EDIT = r'''
+import json, sys, yaml
+text, changes = json.loads(sys.argv[1])
+document = yaml.safe_load(text) or {}
+parameters = document.setdefault("/**", {}).setdefault("ros__parameters", {})
+problems = []
+for name, (new, old) in changes.items():
+    *parents, leaf = name.split(".")
+    path = [parameters]
+    for parent in parents:
+        path.append(path[-1].setdefault(parent, {}))
+    if new is None:
+        if leaf not in path[-1]:
+            problems.append(f"it does not set {name}")
+        path[-1].pop(leaf, None)
+        # A parent left empty goes with its last parameter.
+        for parent, mapping in zip(reversed(parents), reversed(path[:-1])):
+            if not mapping[parent]:
+                del mapping[parent]
+        continue
+    value = yaml.safe_load(new)
+    if isinstance(old, float) and isinstance(value, int) and not isinstance(value, bool):
+        value = float(value)
+    if type(value) is not type(old):
+        problems.append(f"{name} is {old!r}, so {new!r} is not a value for it")
+    path[-1][leaf] = value
+if not parameters:
+    del document["/**"]
+print("RESULT " + json.dumps({"text": yaml.safe_dump(document, sort_keys=False) if document else "", "problems": problems}))
+'''
+
+
+@dataclass
+class Parameter:
+    value: Any
+    # The file that gives the value; None when the launch files pass it and name no file.
+    file: str | None
+    # The config override layer that sets it, if one does.
+    layer: str | None
+
+    @property
+    def override(self) -> str | None:
+        """Its file as a config override names it: autoware/<package>/<path>."""
+        match = SHARE_FILE.search(self.file or "")
+        return f"autoware/{match[1]}/{match[2]}" if match else None
+
+    @property
+    def source(self) -> str:
+        if self.file is None:
+            return "the launch files"
+        return (self.override or self.file).removeprefix("autoware/") + (f" ({self.layer})" if self.layer else "")
+
+
+@dataclass
+class Node:
+    service: LaunchService
+    # Its full name, or its namespace and @executable when the launch files give it no name.
+    name: str
+    parameters: dict[str, Parameter]
+
+
+def run_in_image(service: LaunchService, script: str, arguments: list[str]) -> Any:
+    """Run a script in the service's image as the service starts, and read its RESULT line."""
+    command = ["docker", "run", "--rm", "-i", "--pull", "never", "--network", "none"]
+    command += [f"--env={name}={value}" for name, value in service.environment.items()]
+    command += [f"--volume={source}:{target}:ro" for source, target in service.mounts]
+    result = docker([*command, service.image, "timeout", "120", "python3", "-", *arguments], input=script, check=False)
+    line = next((line for line in reversed(result.stdout.splitlines()) if line.startswith("RESULT ")), None)
+    if line is None:
+        detail = (result.stderr.strip() or result.stdout.strip() or "no output").splitlines()[-1]
+        raise OpenADKitError(f"could not read the launch files of {service.name}: {detail}")
+    return json.loads(line.removeprefix("RESULT "))
+
+
+def probe(service: LaunchService) -> tuple[dict[str, str | None], list[Node]]:
+    """The launch arguments the service's launch files declare, with their defaults, and its nodes."""
+    result = run_in_image(service, PROBE.read_text(), service.command)
+    nodes = []
+    for entry in result["nodes"]:
+        # A later source wins, as the node reads them.
+        parameters = {
+            name: Parameter(value, source["file"], source["layers"].get(name))
+            for source in entry["sources"] for name, value in source["values"].items()
+        }
+        name = entry["name"] or f"{entry['namespace']}/@{entry['executable'].rsplit('/', 1)[-1]}"
+        nodes.append(Node(service, name, parameters))
+    return {name: default for name, (default, _) in result["arguments"].items()}, nodes
+
+
+def probe_all(services: Iterable[LaunchService]) -> dict[str, tuple[dict[str, str | None], list[Node]]]:
+    """probe() for every service whose image is here, by service name."""
+    present = []
+    for service in services:
+        if image_present(service.image):
+            present.append(service)
+        else:
+            print(f"note: the launch files of {service.name} are not read: {service.image} is not pulled yet", file=sys.stderr)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        return dict(zip((service.name for service in present), pool.map(probe, present), strict=True))
+
+
+def edit_override(service: LaunchService, path: Path, changes: dict[str, tuple[str | None, Any]]) -> str:
+    """A config override file's text with the changes: empty when nothing is left in it."""
+    result = run_in_image(service, EDIT, [json.dumps([path.read_text() if path.is_file() else "", changes])])
+    if result["problems"]:
+        raise OpenADKitError(f"{path}: {'; '.join(result['problems'])}")
+    return result["text"]

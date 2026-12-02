@@ -26,6 +26,7 @@ import data as cli_data  # noqa: E402
 import launch_args as cli_launch_args  # noqa: E402
 import live as cli_live  # noqa: E402
 import manifest as cli_manifest  # noqa: E402
+import nodes as cli_nodes  # noqa: E402
 import settings as cli_settings  # noqa: E402
 
 ENTRYPOINT = ROOT / "openadkit"
@@ -2963,25 +2964,130 @@ def test_a_launch_arguments_setting_is_edited_as_the_files_up_to_the_edited_one_
     assert cli_settings.settings_up_to(deployment, host, True) == (base, kit, own, gpu, host)
 
 
-def test_find_lists_the_settings_and_launch_arguments_a_word_names(tmp_path, monkeypatch, capsys):
+def probed_node(service, name="/planning/planner", **parameters):
+    return cli_nodes.Node(service, name, {
+        key: cli_nodes.Parameter(value, file, layer) for key, (value, file, layer) in parameters.items()})
+
+
+def test_find_lists_the_settings_arguments_and_parameters_a_word_names(tmp_path, monkeypatch, capsys):
     import main as cli_main
     services = cli_launch_args.launch_services(*launch_selection(tmp_path, monkeypatch, "extra:=1"))
-    monkeypatch.setattr(cli_launch_args, "declared", lambda service: {
-        "module_preset": ("default", ""), "extra": (None, ""), "other_preset": ("x", "")} if service.name == "planning" else {})
-    monkeypatch.setattr(cli_launch_args, "image_present", lambda image: image == "planning-image")
+    share = "/opt/autoware/planning_config/share/planning_config/config/planner.param.yaml"
+    node = probed_node(
+        services["planning"], preset_margin=(1.5, share, "kit"), frame=("map", None, None), other=(True, "/tmp/x.yaml", None))
+    monkeypatch.setattr(cli_nodes, "probe_all", lambda found: {
+        "planning": ({"module_preset": "default", "extra": None, "other_preset": "x"}, [node])})
     settings_rows = [("PLANNING_MODULE_PRESET", "settings.env", "default"), ("VEHICLE_MODEL", "default", "sample")]
-    # What sets each: a setting, the launch arguments setting, or the launch files' default.
+    # What sets each: a setting, the launch arguments setting, the launch files' default, or a file.
     assert cli_main.find_rows(services, settings_rows, "PRESET") == [
         ("setting", "PLANNING_MODULE_PRESET", "default", "settings.env"),
         ("argument", "planning:module_preset", "default", "PLANNING_MODULE_PRESET"),
         ("argument", "planning:other_preset", "x", "default"),
+        ("parameter", "/planning/planner:preset_margin", "1.5", "planning_config/config/planner.param.yaml (kit)"),
     ]
     assert cli_main.find_rows(services, settings_rows, "extra") == [
         ("argument", "planning:extra", "1", "PLANNING_LAUNCH_ARGS")]
+    # A parameter the launch files pass, and one of a file outside a package.
+    assert [row[2:] for row in cli_main.find_rows(services, settings_rows, "planner:")][:2] == [
+        ("map", "the launch files"), ("true", "/tmp/x.yaml")]
     # Without its image, a service still shows what its command passes.
     assert cli_main.find_rows(services, settings_rows, "component") == [
         ("argument", "map:component", "component_map", "Open AD Kit")]
-    assert "only the launch arguments map passes are searched: map-image is not pulled yet" in capsys.readouterr().err
+
+
+def test_a_probe_names_each_node_and_the_file_each_parameter_comes_from(tmp_path, monkeypatch, capsys):
+    service = cli_launch_args.launch_services(*launch_selection(tmp_path, monkeypatch))["planning"]
+    share = "/tmp/openadkit/planning_config/share/planning_config/config"
+    monkeypatch.setattr(cli_nodes, "run_in_image", lambda service, script, arguments: {
+        "arguments": {"module_preset": ["default", "no description given"]},
+        "nodes": [
+            {"name": "/planning/planner", "namespace": "/planning", "executable": "planner/Planner", "container": True, "sources": [
+                {"file": f"{share}/common.param.yaml", "values": {"margin": 1.0, "rate": 10.0}, "layers": {}},
+                {"file": f"{share}/planner.param.yaml", "values": {"margin": 2.0}, "layers": {"margin": "kit"}},
+                {"file": None, "values": {"frame": "map"}, "layers": {}}]},
+            {"name": None, "namespace": "/localization", "executable": "ekf/ekf_node", "container": False, "sources": []},
+        ]})
+    arguments, found = cli_nodes.probe(service)
+    assert arguments == {"module_preset": "default"}
+    # A node the launch files give no name goes by its namespace and its executable.
+    assert [node.name for node in found] == ["/planning/planner", "/localization/@ekf_node"]
+    # A later source wins, as the node reads them.
+    margin, rate, frame = (found[0].parameters[name] for name in ("margin", "rate", "frame"))
+    assert (margin.value, margin.override, margin.source) == (
+        2.0, "autoware/planning_config/config/planner.param.yaml", "planning_config/config/planner.param.yaml (kit)")
+    assert rate.source == "planning_config/config/common.param.yaml"
+    assert (frame.override, frame.source) == (None, "the launch files")
+    # A service whose image is not here is left out, and named.
+    monkeypatch.setattr(cli_launch_args, "image_present", lambda image: False)
+    monkeypatch.setattr(cli_nodes, "image_present", lambda image: False)
+    assert cli_nodes.probe_all([service]) == {}
+    assert "the launch files of planning are not read: planning-image is not pulled yet" in capsys.readouterr().err
+
+
+def edit_override_text(text, changes):
+    """The override edit as it runs in an image, here with this Python."""
+    pytest.importorskip("yaml")
+    result = subprocess.run([sys.executable, "-", json.dumps([text, changes])],
+                            input=cli_nodes.EDIT, capture_output=True, text=True, check=True)
+    return json.loads(result.stdout.removeprefix("RESULT "))
+
+
+def test_an_override_edit_holds_only_the_changed_parameters():
+    one = edit_override_text("", {"stop.margin": ["3", 5.0], "enable": ["false", True]})
+    # A whole number for a parameter that is a float stays a float.
+    assert one == {"problems": [], "text": "/**:\n  ros__parameters:\n    stop:\n      margin: 3.0\n    enable: false\n"}
+    two = edit_override_text(one["text"], {"stop.margin": [None, 3.0]})
+    assert two == {"problems": [], "text": "/**:\n  ros__parameters:\n    enable: false\n"}
+    # Nothing left: the file goes.
+    assert edit_override_text(two["text"], {"enable": [None, False]}) == {"problems": [], "text": ""}
+    assert edit_override_text("", {"stop.margin": ["fast", 5.0], "gone": [None, 1]})["problems"] == [
+        "stop.margin is 5.0, so 'fast' is not a value for it", "it does not set gone"]
+
+
+def test_set_writes_a_node_parameter_as_a_config_override_of_its_file(tmp_path, monkeypatch, capsys):
+    import main as cli_main
+    pytest.importorskip("yaml")
+    services = cli_launch_args.launch_services(*launch_selection(tmp_path, monkeypatch))
+    share = "/opt/autoware/planning_config/share/planning_config/config"
+    found = [
+        probed_node(services["planning"], margin=(5.0, f"{share}/planner.param.yaml", None),
+                    wheel_base=(2.7, f"{share}/vehicle.param.yaml", None), frame=("map", None, None)),
+        probed_node(services["planning"], "/control/gate", wheel_base=(2.7, f"{share}/vehicle.param.yaml", None)),
+    ]
+    monkeypatch.setattr(cli_main, "select", lambda *arguments: None)
+    monkeypatch.setattr(cli_launch_args, "launch_services", lambda deployment, selection: services)
+    monkeypatch.setattr(cli_nodes, "probe_all", lambda services: {"planning": ({}, found)})
+    monkeypatch.setattr(cli_nodes, "run_in_image", lambda service, script, arguments: json.loads(subprocess.run(
+        [sys.executable, "-", *arguments], input=script, capture_output=True, text=True, check=True,
+    ).stdout.removeprefix("RESULT ")))
+    kit = tmp_path / "kit"
+    deployment = types.SimpleNamespace(name="custom", base=object(), root=kit, directory=kit / "deployments/custom")
+
+    def edit(*changes, layer=None):
+        cli_main.edit_parameters(kit, None, deployment, types.SimpleNamespace(layer=layer), list(changes))
+        return capsys.readouterr()
+
+    edit(("/planning/planner:margin", "3"))
+    override = kit / "config/autoware/planning_config/config/planner.param.yaml"
+    assert override.read_text() == "/**:\n  ros__parameters:\n    margin: 3.0\n"
+    # The file changes for every node that reads the parameter from it.
+    output = edit(("/planning/planner:wheel_base", "2.9"), layer="deployment")
+    assert (kit / "deployments/custom/config/autoware/planning_config/config/vehicle.param.yaml").is_file()
+    assert "wheel_base of planning_config/config/vehicle.param.yaml is also read by /control/gate" in output.err
+    assert "removed config/autoware/planning_config/config/planner.param.yaml" in edit(("/planning/planner:margin", None)).out
+    assert not override.exists()
+    for change, message in (
+        (("/planning/planner:frame", "odom"), "the launch files pass it and its source was not found"),
+        (("/planning/planner:nope", "1"), "/planning/planner is given no parameter nope"),
+        (("/planner:margin", "1"), "custom has no node /planner; did you mean /planning/planner"),
+        (("/planning/planner:margin", "fast"), "margin is 5.0, so 'fast' is not a value for it"),
+    ):
+        with pytest.raises(cli_manifest.OpenADKitError, match=re.escape(message)):
+            edit(change)
+    # Outside a kit there is no config override layer to write.
+    deployment.base = None
+    with pytest.raises(cli_manifest.OpenADKitError, match="which a kit holds"):
+        edit(("/planning/planner:margin", "1"))
 
 
 def test_set_edits_the_kit_in_a_kit_and_the_host_settings_file_outside_one(tmp_path):

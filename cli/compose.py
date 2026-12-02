@@ -59,6 +59,7 @@ def docker(
     trace: bool = True,
     cwd: Path | None = None,
     env: dict[str, str] | None = None,
+    input: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run a docker command: captured, or shown on the terminal with `show`.
 
@@ -69,7 +70,7 @@ def docker(
     try:
         return subprocess.run(
             command, cwd=cwd, env=docker_environment() if env is None else env,
-            capture_output=not show, text=True, check=check,
+            capture_output=not show, text=True, check=check, input=input,
         )
     except FileNotFoundError as error:
         raise OpenADKitError(f"required command is not installed: {command[0]}") from error

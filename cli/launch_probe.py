@@ -1,0 +1,184 @@
+"""What a `ros2 launch` command would start, worked out without starting it.
+
+Runs inside a service's image, behind its entrypoint, so ROS is sourced and
+the config overrides are applied:
+
+    python3 - <the words after `ros2 launch`>   (this file on stdin)
+
+The launch system evaluates the launch files as it would for a run: includes,
+conditions and substitutions. Only the last step is replaced: a process is not
+started and a composable node is not loaded, but written down with the
+parameters it would be given. Prints one line, RESULT and a JSON object:
+
+- arguments: each launch argument the files declare, with its default and
+  description.
+- nodes: each node with its name (null when the launch files give none: the
+  node then takes it from its code), namespace, executable, whether a
+  container loads it, and its parameter sources in the order the node reads
+  them. A later source wins.
+- A source is the parameters one file gives this node, or the ones the launch
+  files pass directly. The second kind names the file when the launch files
+  read all of them from one.
+
+It reaches into launch_ros (the patched classes and their private fields), so
+an evidence cell runs it on every ROS distro.
+"""
+import builtins
+import json
+import re
+import sys
+from pathlib import Path
+
+import launch
+import yaml
+from launch.actions import DeclareLaunchArgument, ExecuteLocal, IncludeLaunchDescription
+from launch.launch_description_sources import AnyLaunchDescriptionSource
+from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
+from launch_ros.actions import LoadComposableNodes, Node, load_composable_nodes
+from launch_ros.parameter_descriptions import ParameterFile
+from launch_ros.utilities import evaluate_parameters
+from ros2launch.api import get_share_file_path_from_package
+
+arguments: dict = {}
+nodes: list = []
+# The config override layers, as the images' entrypoint applies them.
+LAYERS = ("base", "kit", "deployment")
+# The YAML files the launch files open themselves, to pass their values directly.
+opened: list = []
+real_open = builtins.open
+
+
+def tracking_open(file, *args, **kwargs):
+    if str(file).endswith((".yaml", ".yml")) and str(file) not in opened:
+        opened.append(str(file))
+    return real_open(file, *args, **kwargs)
+
+
+def text(context, value):
+    return perform_substitutions(context, normalize_to_list_of_substitutions(value))
+
+
+def flat(mapping, prefix=""):
+    result = {}
+    for key, value in (mapping or {}).items():
+        if isinstance(value, dict):
+            result.update(flat(value, f"{prefix}{key}."))
+        else:
+            result[f"{prefix}{key}"] = list(value) if isinstance(value, tuple) else value
+    return result
+
+
+def file_parameters(path, name):
+    """The parameters a file gives a node: those of every section whose node
+    name matches, where * stands for one level and ** for any. A node without
+    a name gets the sections for every node."""
+    try:
+        document = yaml.safe_load(real_open(path)) or {}
+    except (OSError, yaml.YAMLError):
+        return {}
+    result = {}
+    for section, body in document.items():
+        pattern = re.escape("/" + str(section).lstrip("/")).replace(r"\*\*", ".*").replace(r"\*", "[^/]*")
+        if isinstance(body, dict) and (section == "/**" or (name and re.fullmatch(pattern, name))):
+            result.update(flat(body.get("ros__parameters")))
+    return result
+
+
+def same(first, second):
+    if isinstance(first, bool) or isinstance(second, bool):
+        return first is second
+    if isinstance(first, (int, float)) and isinstance(second, (int, float)):
+        return abs(first - second) <= 1e-9 * max(1.0, abs(first))
+    if isinstance(first, list) and isinstance(second, list):
+        return len(first) == len(second) and all(map(same, first, second))
+    return first == second
+
+
+def sources(context, parameters, name):
+    result = []
+    for item in parameters or []:
+        if isinstance(item, ParameterFile):
+            path = item._ParameterFile__param_file
+            path = str(path) if isinstance(path, Path) else text(context, path)
+            result.append({"file": path, "values": file_parameters(path, name)})
+        else:
+            result.append({"file": None, "values": flat(evaluate_parameters(context, [item])[0])})
+    return result
+
+
+def record(context, name, namespace, executable, container, parameters):
+    nodes.append({
+        "name": name, "namespace": namespace, "executable": executable, "container": container,
+        "sources": sources(context, parameters, name),
+    })
+
+
+def declare(self, context):
+    default = None if self.default_value is None else text(context, self.default_value)
+    arguments.setdefault(self.name, [default, self.description])
+    return declare_argument(self, context)
+
+
+def start(self, context):
+    result = start_node(self, context)
+    name = self.node_name
+    unnamed = Node.UNSPECIFIED_NODE_NAME in name
+    namespace = name.rsplit("/", 1)[0].replace(Node.UNSPECIFIED_NODE_NAMESPACE, "")
+    executable = text(context, self.node_executable)
+    if self.node_package:
+        executable = f"{text(context, self.node_package)}/{executable}"
+    record(context, None if unnamed else name, namespace, executable, False, self._Node__parameters)
+    return result
+
+
+def load(self, context):
+    for description in self._LoadComposableNodes__composable_node_descriptions:
+        request = load_composable_nodes.get_composable_node_load_request(description, context)
+        if request is not None:
+            namespace = request.node_namespace.rstrip("/")
+            record(
+                context, f"{namespace}/{request.node_name}", namespace,
+                f"{request.package_name}/{request.plugin_name}", True, description.parameters,
+            )
+
+
+builtins.open = tracking_open
+ExecuteLocal.execute = lambda self, context: None
+declare_argument, DeclareLaunchArgument.execute = DeclareLaunchArgument.execute, declare
+start_node, Node.execute = Node.execute, start
+LoadComposableNodes.execute = load
+
+words = sys.argv[1:]
+launch_file = [word for word in words if ":=" not in word]
+passed = [tuple(word.split(":=", 1)) for word in words if ":=" in word]
+path = launch_file[0] if len(launch_file) == 1 else get_share_file_path_from_package(
+    package_name=launch_file[0], file_name=launch_file[1])
+service = launch.LaunchService(argv=[f"{name}:={value}" for name, value in passed])
+service.include_launch_description(launch.LaunchDescription([
+    IncludeLaunchDescription(AnyLaunchDescriptionSource(path), launch_arguments=passed)]))
+if service.run() != 0:
+    sys.exit("the launch files could not be evaluated")
+
+# A group passed directly comes from a file when every value of it equals that
+# file's. One parameter alone would match many files by chance.
+for node in nodes:
+    for source in node["sources"]:
+        values = source["values"]
+        if source["file"] is None and len(values) > 1:
+            files = [
+                file for file in opened
+                if (content := file_parameters(file, node["name"]))
+                and all(key in content and same(value, content[key]) for key, value in values.items())
+            ]
+            if len(files) == 1:
+                source["file"] = files[0]
+# The layer whose config override sets a parameter: the last one that does.
+for node in nodes:
+    for source in node["sources"]:
+        source["layers"] = {}
+        share = re.search(r"/share/([^/]+/.+)", source["file"] or "")
+        if share:
+            for layer in LAYERS:
+                override = file_parameters(f"/openadkit/config/{layer}/autoware/{share[1]}", node["name"])
+                source["layers"].update(dict.fromkeys(override.keys() & source["values"].keys(), layer))
+print("RESULT " + json.dumps({"arguments": arguments, "nodes": nodes}, default=str))

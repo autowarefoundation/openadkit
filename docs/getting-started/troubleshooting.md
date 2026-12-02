@@ -117,7 +117,7 @@ nstat -az UdpRcvbufErrors     # a growing count means drops
 DDS stays on loopback by default. To reach other hosts, set
 `CYCLONEDDS_NETWORK_INTERFACE` to the exact LAN or VPN interface name in your
 [host settings file](cli.md#settings)
-(`~/.config/openadkit/<deployment>.env`):
+(`~/.config/openadkit/<deployment>/settings.env`):
 
 ```bash
 CYCLONEDDS_NETWORK_INTERFACE=eth0

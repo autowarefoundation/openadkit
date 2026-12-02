@@ -30,7 +30,7 @@ fails with the runner's exit code. The runner's log ends with
 ## Settings
 
 Set these in the host settings file,
-`~/.config/openadkit/scenario-simulation.env`:
+`~/.config/openadkit/scenario-simulation/settings.env`:
 
 | Variable | Purpose | Default |
 |----------|---------|---------|

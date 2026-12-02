@@ -239,7 +239,7 @@ def recorded(calls):
 
 
 def host_settings(root, text, name="example"):
-    path = root.parent / f"home/.config/openadkit/{name}.env"
+    path = root.parent / f"home/.config/openadkit/{name}/settings.env"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text)
 
@@ -536,7 +536,7 @@ def test_the_json_output_has_the_fields_the_reference_lists(tmp_path):
     record = json.loads((root.parent / "home/openadkit-output/example/results/run.json").read_text())
     assert set(record) == {"schemaVersion", "deployment", "role", "rosDistro", "gpu", "version", "extends", "images",
                            "modelSha256", "configSha256", "overlaySha256", "readySeconds", "verify"}
-    assert set(record["configSha256"]) == {"base", "kit", "deployment"}
+    assert set(record["configSha256"]) == {"base", "kit", "deployment", "host"}
     assert set(record["verify"]) == {"service", "seconds", "exitCode", "result"}
     for document in (listed, version, valid, record):
         assert document["schemaVersion"] == 1
@@ -688,7 +688,7 @@ def test_image_and_env_priority_reaches_compose(tmp_path, release):
     assert first["env"].get("VEHICLE_SYSTEM_IMAGE") == (PIN if release else None)
     env_files = [first["args"][index + 1] for index, arg in enumerate(first["args"]) if arg == "--env-file"]
     assert env_files == [str(directory / "settings.env"), str(directory / "settings.gpu.env"),
-                         str(tmp_path / "home/.config/openadkit/example.env")]
+                         str(tmp_path / "home/.config/openadkit/example/settings.env")]
 
 
 @pytest.mark.parametrize("problem", ["mutable", "missing"])
@@ -800,7 +800,7 @@ def test_every_run_records_what_it_started(tmp_path):
     assert record["images"] == {"app": None} and record["modelSha256"] == hashlib.sha256(model.encode()).hexdigest()
     assert record["role"] is None and record["gpu"] is False and "verify" not in record
     # What the services mount from the host is identified by its content.
-    assert set(record["configSha256"]) == {"base", "kit", "deployment"}
+    assert set(record["configSha256"]) == {"base", "kit", "deployment", "host"}
     override = root / "deployments/example/config/autoware/pkg/params.yaml"
     override.parent.mkdir(parents=True)
     override.write_text("rate: 1\n")
@@ -2857,7 +2857,8 @@ def test_a_host_setting_nothing_reads_is_warned_about(tmp_path):
     fake_docker(tmp_path)
     result = run_cli(root, "validate", "example")
     assert result.returncode == 0, result.stderr
-    assert "example.env sets VALEU, which example does not use" in result.stderr
+    assert "example/settings.env sets VALEU, which example does not use" in result.stderr
+    assert "note: the host settings file is" not in result.stderr
     # --set refuses such a name rather than writing it.
     result = run_cli(root, "config", "example", "--set", "VALUS=1")
     assert result.returncode == 1 and "example has no setting VALUS" in result.stderr
@@ -2954,14 +2955,16 @@ def test_a_launch_argument_is_changed_through_the_setting_that_holds_it(tmp_path
 def test_a_launch_arguments_setting_is_edited_as_the_files_up_to_the_edited_one_give_it(tmp_path, monkeypatch):
     base, kit, own, gpu, host = (tmp_path / name for name in (
         "base/settings.env", "kit/settings.env", "kit/deployments/custom/settings.env",
-        "kit/deployments/custom/settings.gpu.env", "home/custom.env"))
+        "kit/deployments/custom/settings.gpu.env", "home/custom/settings.env"))
+    old = tmp_path / "home/custom.env"
     deployment = types.SimpleNamespace(
-        directory=own.parent, host_settings=host, env_files=lambda gpu_mode: [base, kit, own, gpu, host])
+        directory=own.parent, host_settings=host, host_settings_files=(old, host),
+        env_files=lambda gpu_mode: [base, kit, own, gpu, old, host])
     monkeypatch.setattr(cli_settings, "_env_file_settings", lambda files: files)
     # A file read later replaces the setting whole, so what it holds is not copied into an earlier one.
     assert cli_settings.settings_up_to(deployment, kit, True) == (base, kit)
     assert cli_settings.settings_up_to(deployment, own, True) == (base, kit, own, gpu)
-    assert cli_settings.settings_up_to(deployment, host, True) == (base, kit, own, gpu, host)
+    assert cli_settings.settings_up_to(deployment, host, True) == (base, kit, own, gpu, old, host)
 
 
 def probed_node(service, name="/planning/planner", **parameters):
@@ -3061,7 +3064,8 @@ def test_set_writes_a_node_parameter_as_a_config_override_of_its_file(tmp_path, 
         [sys.executable, "-", *arguments], input=script, capture_output=True, text=True, check=True,
     ).stdout.removeprefix("RESULT ")))
     kit = tmp_path / "kit"
-    deployment = types.SimpleNamespace(name="custom", base=object(), root=kit, directory=kit / "deployments/custom")
+    deployment = types.SimpleNamespace(
+        name="custom", base=object(), root=kit, directory=kit / "deployments/custom", host_directory=tmp_path / "host/custom")
 
     def edit(*changes, layer=None):
         cli_main.edit_parameters(kit, None, deployment, types.SimpleNamespace(layer=layer), list(changes))
@@ -3084,10 +3088,12 @@ def test_set_writes_a_node_parameter_as_a_config_override_of_its_file(tmp_path, 
     ):
         with pytest.raises(cli_manifest.OpenADKitError, match=re.escape(message)):
             edit(change)
-    # Outside a kit there is no config override layer to write.
+    # Outside a kit the override goes to this host's files.
     deployment.base = None
-    with pytest.raises(cli_manifest.OpenADKitError, match="which a kit holds"):
-        edit(("/planning/planner:margin", "1"))
+    edit(("/planning/planner:margin", "1"))
+    assert (tmp_path / "host/custom/config/autoware/planning_config/config/planner.param.yaml").is_file()
+    with pytest.raises(cli_manifest.OpenADKitError, match="--layer kit is for a kit"):
+        edit(("/planning/planner:margin", "1"), layer="kit")
 
 
 def test_set_edits_the_kit_in_a_kit_and_the_host_settings_file_outside_one(tmp_path):
@@ -3096,10 +3102,10 @@ def test_set_edits_the_kit_in_a_kit_and_the_host_settings_file_outside_one(tmp_p
     host = root.parent / "home/.config/openadkit"
     fake_docker(tmp_path)
     for arguments, path, directory in (
-        (["example"], host / "example.env", root),
+        (["example"], host / "example/settings.env", root),
         (["custom"], kit / "settings.env", kit),
         (["custom", "--layer", "deployment"], kit / "deployments/custom/settings.env", kit),
-        (["custom", "--layer", "host"], host / "custom.env", kit),
+        (["custom", "--layer", "host"], host / "custom/settings.env", kit),
     ):
         result = run_cli(root, "config", *arguments, "--set", "VALUE=mine", directory=directory)
         assert result.returncode == 0, result.stderr
@@ -3139,4 +3145,10 @@ def test_known_settings_follow_the_files_a_deployment_includes(tmp_path, monkeyp
     deployment.host_settings.parent.mkdir(parents=True)
     deployment.host_settings.write_text("OTA_SETTING=1\nBASE_SETING=2\nROS_DISTRO=jazzy\n")
     # A misspelled name, and one the CLI sets itself.
-    assert cli_settings.unused_host_settings(deployment, pinned=False) == ["BASE_SETING", "ROS_DISTRO"]
+    assert cli_settings.unused_host_settings(deployment, pinned=False) == {
+        deployment.host_settings: ["BASE_SETING", "ROS_DISTRO"]}
+    # The file at the path it had before is still read, and named.
+    deployment.host_settings.rename(deployment.old_host_settings)
+    assert cli_settings.unused_host_settings(deployment, pinned=False) == {
+        deployment.old_host_settings: ["BASE_SETING", "ROS_DISTRO"]}
+    assert deployment.env_files()[-1] == deployment.old_host_settings

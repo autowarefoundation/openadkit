@@ -147,7 +147,7 @@ def test_the_services_mount_the_layers_the_entrypoint_applies_in_order():
     spec.loader.exec_module(module)
     # A kit's own layer comes between its base's and its deployment's.
     assert [str(layer) for layer in module.LAYERS] == [
-        f"/openadkit/config/{name}" for name in ("base", "kit", "deployment")]
+        f"/openadkit/config/{name}" for name in ("base", "kit", "deployment", "host")]
     service = yaml.safe_load((ROOT / "deployments/shared/services/autoware.yaml").read_text())["services"]["autoware"]
     mounted = [volume.rsplit(":", 2)[1] for volume in service["volumes"] if ":/openadkit/config/" in volume]
     assert mounted == [str(layer) for layer in module.LAYERS]

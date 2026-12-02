@@ -3,7 +3,7 @@
 
 Overrides come in layers mounted under /openadkit/config, applied in order:
 base (the deployment a kit builds on), kit (what every deployment of the kit
-shares) and deployment (the one being run).
+shares), deployment (the one being run) and host (this host's own).
 Inside each layer, autoware/<package>/<path>
 overrides <path> in that package's share directory. A YAML override holds only
 the changed parameters and is merged into the file; any other file replaces
@@ -25,7 +25,7 @@ from typing import Any
 import yaml
 
 ROOT = Path("/tmp/openadkit")
-LAYERS = [Path("/openadkit/config") / name for name in ("base", "kit", "deployment")]
+LAYERS = [Path("/openadkit/config") / name for name in ("base", "kit", "deployment", "host")]
 # Our Compose files pass paths inside it as launch arguments.
 ALWAYS = "autoware_launch"
 

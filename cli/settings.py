@@ -57,7 +57,7 @@ def setting_files(deployment: Deployment) -> set[Path]:
     """The deployment's env files and Compose files, for every role and GPU
     mode, and every file they include, extend, load or mount, the host
     settings file aside."""
-    todo = [path for path in deployment.env_files(True) if path != deployment.host_settings]
+    todo = [path for path in deployment.env_files(True) if path not in deployment.host_settings_files]
     todo += {
         path for role in (None, *deployment.roles) for gpu in (False, True)
         for path in deployment.compose_files(gpu, role)
@@ -80,7 +80,7 @@ def known_settings(deployment: Deployment, pinned: bool = False) -> dict[str, st
     """Every setting the deployment's env files set or its Compose files
     read, with the default a Compose file gives it, if one does. Not those
     the CLI sets itself, nor, in a release, the images it pins."""
-    env_files = [path for path in deployment.env_files(True) if path != deployment.host_settings]
+    env_files = [path for path in deployment.env_files(True) if path not in deployment.host_settings_files]
     known: dict[str, str | None] = {name: None for path in env_files for name in defined_names(path)}
     for path in setting_files(deployment):
         for match in REFERENCE.finditer(path.read_text(errors="ignore")):
@@ -92,14 +92,14 @@ def known_settings(deployment: Deployment, pinned: bool = False) -> dict[str, st
     }
 
 
-def unused_host_settings(deployment: Deployment, pinned: bool) -> list[str]:
-    """Host settings that nothing of the deployment reads: misspelled, meant
-    for another deployment, or set by the CLI. Compose ignores them without a word."""
-    host = deployment.host_settings
-    if not host.is_file():
-        return []
-    known = known_settings(deployment, pinned)
-    return [name for name in defined_names(host) if name not in known]
+def unused_host_settings(deployment: Deployment, pinned: bool) -> dict[Path, list[str]]:
+    """Host settings that nothing of the deployment reads, by the file that
+    sets them: misspelled, meant for another deployment, or set by the CLI.
+    Compose ignores them without a word."""
+    files = [path for path in deployment.host_settings_files if path.is_file()]
+    known = known_settings(deployment, pinned) if files else {}
+    unused = {path: [name for name in defined_names(path) if name not in known] for path in files}
+    return {path: names for path, names in unused.items() if names}
 
 
 def edit_settings_file(path: Path, assignments: dict[str, str], removals: list[str]) -> None:
@@ -131,7 +131,7 @@ def settings_up_to(deployment: Deployment, path: Path, gpu: bool) -> dict[str, s
     """The settings as the files up to path set them, path included. A kit's
     file is read before its deployments' own, and the host settings file last."""
     own = {deployment.directory / name for name in ("settings.env", "settings.gpu.env")}
-    later = set() if path == deployment.host_settings else {deployment.host_settings} | (own if path not in own else set())
+    later = set() if path == deployment.host_settings else {*deployment.host_settings_files} | (own if path not in own else set())
     return _env_file_settings(tuple(file for file in deployment.env_files(gpu) if file == path or file not in later))
 
 

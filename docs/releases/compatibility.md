@@ -68,7 +68,7 @@ See [Create a Kit](../kits/create-a-kit.md) and the
 ### Settings and Paths
 
 - `OPENADKIT_HOME` and the directories under it.
-- The host settings file `~/.config/openadkit/<deployment>.env`, and the
+- The host settings file `~/.config/openadkit/<deployment>/settings.env`, and the
   `results` and `recordings` directories under the output directory.
 - These settings of a deployment's `settings.env` and of the host settings
   file: the data destination variables, `VEHICLE_MODEL`, `SENSOR_MODEL`,

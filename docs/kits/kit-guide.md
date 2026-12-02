@@ -75,7 +75,7 @@ mode is selected:
 1. The base's `settings.env`
 2. The kit's `settings.env`, if present
 3. The deployment's `settings.env`, if present
-4. The host settings file, `~/.config/openadkit/<deployment>.env`, if present
+4. The host settings file, `~/.config/openadkit/<deployment>/settings.env`, if present
 
 Shell exports do not override values set in these files. The CLI adds the ROS
 distro, the host UID and GID, the config override and overlay workspace mounts,

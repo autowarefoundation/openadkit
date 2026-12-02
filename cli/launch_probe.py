@@ -42,7 +42,7 @@ from ros2launch.api import get_share_file_path_from_package
 arguments: dict = {}
 nodes: list = []
 # The config override layers, as the images' entrypoint applies them.
-LAYERS = ("base", "kit", "deployment")
+LAYERS = ("base", "kit", "deployment", "host")
 # The YAML files the launch files open themselves, to pass their values directly.
 opened: list = []
 real_open = builtins.open
@@ -172,13 +172,15 @@ for node in nodes:
             ]
             if len(files) == 1:
                 source["file"] = files[0]
-# The layer whose config override sets a parameter: the last one that does.
+# The layer whose config override gives a parameter its value: the last one that does.
 for node in nodes:
     for source in node["sources"]:
+        values = source["values"]
         source["layers"] = {}
         share = re.search(r"/share/([^/]+/.+)", source["file"] or "")
         if share:
             for layer in LAYERS:
                 override = file_parameters(f"/openadkit/config/{layer}/autoware/{share[1]}", node["name"])
-                source["layers"].update(dict.fromkeys(override.keys() & source["values"].keys(), layer))
+                source["layers"].update({
+                    key: layer for key, value in override.items() if key in values and same(value, values[key])})
 print("RESULT " + json.dumps({"arguments": arguments, "nodes": nodes}, default=str))

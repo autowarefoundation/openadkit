@@ -390,10 +390,11 @@ def warn_unread_kit_files(root: Path, deployments: tuple[str, ...]) -> None:
 
 
 def warn_unused_host_settings(deployment: Deployment, catalog: Catalog) -> None:
-    unused = settings.unused_host_settings(deployment, catalog.pinned)
-    if unused:
+    for path, unused in settings.unused_host_settings(deployment, catalog.pinned).items():
+        print(f"warning: {path} sets {', '.join(unused)}, which {deployment.name} does not use", file=sys.stderr)
+    if deployment.old_host_settings.is_file():
         print(
-            f"warning: {deployment.host_settings} sets {', '.join(unused)}, which {deployment.name} does not use",
+            f"note: the host settings file is {deployment.host_settings} now; move {deployment.old_host_settings} there",
             file=sys.stderr,
         )
 
@@ -523,7 +524,7 @@ def config_arguments(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--layer", choices=("host", "kit", "deployment"),
-        help="where --set and --unset write (default: the kit in a kit, or else your host settings file)",
+        help="where --set and --unset write (default: the kit in a kit, or else this host's files)",
     )
 
 
@@ -861,11 +862,12 @@ def edit_parameters(
     root: Path, catalog: Catalog, deployment: Deployment, args: argparse.Namespace, changes: list[tuple[str, str | None]]
 ) -> None:
     """--set and --unset for a node parameter, named NODE:PARAMETER: edit the
-    config override of the file the node reads it from, in the kit or in the
-    one deployment."""
-    if deployment.base is None or args.layer == "host":
-        raise OpenADKitError("a node parameter is changed with a config override, which a kit holds: make one with openadkit new")
-    directory = (deployment.directory if args.layer == "deployment" else deployment.root) / "config"
+    config override of the file the node reads it from, in the layer that
+    --layer names."""
+    layer = args.layer or ("kit" if deployment.base else "host")
+    if layer != "host" and not deployment.base:
+        raise UsageError(f"--layer {layer} is for a kit; {deployment.name} keeps its changes in the host's files")
+    directory = {"kit": deployment.root, "deployment": deployment.directory, "host": deployment.host_directory}[layer] / "config"
     services = launch_args.launch_services(deployment, select(root, catalog, deployment, args))
     found = [node for _, service_nodes in nodes.probe_all(services.values()).values() for node in service_nodes]
     edits: dict[str, dict[str, tuple[str | None, Any]]] = {}
@@ -911,7 +913,7 @@ def settings_file(deployment: Deployment, layer: str | None) -> Path:
     if layer == "host":
         return deployment.host_settings
     if not kit:
-        raise UsageError(f"--layer {layer} is for a kit; {deployment.name} keeps its changes in the host settings file")
+        raise UsageError(f"--layer {layer} is for a kit; {deployment.name} keeps its changes in the host's files")
     return (deployment.root if layer == "kit" else deployment.directory) / "settings.env"
 
 

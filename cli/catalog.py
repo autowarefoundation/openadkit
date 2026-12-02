@@ -84,7 +84,7 @@ def _home_root(part: str, default: str) -> Path:
 
 
 def settings_root() -> Path:
-    """Host settings: one ``<deployment>.env`` per deployment."""
+    """Host settings and config overrides: one directory per deployment."""
     return _user_root("settings", "XDG_CONFIG_HOME", ".config")
 
 
@@ -319,6 +319,7 @@ class Deployment:
             "OPENADKIT_CONFIG_BASE": base.directory / "config" if base else None,
             "OPENADKIT_CONFIG_KIT": root / "config" if base else None,
             "OPENADKIT_CONFIG_DEPLOYMENT": directory / "config",
+            "OPENADKIT_CONFIG_HOST": self.host_directory / "config",
             "OPENADKIT_OVERLAY_WS": (root if base else directory) / "overlay_ws",
         }
         # What a kit's Compose files and settings name their paths with.
@@ -342,9 +343,23 @@ class Deployment:
         return self.directory if self.directory.is_dir() else self.root
 
     @property
+    def host_directory(self) -> Path:
+        """This host's own files for the deployment, in the layout of a kit:
+        settings.env and config/. Loaded last, kept across upgrades."""
+        return settings_root() / self.name
+
+    @property
     def host_settings(self) -> Path:
-        """Host settings for this deployment; loaded last, kept across upgrades."""
+        return self.host_directory / "settings.env"
+
+    @property
+    def old_host_settings(self) -> Path:
+        """Where the host settings file was before the host had config overrides; still read, first."""
         return settings_root() / f"{self.name}.env"
+
+    @property
+    def host_settings_files(self) -> tuple[Path, Path]:
+        return self.old_host_settings, self.host_settings
 
     @property
     def output_directory(self) -> Path:
@@ -374,11 +389,11 @@ class Deployment:
     def env_files(self, gpu: bool = False) -> list[Path]:
         """Base env files, then this deployment's, then the host settings file."""
         result = [path for layer in self.env_layers for path in layer.files(gpu)]
-        host_file = self.host_settings
-        if host_file.exists():
-            if not host_file.is_file():
-                raise OpenADKitError(f"host settings file is not a regular file: {host_file}")
-            result.append(host_file)
+        for host_file in self.host_settings_files:
+            if host_file.exists():
+                if not host_file.is_file():
+                    raise OpenADKitError(f"host settings file is not a regular file: {host_file}")
+                result.append(host_file)
         return result
 
     def compose_files(self, gpu: bool, role: str | None = None) -> list[Path]:

@@ -129,7 +129,7 @@ containers via `env_file:` and is not passed on the command line.
 ```
 
 Put local overrides in the host settings file,
-`~/.config/openadkit/<deployment>.env`.
+`~/.config/openadkit/<deployment>/settings.env`.
 
 To test a split-host (`--role`) topology, follow [Split-host Simulation](https://autowarefoundation.github.io/openadkit/deployments/split-host/).
 

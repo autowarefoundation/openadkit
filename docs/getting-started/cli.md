@@ -169,7 +169,7 @@ files win):
 
 1. `deployments/<name>/settings.env`: the deployment defaults
 2. `deployments/<name>/settings.gpu.env`: GPU settings, loaded with `--gpu` and for a deployment that requires a GPU
-3. `~/.config/openadkit/<deployment>.env`: your host settings file
+3. `~/.config/openadkit/<deployment>/settings.env`: your host settings file
 
 Shell exports do not override variables defined in these files. Put host
 settings such as `MAP_PATH` or `REMOTE_PASSWORD` in your host settings file: it

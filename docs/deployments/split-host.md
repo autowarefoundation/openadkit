@@ -60,7 +60,7 @@ openadkit fetch carla-simulation      # Autoware host only
 ## Configure the Bridge Endpoints
 
 Create or edit the host settings file,
-`~/.config/openadkit/<deployment>.env`, on each host. Use the
+`~/.config/openadkit/<deployment>/settings.env`, on each host. Use the
 host's LAN IP, not `0.0.0.0`:
 
 | Host | Variables |

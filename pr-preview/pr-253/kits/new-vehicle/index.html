@@ -1822,10 +1822,10 @@ vehicle and system services look up the two <code>_launch</code> packages on eve
 service that failed, and <code>openadkit logs &lt;service&gt;</code> names the package. Every
 release tests this path: the example kit drives with four such packages.</p>
 <h2 id="carla-simulation-keeps-its-sensor-kit">CARLA Simulation Keeps Its Sensor Kit<a class="headerlink" href="#carla-simulation-keeps-its-sensor-kit" title="Permanent link">#</a></h2>
-<p>The kit's settings apply to every deployment, and CARLA simulates the sensors
-of its own sensor kit. Before you select the kit's vehicle, keep that sensor
-kit in the CARLA deployment's own <code>deployments/&lt;name&gt;/settings.env</code>, which
-wins over the kit's:</p>
+<p>The kit's settings apply to every deployment, but CARLA simulates the sensors
+of its own sensor kit. So <code>openadkit new</code> keeps that sensor kit in the CARLA
+deployment's own <code>deployments/&lt;name&gt;/settings.env</code>, which wins over the kit's.
+A CARLA deployment you add yourself needs the same line:</p>
 <div class="highlight"><pre><span></span><code><span class="nv">SENSOR_MODEL</span><span class="o">=</span>carla_sensor_kit
 </code></pre></div>
 <h2 id="parameters-to-review">Parameters to Review<a class="headerlink" href="#parameters-to-review" title="Permanent link">#</a></h2>

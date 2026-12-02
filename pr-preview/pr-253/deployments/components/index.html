@@ -1973,7 +1973,7 @@ carries RViz and its plugins. A kit compiles its overlay workspace in the
 </tr>
 <tr>
 <td><code>simulator</code></td>
-<td><code>simulator</code>, <code>simulated-perception</code>, <code>mrm-state-relay</code>, <code>traffic-light-relay</code>, <code>carla-interface</code>, <code>carla-map-loader</code></td>
+<td><code>simulator</code>, <code>simulated-perception</code>, <code>mrm-state-relay</code>, <code>traffic-light-relay</code>, <code>carla-interface</code></td>
 <td>Planning, Scenario, Safety Island; the relays in Scenario; <code>carla-*</code> in CARLA</td>
 </tr>
 <tr>
@@ -2102,7 +2102,9 @@ across starts, so a browser exception for it holds.</p>
 <a href="../../getting-started/#open-the-visualizer">Quickstart</a>.</p>
 <h3 id="carla-interface">CARLA Interface<a class="headerlink" href="#carla-interface" title="Permanent link">#</a></h3>
 <p>The simulator image's <code>autoware_carla_interface</code> translates Autoware control
-commands to CARLA and CARLA sensor data to ROS 2 messages. Launch:
+commands to CARLA and CARLA sensor data to ROS 2 messages. When it starts, it
+loads the map that <code>CARLA_WORLD</code> names if CARLA runs another one, and waits up
+to <code>CARLA_LOAD_TIMEOUT</code> seconds for it. Launch:
 <code>autoware_carla_interface.launch.xml</code></p>
 <p>CARLA publishes its Python client for x86_64 only, so only the amd64 simulator
 image has it (Humble and Jazzy);

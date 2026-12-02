@@ -24,16 +24,37 @@ SHARE_FILE = re.compile(r"/share/([^/]+)/(.+)")
 # and its changes, each a parameter with its new value as YAML text (null to
 # remove it) and the value the node has now.
 EDIT = r'''
-import json, sys, yaml
+import json, re, sys, yaml
 text, changes = json.loads(sys.argv[1])
-document = yaml.safe_load(text) or {}
-parameters = document.setdefault("/**", {}).setdefault("ros__parameters", {})
+
+
+def fit(value, old):
+    # The value in the type the parameter has, or None when it is another type.
+    if isinstance(value, str) and re.fullmatch(r"[-+]?(\d+\.?\d*|\.\d+)[eE][-+]?\d+", value):
+        value = float(value)
+    if isinstance(old, float) and type(value) is int:
+        return float(value)
+    if isinstance(old, list) and isinstance(value, list):
+        items = [fit(item, old[0]) for item in value] if old else value
+        return None if None in items else items
+    return value if type(value) is type(old) else None
+
+
 problems = []
+try:
+    document = yaml.safe_load(text) or {}
+    section = document.setdefault("/**", {}) or {}
+    parameters = section.setdefault("ros__parameters", {}) or {}
+    document["/**"], section["ros__parameters"] = section, parameters
+except (yaml.YAMLError, AttributeError, TypeError):
+    sys.exit("it is not a parameter file that can be edited: edit it by hand")
 for name, (new, old) in changes.items():
     *parents, leaf = name.split(".")
     path = [parameters]
     for parent in parents:
         path.append(path[-1].setdefault(parent, {}))
+        if not isinstance(path[-1], dict):
+            sys.exit(f"{name} is under a value, not under a group, in it: edit it by hand")
     if new is None:
         if leaf not in path[-1]:
             problems.append(f"it does not set {name}")
@@ -43,10 +64,11 @@ for name, (new, old) in changes.items():
             if not mapping[parent]:
                 del mapping[parent]
         continue
-    value = yaml.safe_load(new)
-    if isinstance(old, float) and isinstance(value, int) and not isinstance(value, bool):
-        value = float(value)
-    if type(value) is not type(old):
+    try:
+        value = fit(yaml.safe_load(new), old)
+    except yaml.YAMLError:
+        value = None
+    if value is None:
         problems.append(f"{name} is {old!r}, so {new!r} is not a value for it")
     path[-1][leaf] = value
 if not parameters:
@@ -85,21 +107,24 @@ class Node:
 
 
 def run_in_image(service: LaunchService, script: str, arguments: list[str]) -> Any:
-    """Run a script in the service's image as the service starts, and read its RESULT line."""
+    """Run a script in the service's image as the service starts, and read its
+    RESULT line. Without one, the error is the script's last line."""
     command = ["docker", "run", "--rm", "-i", "--pull", "never", "--network", "none"]
     command += [f"--env={name}={value}" for name, value in service.environment.items()]
     command += [f"--volume={source}:{target}:ro" for source, target in service.mounts]
     result = docker([*command, service.image, "timeout", "120", "python3", "-", *arguments], input=script, check=False)
     line = next((line for line in reversed(result.stdout.splitlines()) if line.startswith("RESULT ")), None)
     if line is None:
-        detail = (result.stderr.strip() or result.stdout.strip() or "no output").splitlines()[-1]
-        raise OpenADKitError(f"could not read the launch files of {service.name}: {detail}")
+        raise OpenADKitError((result.stderr.strip() or result.stdout.strip() or "no output").splitlines()[-1])
     return json.loads(line.removeprefix("RESULT "))
 
 
 def probe(service: LaunchService) -> tuple[dict[str, str | None], list[Node]]:
     """The launch arguments the service's launch files declare, with their defaults, and its nodes."""
-    result = run_in_image(service, PROBE.read_text(), service.command)
+    try:
+        result = run_in_image(service, PROBE.read_text(), service.command)
+    except OpenADKitError as error:
+        raise OpenADKitError(f"could not read the launch files of {service.name}: {error}") from error
     nodes = []
     for entry in result["nodes"]:
         # A later source wins, as the node reads them.
@@ -144,7 +169,10 @@ def unread_overrides(directories: Iterable[Path], found: list[Node]) -> list[tup
 
 def edit_override(service: LaunchService, path: Path, changes: dict[str, tuple[str | None, Any]]) -> str:
     """A config override file's text with the changes: empty when nothing is left in it."""
-    result = run_in_image(service, EDIT, [json.dumps([path.read_text() if path.is_file() else "", changes])])
-    if result["problems"]:
-        raise OpenADKitError(f"{path}: {'; '.join(result['problems'])}")
+    try:
+        result = run_in_image(service, EDIT, [json.dumps([path.read_text() if path.is_file() else "", changes])])
+        if result["problems"]:
+            raise OpenADKitError("; ".join(result["problems"]))
+    except OpenADKitError as error:
+        raise OpenADKitError(f"{path}: {error}") from error
     return result["text"]

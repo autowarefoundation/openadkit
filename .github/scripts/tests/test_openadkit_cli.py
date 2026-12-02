@@ -3071,6 +3071,13 @@ def test_an_override_edit_holds_only_the_changed_parameters():
     assert edit_override_text(two["text"], {"enable": [None, False]}) == {"problems": [], "text": ""}
     assert edit_override_text("", {"stop.margin": ["fast", 5.0], "gone": [None, 1]})["problems"] == [
         "stop.margin is 5.0, so 'fast' is not a value for it", "it does not set gone"]
+    # A list keeps the type of its elements, and a float may be written with an exponent.
+    kept = edit_override_text("", {"cov": ["[1, 0]", [1.0, 0.0]], "rate": ["1e-1", 5.0], "names": ["[a, b]", ["x"]]})
+    assert kept == {"problems": [], "text": "/**:\n  ros__parameters:\n    cov:\n    - 1.0\n    - 0.0\n    rate: 0.1\n    names:\n    - a\n    - b\n"}
+    assert edit_override_text("", {"cov": ["[a, 1]", [1.0]], "names": ["[1]", ["x"]]})["problems"] == [
+        "cov is [1.0], so '[a, 1]' is not a value for it", "names is ['x'], so '[1]' is not a value for it"]
+    # A file with nothing under its section yet, as with every line commented out.
+    assert edit_override_text("/**:\n  ros__parameters:\n", {"rate": ["2", 1.0]})["text"].endswith("rate: 2.0\n")
 
 
 def test_set_writes_a_node_parameter_as_a_config_override_of_its_file(tmp_path, monkeypatch, capsys):
@@ -3105,7 +3112,8 @@ def test_set_writes_a_node_parameter_as_a_config_override_of_its_file(tmp_path, 
     assert (kit / "deployments/custom/config/autoware/planning_config/config/vehicle.param.yaml").is_file()
     assert "wheel_base of planning_config/config/vehicle.param.yaml is also read by /control/gate" in output.err
     assert "removed config/autoware/planning_config/config/planner.param.yaml" in edit(("/planning/planner:margin", None)).out
-    assert not override.exists()
+    # Its directories go with it, up to the layer's own.
+    assert not (kit / "config/autoware").exists() and (kit / "config").is_dir()
     for change, message in (
         (("/planning/planner:frame", "odom"), "the launch files pass it and its source was not found"),
         (("/planning/planner:nope", "1"), "/planning/planner is given no parameter nope"),
@@ -3142,6 +3150,13 @@ def test_set_edits_the_kit_in_a_kit_and_the_host_settings_file_outside_one(tmp_p
     assert result.returncode == 2 and "--layer kit is for a kit" in result.stderr
     result = run_cli(root, "config", "example", "--set", "VALUE=1", "--find", "x")
     assert result.returncode == 2 and "do not combine with --set or --unset" in result.stderr
+    result = run_cli(root, "config", "example", "--set", "VALUE=1", "--set", "/node:rate=1")
+    assert result.returncode == 2 and "in a command of their own" in result.stderr
+    # A host settings file at the path it had before moves when it is edited.
+    (host / "example/settings.env").rename(host / "example.env")
+    result = run_cli(root, "config", "example", "--unset", "VALUE")
+    assert result.returncode == 0 and "moved" in result.stdout, result.stderr
+    assert not (host / "example.env").exists() and (host / "example/settings.env").read_text() == ""
 
 
 def test_launch_args_exported_in_the_shell_are_checked_too(tmp_path, monkeypatch):

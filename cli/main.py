@@ -406,13 +406,18 @@ def warn_unread_overrides(root: Path, deployment: Deployment, selection: Selecti
     layers = ("KIT", "DEPLOYMENT", "HOST") if deployment.base else ("HOST",)
     directories = [
         path for layer in layers
-        if (path := deployment.overlay_paths[f"OPENADKIT_CONFIG_{layer}"]) is not None and (path / "autoware").is_dir()
+        if (path := deployment.overlay_paths[f"OPENADKIT_CONFIG_{layer}"]) is not None
+        and next(path.glob("autoware/*/**/*.yaml"), None)
     ]
     services = launch_args.launch_services(deployment, selection) if directories else {}
     # The launch files are read in the images: without one of them a file may only look unread.
     if not services or not all(launch_args.image_present(service.image) for service in services.values()):
         return
-    found = nodes.read(services.values())
+    try:
+        found = nodes.read(services.values())
+    except OpenADKitError as error:
+        print(f"note: the config overrides are not checked: {error}", file=sys.stderr)
+        return
     for path, instead in nodes.unread_overrides(directories, found):
         print(
             f"warning: {shown_path(root, path)} changes nothing: no node of {deployment.name} reads that file; "
@@ -850,12 +855,12 @@ def config_command(root: Path, catalog: Catalog, deployment: Deployment, args: a
             if not separator:
                 raise UsageError(f"--set takes NAME=VALUE, got {item!r}")
             changes.append((name, value))
-        # A node's name starts with its namespace.
+        # A node's name starts with its namespace. Its parameters are written to other
+        # files than settings are, so one command changes one or the other, whole.
         parameters = [change for change in changes if change[0].startswith("/")]
-        if parameters:
-            edit_parameters(root, catalog, deployment, args, parameters)
-        if len(parameters) < len(changes):
-            edit_settings(root, catalog, deployment, args, [change for change in changes if change not in parameters])
+        if parameters and len(parameters) < len(changes):
+            raise UsageError("change node parameters in a command of their own, apart from settings and launch arguments")
+        (edit_parameters if parameters else edit_settings)(root, catalog, deployment, args, changes)
         print("a running deployment applies it with: openadkit restart")
         return 0
     selection = select(root, catalog, deployment, args)
@@ -918,7 +923,7 @@ def edit_parameters(
     edits: dict[str, dict[str, tuple[str | None, Any]]] = {}
     readers = {}
     for name, value in changes:
-        node_name, _, parameter_name = name.rpartition(":")
+        node_name, _, parameter_name = name.partition(":")
         node = node_named(deployment, found, node_name)
         parameter = node.parameters.get(parameter_name)
         if parameter is None:
@@ -947,6 +952,10 @@ def edit_parameters(
             path.write_text(text)
         else:
             path.unlink()
+            for parent in path.relative_to(directory).parents[:-1]:
+                if any((directory / parent).iterdir()):
+                    break
+                (directory / parent).rmdir()
         print(f"{'updated' if text else 'removed'} {shown_path(root, path)}")
 
 
@@ -969,6 +978,11 @@ def edit_settings(
     the deployment does not use. A launch argument, named SERVICE:ARGUMENT, is
     changed through the setting that holds it."""
     path = settings_file(deployment, args.layer)
+    old = deployment.old_host_settings
+    if path == deployment.host_settings and old.is_file() and not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        old.rename(path)
+        print(f"moved {shown_path(root, old)} to {shown_path(root, path)}")
     assignments: dict[str, str] = {}
     removals = []
     selection = None

@@ -65,21 +65,21 @@ export OPENADKIT_HOME="${out}/home"
 # Cell logs show every docker command the CLI runs.
 export OPENADKIT_VERBOSE=1
 unset OPENADKIT_KIT OPENADKIT_DELEGATED
-settings_dir="${OPENADKIT_HOME}/settings"
+host_settings="${OPENADKIT_HOME}/settings/${deployment}/settings.env"
 output_dir="${OPENADKIT_HOME}/output"
-mkdir -p "${settings_dir}"
+mkdir -p "$(dirname -- "${host_settings}")"
 scenario_output="${output_dir}/${deployment}/results"
 # A 4-vCPU runner cannot run Autoware main in real time: the ego drives late
 # and the samples take three times as long as on 16 vCPUs, past the wall-clock
 # timeout. Half speed gives Autoware the CPU a larger host has per simulated
 # second, so the cell checks the scenarios rather than the runner's size.
 if [ "${scenario}" = true ]; then
-    printf '%s\n' GLOBAL_REAL_TIME_FACTOR=0.5 GLOBAL_TIMEOUT=400 >"${settings_dir}/${deployment}.env"
+    printf '%s\n' GLOBAL_REAL_TIME_FACTOR=0.5 GLOBAL_TIMEOUT=400 >"${host_settings}"
 fi
 # The same holds for a replayed recording: at a tenth of its speed sensing and
 # perception keep up, and the rosbag waits longer for a slow start.
 if [ "${deployment}" = logging-simulation ]; then
-    printf '%s\n' ROSBAG_RATE=0.1 ROSBAG_READY_TIMEOUT=300 >"${settings_dir}/${deployment}.env"
+    printf '%s\n' ROSBAG_RATE=0.1 ROSBAG_READY_TIMEOUT=300 >"${host_settings}"
 fi
 
 # Several roles on one host: each gets its own project, logs and Zenoh endpoint.

@@ -25,6 +25,7 @@ an evidence cell runs it on every ROS distro.
 """
 import builtins
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -49,8 +50,8 @@ real_open = builtins.open
 
 
 def tracking_open(file, *args, **kwargs):
-    if str(file).endswith((".yaml", ".yml")) and str(file) not in opened:
-        opened.append(str(file))
+    if str(file).endswith((".yaml", ".yml")) and os.path.realpath(file) not in opened:
+        opened.append(os.path.realpath(file))
     return real_open(file, *args, **kwargs)
 
 
@@ -58,11 +59,17 @@ def text(context, value):
     return perform_substitutions(context, normalize_to_list_of_substitutions(value))
 
 
+# A float as ROS reads it and this YAML parser does not: 1.0e3, 1e-8.
+EXPONENT = re.compile(r"[-+]?(\d+\.?\d*|\.\d+)[eE][-+]?\d+")
+
+
 def flat(mapping, prefix=""):
     result = {}
-    for key, value in (mapping or {}).items():
+    for key, value in mapping.items() if isinstance(mapping, dict) else ():
         if isinstance(value, dict):
             result.update(flat(value, f"{prefix}{key}."))
+        elif isinstance(value, str) and EXPONENT.fullmatch(value):
+            result[f"{prefix}{key}"] = float(value)
         else:
             result[f"{prefix}{key}"] = list(value) if isinstance(value, tuple) else value
     return result
@@ -73,12 +80,13 @@ def file_parameters(path, name):
     name matches, where * stands for one level and ** for any. A node without
     a name gets the sections for every node."""
     try:
-        document = yaml.safe_load(real_open(path)) or {}
+        document = yaml.safe_load(real_open(path))
     except (OSError, yaml.YAMLError):
         return {}
     result = {}
-    for section, body in document.items():
-        pattern = re.escape("/" + str(section).lstrip("/")).replace(r"\*\*", ".*").replace(r"\*", "[^/]*")
+    for section, body in document.items() if isinstance(document, dict) else ():
+        # /**/name also stands for /name.
+        pattern = re.escape("/" + str(section).lstrip("/")).replace(r"/\*\*", "(/.*)?").replace(r"\*", "[^/]*")
         if isinstance(body, dict) and (section == "/**" or (name and re.fullmatch(pattern, name))):
             result.update(flat(body.get("ros__parameters")))
     return result
@@ -99,8 +107,10 @@ def sources(context, parameters, name):
     for item in parameters or []:
         if isinstance(item, ParameterFile):
             path = item._ParameterFile__param_file
-            path = str(path) if isinstance(path, Path) else text(context, path)
-            result.append({"file": path, "values": file_parameters(path, name)})
+            # The file behind a link, such as the vehicle description's stable path.
+            path = os.path.realpath(str(path) if isinstance(path, Path) else text(context, path))
+            # A file with substitutions is read as the launch system fills it in.
+            result.append({"file": path, "values": file_parameters(item.evaluate(context), name)})
         else:
             result.append({"file": None, "values": flat(evaluate_parameters(context, [item])[0])})
     return result
@@ -114,16 +124,21 @@ def record(context, name, namespace, executable, container, parameters):
 
 
 def declare(self, context):
-    default = None if self.default_value is None else text(context, self.default_value)
+    # A default that cannot be worked out is not needed when the argument is passed.
+    try:
+        default = None if self.default_value is None else text(context, self.default_value)
+    except Exception:  # noqa: BLE001
+        default = None
     arguments.setdefault(self.name, [default, self.description])
     return declare_argument(self, context)
 
 
 def start(self, context):
     result = start_node(self, context)
-    name = self.node_name
+    # Without a namespace the node is at the root.
+    name = self.node_name.replace(Node.UNSPECIFIED_NODE_NAMESPACE, "")
     unnamed = Node.UNSPECIFIED_NODE_NAME in name
-    namespace = name.rsplit("/", 1)[0].replace(Node.UNSPECIFIED_NODE_NAMESPACE, "")
+    namespace = name.rsplit("/", 1)[0]
     executable = text(context, self.node_executable)
     if self.node_package:
         executable = f"{text(context, self.node_package)}/{executable}"
@@ -137,7 +152,7 @@ def load(self, context):
         if request is not None:
             namespace = request.node_namespace.rstrip("/")
             record(
-                context, f"{namespace}/{request.node_name}", namespace,
+                context, f"{namespace}/{request.node_name}" if request.node_name else None, namespace,
                 f"{request.package_name}/{request.plugin_name}", True, description.parameters,
             )
 

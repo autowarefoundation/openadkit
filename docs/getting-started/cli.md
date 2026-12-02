@@ -11,8 +11,8 @@ The commands you need after the first run. `openadkit --help` and
 | [`status`, `logs`, `shell`, `record`](#runtime-controls) | Inspect the running deployment and record its topics |
 | [`restart`](#restart) | Apply changed settings, config overrides and overlay workspaces |
 | [`stop`](#runtime-controls) | Stop and remove the running deployment |
-| [`validate`, `config`](#validate-before-running) | Check a deployment, or print its Compose model, without starting it |
-| [`settings`](#settings) | List a deployment's settings and launch arguments, and change them |
+| [`validate`, `compose`](#validate-before-running) | Check a deployment, or print its Compose model, without starting it |
+| [`config`](#settings) | List, find and change a deployment's settings and launch arguments |
 | [`fetch`, `clean`](#downloaded-data) | Download or delete a deployment's data |
 | [`new`, `build`](../kits/create-a-kit.md) | Create a kit and build its overlay workspace |
 | [`setup`](index.md#set-up-the-host) | Install the host dependencies |
@@ -158,7 +158,7 @@ as `own`. It follows the same GPU
 selection as `run`: `openadkit validate logging-simulation --gpu --data`
 includes the CenterPoint models.
 
-`config` prints a deployment's resolved Compose model as JSON, with `validate`'s
+`compose` prints a deployment's resolved Compose model as JSON, with `validate`'s
 `--ros-distro`, `--gpu`, `--role` and `--ws`;
 [AutoSD](../platforms/autosd.md) builds on it.
 
@@ -184,31 +184,40 @@ services. To change a node parameter instead, use a
 [config override](../kits/kit-guide.md#2-config-overrides).
 
 ```bash
-openadkit settings planning-simulation                     # every setting, where it is set and its value
-openadkit settings planning-simulation --service planning  # planning's launch arguments and what sets them
-openadkit settings planning-simulation --set LATERAL_CONTROLLER_MODE=pid
-openadkit settings planning-simulation --unset LATERAL_CONTROLLER_MODE
-openadkit restart                                          # apply a change to the running deployment
+openadkit config planning-simulation                     # every setting, where it is set and its value
+openadkit config planning-simulation --find preset       # the settings and launch arguments with "preset" in their name
+openadkit config planning-simulation --service planning  # planning's launch arguments and what sets them
+openadkit config planning-simulation --set LATERAL_CONTROLLER_MODE=pid
+openadkit config planning-simulation --unset LATERAL_CONTROLLER_MODE
+openadkit restart                                        # apply a change to the running deployment
 ```
 
-`--set` and `--unset` edit your host settings file, and `--set` refuses a name
-the deployment does not use. A command that reads the settings warns about a
-name in the host settings file that the deployment does not use, such as a
-misspelled one: Compose would ignore it.
+`--set` and `--unset` edit your host settings file. In a kit they edit the
+kit's `settings.env`, which every deployment of the kit reads; `--layer
+deployment` edits the one deployment's, and `--layer host` your host settings
+file. `--set` refuses a name the deployment does not use. A command that reads
+the settings warns about a name in the host settings file that the deployment
+does not use, such as a misspelled one: Compose would ignore it.
 
-Each service that runs `ros2 launch` also takes a `<SERVICE>_LAUNCH_ARGS`
-setting, such as `PLANNING_LAUNCH_ARGS`, with launch arguments that no setting
-passes:
+A launch argument is named `<service>:<argument>`, as `--find` and `--service`
+show it:
 
 ```bash
-openadkit settings planning-simulation --set 'PLANNING_LAUNCH_ARGS=planning_input_objects_topic_name:=/my/objects'
+openadkit config planning-simulation --set planning:module_preset=default
+openadkit config planning-simulation --set planning:planning_input_objects_topic_name=/my/objects
 ```
 
-`--service` lists the arguments the service's launch files declare, read from
-its image. `validate`, `run` and `restart` refuse an argument that the
-service's command already passes: change that one through the setting
-`--service` names. They warn about one the launch files do not declare, which
-`ros2 launch` ignores unless a launch file reads it without declaring it.
+The first is set through the setting that passes it, `PLANNING_MODULE_PRESET`.
+No setting passes the second, so it goes to the service's
+`<SERVICE>_LAUNCH_ARGS` setting, here `PLANNING_LAUNCH_ARGS`, which holds the
+launch arguments no setting passes. An argument that Open AD Kit sets itself is
+refused.
+
+`--find` and `--service` read the arguments a service's launch files declare
+from its image. `validate`, `run` and `restart` refuse an argument in a
+`<SERVICE>_LAUNCH_ARGS` setting that the service's command already passes. They
+warn about one the launch files do not declare, which `ros2 launch` ignores
+unless a launch file reads it without declaring it.
 
 To try a node parameter on the running deployment, set it with
 `openadkit shell <service> ros2 param set <node> <parameter> <value>`. Only a
@@ -319,7 +328,7 @@ too: Docker and its apt source, your `docker` group membership and
 
 ## Names, Directories and Output
 
-- **A directory instead of a name:** `validate`, `config`, `fetch`, `run` and
+- **A directory instead of a name:** `validate`, `config`, `compose`, `fetch`, `run` and
   `clean` also take a deployment's directory, such as `openadkit run ./my-kit`.
   An argument with a `/` or a leading `.` is a directory, and the kit around it
   is used wherever you run the command. A kit's own directory stands for the

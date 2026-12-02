@@ -144,7 +144,7 @@ def main() -> int:
     unique: dict[str, dict] = {}
     for deployment in json.loads(listing.stdout)["deployments"]:
         options = ["--ros-distro", distro] + (["--gpu"] if deployment["requirements"]["gpu"] == "required" else [])
-        config = cli(openadkit, "config", deployment["name"], *options)
+        config = cli(openadkit, "compose", deployment["name"], *options)
         if config.returncode != 0:
             # A deployment that does not support this distro has nothing to check.
             print(f"skipped {deployment['name']}: {(config.stderr.strip().splitlines() or ['no model'])[-1]}")

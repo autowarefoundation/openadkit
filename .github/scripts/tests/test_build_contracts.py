@@ -311,7 +311,7 @@ def test_real_kit_validates_against_its_source_base(tmp_path, compose_context):
                                 cwd=kit, env=dict(os.environ), text=True, capture_output=True, timeout=30)
         assert result.returncode == 0, result.stderr
         assert json.loads(result.stdout)["base"] == base
-    result = subprocess.run([str(ROOT / "openadkit"), "config", "example-kit-logging-simulation"],
+    result = subprocess.run([str(ROOT / "openadkit"), "compose", "example-kit-logging-simulation"],
                             cwd=kit, env=dict(os.environ), text=True, capture_output=True, timeout=30)
     assert result.returncode == 0, result.stderr
     services = json.loads(result.stdout)["services"]

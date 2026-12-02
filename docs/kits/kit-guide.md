@@ -16,7 +16,7 @@ release tag or, for development, the path of a source checkout. The kit's
   `OPENADKIT_HOME` when set) and hands the command to its launcher. A missing version is
   downloaded and verified on first use, as a build tool's wrapper does; your
   active `openadkit` stays as it is.
-- **Only the commands that act on a kit download it:** `validate`, `config`,
+- **Only the commands that act on a kit download it:** `validate`, `config`, `compose`,
   `fetch`, `run`, `build` and `clean`. `list`, `version` and Tab completion
   run with the pinned release when it is installed; while it is missing, they
   stop and name it. `--help` is always that of the CLI you called. A directory

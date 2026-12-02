@@ -2028,7 +2028,7 @@ def test_a_kit_with_one_deployment_needs_no_name(tmp_path):
     result = run_cli(root, "validate", directory=kit)
     assert result.returncode == 0 and "custom is valid" in result.stdout and "second is valid" in result.stdout
     assert run_cli(root, "fetch", directory=kit).returncode == 0
-    for arguments in (["run"], ["config"], ["validate", "--json"]):
+    for arguments in (["run"], ["config"], ["compose"], ["validate", "--json"]):
         result = run_cli(root, *arguments, directory=kit)
         assert result.returncode != 0 and "deployment name required" in result.stderr, arguments
     # One that does not validate fails the whole check.
@@ -2044,7 +2044,7 @@ def test_usage_errors_exit_2_and_help_keeps_its_capitals(tmp_path):
         result = run_cli(root, *args)
         assert result.returncode == 2 and result.stderr.startswith("error: "), args
     assert "in a running service with ROS sourced." in " ".join(run_cli(root, "shell", "--help").stdout.split())
-    assert "resolved Compose model as JSON." in " ".join(run_cli(root, "config", "--help").stdout.split())
+    assert "resolved Compose model as JSON." in " ".join(run_cli(root, "compose", "--help").stdout.split())
     # A kit on a source checkout names it once; one on a release names the version too.
     kit = extending_kit(tmp_path, root)
     assert f"extends: Open AD Kit at {root}" in run_cli(root, "version", directory=kit).stdout.splitlines()
@@ -2837,17 +2837,16 @@ def test_show_args_gives_each_arguments_default_and_description():
     }
 
 
-def test_host_settings_edits_keep_the_other_lines(tmp_path):
+def test_settings_file_edits_keep_the_other_lines(tmp_path):
     path = tmp_path / "example.env"
     path.write_text("# mine\nA=1\nB=2\nA=3\n")
-    deployment = types.SimpleNamespace(host_settings=path)
-    cli_settings.edit_host_settings(deployment, {"A": "new", "C": "x y"}, ["B"])
+    cli_settings.edit_settings_file(path, {"A": "new", "C": "x y"}, ["B"])
     # A setting stays where it was set first, once; a value with spaces is quoted.
     assert path.read_text() == "# mine\nA=new\nC='x y'\n"
     with pytest.raises(cli_manifest.OpenADKitError, match="does not set B"):
-        cli_settings.edit_host_settings(deployment, {}, ["B"])
+        cli_settings.edit_settings_file(path, {}, ["B"])
     with pytest.raises(cli_manifest.OpenADKitError, match="yourself"):
-        cli_settings.edit_host_settings(deployment, {"A": "it's"}, [])
+        cli_settings.edit_settings_file(path, {"A": "it's"}, [])
 
 
 def test_a_host_setting_nothing_reads_is_warned_about(tmp_path):
@@ -2859,7 +2858,7 @@ def test_a_host_setting_nothing_reads_is_warned_about(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "example.env sets VALEU, which example does not use" in result.stderr
     # --set refuses such a name rather than writing it.
-    result = run_cli(root, "settings", "example", "--set", "VALUS=1")
+    result = run_cli(root, "config", "example", "--set", "VALUS=1")
     assert result.returncode == 1 and "example has no setting VALUS" in result.stderr
 
 
@@ -2927,6 +2926,84 @@ def test_launch_args_pass_only_arguments_no_setting_passes(tmp_path, monkeypatch
         cli_launch_args.check(deployment, selection, pull=True)
     stderr = capsys.readouterr().err
     assert warning in stderr if warning else "warning" not in stderr
+
+
+def test_a_launch_argument_is_changed_through_the_setting_that_holds_it(tmp_path, monkeypatch):
+    planning = cli_launch_args.launch_services(*launch_selection(tmp_path, monkeypatch, "a:=1 b:=2"))["planning"]
+    assert planning.passed == {"module_preset": "default", "data_path": "/data", "a": "1", "b": "2"}
+    edit = cli_launch_args.setting_edit
+    # The setting that passes it, or else the service's launch arguments setting.
+    assert edit(planning, "module_preset", "x", "a:=1") == ("PLANNING_MODULE_PRESET", "x")
+    assert edit(planning, "module_preset", None, "a:=1") == ("PLANNING_MODULE_PRESET", None)
+    assert edit(planning, "b", "3", "a:=1 b:=2") == ("PLANNING_LAUNCH_ARGS", "a:=1 b:=3")
+    assert edit(planning, "a", None, "a:=1 b:=2") == ("PLANNING_LAUNCH_ARGS", "b:=2")
+    # A path that ends in a setting is not that setting's value.
+    planning.fixed["graph"] = "GRAPH_FILE"
+    planning.partial.add("graph")
+    for argument, value, message in (
+        ("data_path", "/x", "Open AD Kit sets data_path of planning"),
+        ("graph", "/x.yaml", "graph of planning is built on GRAPH_FILE: set GRAPH_FILE instead"),
+        ("c", None, "PLANNING_LAUNCH_ARGS does not pass c"),
+        ("c:", "1", "'c:' is not a launch argument's name"),
+    ):
+        with pytest.raises(cli_manifest.OpenADKitError, match=message):
+            edit(planning, argument, value, "a:=1")
+
+
+def test_a_launch_arguments_setting_is_edited_as_the_files_up_to_the_edited_one_give_it(tmp_path, monkeypatch):
+    base, kit, own, gpu, host = (tmp_path / name for name in (
+        "base/settings.env", "kit/settings.env", "kit/deployments/custom/settings.env",
+        "kit/deployments/custom/settings.gpu.env", "home/custom.env"))
+    deployment = types.SimpleNamespace(
+        directory=own.parent, host_settings=host, env_files=lambda gpu_mode: [base, kit, own, gpu, host])
+    monkeypatch.setattr(cli_settings, "_env_file_settings", lambda files: files)
+    # A file read later replaces the setting whole, so what it holds is not copied into an earlier one.
+    assert cli_settings.settings_up_to(deployment, kit, True) == (base, kit)
+    assert cli_settings.settings_up_to(deployment, own, True) == (base, kit, own, gpu)
+    assert cli_settings.settings_up_to(deployment, host, True) == (base, kit, own, gpu, host)
+
+
+def test_find_lists_the_settings_and_launch_arguments_a_word_names(tmp_path, monkeypatch, capsys):
+    import main as cli_main
+    services = cli_launch_args.launch_services(*launch_selection(tmp_path, monkeypatch, "extra:=1"))
+    monkeypatch.setattr(cli_launch_args, "declared", lambda service: {
+        "module_preset": ("default", ""), "extra": (None, ""), "other_preset": ("x", "")} if service.name == "planning" else {})
+    monkeypatch.setattr(cli_launch_args, "image_present", lambda image: image == "planning-image")
+    settings_rows = [("PLANNING_MODULE_PRESET", "settings.env", "default"), ("VEHICLE_MODEL", "default", "sample")]
+    # What sets each: a setting, the launch arguments setting, or the launch files' default.
+    assert cli_main.find_rows(services, settings_rows, "PRESET") == [
+        ("setting", "PLANNING_MODULE_PRESET", "default", "settings.env"),
+        ("argument", "planning:module_preset", "default", "PLANNING_MODULE_PRESET"),
+        ("argument", "planning:other_preset", "x", "default"),
+    ]
+    assert cli_main.find_rows(services, settings_rows, "extra") == [
+        ("argument", "planning:extra", "1", "PLANNING_LAUNCH_ARGS")]
+    # Without its image, a service still shows what its command passes.
+    assert cli_main.find_rows(services, settings_rows, "component") == [
+        ("argument", "map:component", "component_map", "Open AD Kit")]
+    assert "only the launch arguments map passes are searched: map-image is not pulled yet" in capsys.readouterr().err
+
+
+def test_set_edits_the_kit_in_a_kit_and_the_host_settings_file_outside_one(tmp_path):
+    root, _ = runtime_tree(tmp_path, config="MAP_PATH=$HOME/data/map\nVALUE=base\n")
+    kit = extending_kit(tmp_path, root)
+    host = root.parent / "home/.config/openadkit"
+    fake_docker(tmp_path)
+    for arguments, path, directory in (
+        (["example"], host / "example.env", root),
+        (["custom"], kit / "settings.env", kit),
+        (["custom", "--layer", "deployment"], kit / "deployments/custom/settings.env", kit),
+        (["custom", "--layer", "host"], host / "custom.env", kit),
+    ):
+        result = run_cli(root, "config", *arguments, "--set", "VALUE=mine", directory=directory)
+        assert result.returncode == 0, result.stderr
+        assert "VALUE=mine\n" in path.read_text(), arguments
+        # A file read later still sets it: the deployment's own in the kit, then the host's.
+        assert ("also sets VALUE, and wins" in result.stderr) == (path == kit / "settings.env"), arguments
+    result = run_cli(root, "config", "example", "--layer", "kit", "--set", "VALUE=1")
+    assert result.returncode == 2 and "--layer kit is for a kit" in result.stderr
+    result = run_cli(root, "config", "example", "--set", "VALUE=1", "--find", "x")
+    assert result.returncode == 2 and "do not combine with --set or --unset" in result.stderr
 
 
 def test_launch_args_exported_in_the_shell_are_checked_too(tmp_path, monkeypatch):

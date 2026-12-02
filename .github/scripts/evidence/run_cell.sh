@@ -123,7 +123,7 @@ role_cli() {
 start_quadlet() {
     local tree="${out}/quadlet" units
     "${cli}" fetch "${deployment}" || return 1
-    "${cli}" config "${deployment}" --ros-distro "${distro}" |
+    "${cli}" compose "${deployment}" --ros-distro "${distro}" |
         python3 "${script_dir}/../../../platforms/autosd/quadlet.py" --output "${tree}" --without visualizer || return 1
     # Only the two trees, and without their owner or modes: cp -a would give
     # the runner's /, /etc and /usr those of the generated tree.

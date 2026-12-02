@@ -102,9 +102,8 @@ def unused_host_settings(deployment: Deployment, pinned: bool) -> list[str]:
     return [name for name in defined_names(host) if name not in known]
 
 
-def edit_host_settings(deployment: Deployment, assignments: dict[str, str], removals: list[str]) -> Path:
-    """Set and remove settings in the host settings file, keeping its other lines."""
-    path = deployment.host_settings
+def edit_settings_file(path: Path, assignments: dict[str, str], removals: list[str]) -> None:
+    """Set and remove settings in a settings file, keeping its other lines."""
     lines = path.read_text().splitlines() if path.is_file() else []
 
     def assigns(line: str, name: str) -> bool:
@@ -125,7 +124,15 @@ def edit_host_settings(deployment: Deployment, assignments: dict[str, str], remo
         lines.insert(index, entry)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join(f"{line}\n" for line in lines))
-    return path
+    _env_file_settings.cache_clear()
+
+
+def settings_up_to(deployment: Deployment, path: Path, gpu: bool) -> dict[str, str]:
+    """The settings as the files up to path set them, path included. A kit's
+    file is read before its deployments' own, and the host settings file last."""
+    own = {deployment.directory / name for name in ("settings.env", "settings.gpu.env")}
+    later = set() if path == deployment.host_settings else {deployment.host_settings} | (own if path not in own else set())
+    return _env_file_settings(tuple(file for file in deployment.env_files(gpu) if file == path or file not in later))
 
 
 def compose_environment(files: Iterable[Path], environment: dict[str, str], cwd: Path) -> dict[str, str]:

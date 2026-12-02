@@ -119,7 +119,7 @@ release:
 ## Not Covered
 
 - Human-readable output: messages, tables and their wording.
-- The output of `openadkit config`, which is Docker Compose's resolved model.
+- The output of `openadkit compose`, which is Docker Compose's resolved model.
 - A release's own manifests, `openadkit.json` and `deployment.json`, which its
   packaging writes and its own CLI reads.
 - Services that are not Autoware's, such as a simulator's, and Autoware

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import http.client
 import json
@@ -35,6 +36,19 @@ def resource_stage(parent: Path, name: str) -> Iterator[Path]:
         yield stage
     finally:
         shutil.rmtree(stage)
+
+
+@contextmanager
+def destination_lock(target: Path) -> Iterator[None]:
+    """Held while the CLI installs data at target, so two runs never publish there at once."""
+    with open(target.parent / f".{target.name}.lock", "a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            # A download can take minutes: say why nothing happens meanwhile.
+            print(f"waiting for another run to install data: {target}", flush=True)
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
 
 
 def is_managed(target: Path) -> bool:
@@ -380,6 +394,18 @@ def resource_destination(resource: dict[str, Any], selection: Selection) -> Path
     return destination
 
 
+def is_present(target: Path, resource: dict[str, Any], force: bool) -> bool:
+    """Whether an install without force keeps what target holds, which it then
+    says: anything but complete data from an older declaration.
+    validate_install_targets refused incomplete data before any download."""
+    if force or not target.exists() or is_empty(target):
+        return False
+    if validate_dataset(target, resource["requiredFiles"]) and is_outdated(target, resource):
+        return False
+    print(f"data already present: {target}")
+    return True
+
+
 def install_resource(
     resource: dict[str, Any],
     selection: Selection,
@@ -390,53 +416,56 @@ def install_resource(
     if is_own(target):
         print(f"using your own data: {target}")
         return
-    if not target.exists() or is_empty(target):
-        if not target.is_relative_to(data_root()):
-            # A path of the user's own that holds nothing, perhaps mistyped: say what goes there.
-            print(f"{resource['destinationEnv']} names {target}, which holds nothing: installing {resource['name']} there")
-    elif target.exists() or target.is_symlink():
-        if not force and validate_dataset(target, required) and is_outdated(target, resource):
-            print(f"updating data: {target} (the deployment now declares other content)")
-        elif not force:
-            # validate_install_targets refused incomplete data before any download.
-            print(f"data already present: {target}")
+    # Present data takes no lock, so it may sit in a directory this user cannot write.
+    if is_present(target, resource, force):
+        return
+    # A run that installs the same data meanwhile waits, then finds it present.
+    with destination_lock(target):
+        if is_present(target, resource, force):
             return
-        if target.is_symlink() or not target.is_dir():
-            raise OpenADKitError(f"unsafe data target: {target}")
-        refuse_unmanaged(target, "replace")
-
-    with resource_stage(target.parent, resource["name"]) as stage:
-        if resource["kind"] == "zip":
-            archive = stage / "download.zip"
-            download(resource["url"], archive, resource["sha256"])
-            candidate = extract_zip(
-                archive, stage / "extract", resource["expectedRoot"]
-            )
+        if not target.exists() or is_empty(target):
+            if not target.is_relative_to(data_root()):
+                # A path of the user's own that holds nothing, perhaps mistyped: say what goes there.
+                print(f"{resource['destinationEnv']} names {target}, which holds nothing: installing {resource['name']} there")
         else:
-            candidate = stage / resource["name"]
-            candidate.mkdir()
-            for item in resource["files"]:
-                destination = candidate / safe_relative(
-                    item["path"], "data file path"
+            if not force:
+                print(f"updating data: {target} (the deployment now declares other content)")
+            if target.is_symlink() or not target.is_dir():
+                raise OpenADKitError(f"unsafe data target: {target}")
+            refuse_unmanaged(target, "replace")
+
+        with resource_stage(target.parent, resource["name"]) as stage:
+            if resource["kind"] == "zip":
+                archive = stage / "download.zip"
+                download(resource["url"], archive, resource["sha256"])
+                candidate = extract_zip(
+                    archive, stage / "extract", resource["expectedRoot"]
                 )
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                if "content" in item:
-                    destination.write_text(item["content"], encoding="utf-8")
-                elif "sourcePath" in item:
-                    copy_verified(item["sourcePath"], destination, item["sha256"])
-                else:
-                    download(item["url"], destination, item["sha256"])
-        if not validate_dataset(candidate, required):
-            raise OpenADKitError(
-                f"downloaded data failed validation: {resource['name']}"
+            else:
+                candidate = stage / resource["name"]
+                candidate.mkdir()
+                for item in resource["files"]:
+                    destination = candidate / safe_relative(
+                        item["path"], "data file path"
+                    )
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    if "content" in item:
+                        destination.write_text(item["content"], encoding="utf-8")
+                    elif "sourcePath" in item:
+                        copy_verified(item["sourcePath"], destination, item["sha256"])
+                    else:
+                        download(item["url"], destination, item["sha256"])
+            if not validate_dataset(candidate, required):
+                raise OpenADKitError(
+                    f"downloaded data failed validation: {resource['name']}"
+                )
+            # Written before publication, so the data and its marker appear together.
+            (candidate / MARKER).write_text(
+                json.dumps({"resource": resource["name"], "source": source_digest(resource)}) + "\n",
+                encoding="utf-8",
             )
-        # Written before publication, so the data and its marker appear together.
-        (candidate / MARKER).write_text(
-            json.dumps({"resource": resource["name"], "source": source_digest(resource)}) + "\n",
-            encoding="utf-8",
-        )
-        publish(candidate, target, stage)
-        print(f"installed data: {target}")
+            publish(candidate, target, stage)
+            print(f"installed data: {target}")
 
 
 def install_data(deployment: Deployment, selection: Selection, force: bool) -> None:

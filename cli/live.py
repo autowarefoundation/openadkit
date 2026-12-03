@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,8 @@ from compose import (
     ROS_SHELL,
     SHELL_SETUP,
     docker,
+    instance_numbers,
+    instance_of,
     live_projects,
     print_command,
     read_run_state,
@@ -64,34 +67,47 @@ def format_autoware_state(state: dict[str, Any]) -> list[str]:
 
 
 # The running stack is found from Docker, not from a kit: any directory and
-# any release's CLI reach it. run allows one deployment per host, so the live
-# projects are all its own: its single-host project, or the roles of it that
-# run here.
-def running_projects(role: str | None = None) -> list[str]:
-    projects = sorted(live_projects())
-    if role is not None:
-        projects = [name for name in projects if name.endswith(f"_{role}")]
-    return projects
+# any release's CLI reach it. run allows one deployment per host on the host
+# network, so its live projects are all its own: its single-host project, or
+# the roles of it that run here. Copies run with --instance, each in a network
+# of its own, go by their number: a command without one never acts on them.
+def _select(projects: Iterable[str], role: str | None, instance: int | None, every: bool) -> list[str]:
+    names = sorted(projects if every else (name for name in projects if instance_of(name) == instance))
+    return [name for name in names if role is None or name.endswith(f"_{role}")]
 
 
-def stopped_projects(role: str | None = None) -> list[str]:
+def running_projects(role: str | None = None, instance: int | None = None, *, every: bool = False) -> list[str]:
+    """Live projects on the host network, or instance `instance`'s; with `every`, instances too."""
+    return _select(live_projects(), role, instance, every)
+
+
+def stopped_projects(role: str | None = None, instance: int | None = None, *, every: bool = False) -> list[str]:
     """Projects whose containers are left but none runs; stop removes them."""
-    projects = sorted(stopped_project_files())
-    if role is not None:
-        projects = [name for name in projects if name.endswith(f"_{role}")]
-    return projects
+    return _select(stopped_project_files(), role, instance, every)
 
 
 def display_name(project: str) -> str:
     return project[len(PROJECT_PREFIX):]
 
 
-def running_project(role: str | None, *, stopped: bool = False) -> str:
+def not_running(role: str | None, instance: int | None = None, *, stop: bool = False) -> str:
+    if instance is not None:
+        return f"instance {instance} is not running here"
+    if role is not None:
+        return f"role {role} is not running here"
+    instances = instance_numbers()
+    if instances:
+        return (f"nothing runs on the host network; instances here: {', '.join(map(str, instances))}; "
+                f"choose one with --instance{', or stop them all with --all' if stop else ''}")
+    return "nothing is running"
+
+
+def running_project(role: str | None, instance: int | None = None, *, stopped: bool = False) -> str:
     """The one live project a command acts on; with `stopped`, a stack whose
     containers all stopped too, as after a failed start."""
-    projects = running_projects(role) or (stopped_projects(role) if stopped else [])
+    projects = running_projects(role, instance) or (stopped_projects(role, instance) if stopped else [])
     if not projects:
-        raise OpenADKitError(f"role {role} is not running here" if role else "nothing is running")
+        raise OpenADKitError(not_running(role, instance))
     if len(projects) > 1:
         names = ", ".join(display_name(project) for project in projects)
         raise OpenADKitError(f"{names} run here; choose one with --role")
@@ -222,20 +238,21 @@ def hooked_services(project: str) -> list[str]:
     )
 
 
-def pid_followers(project: str, services: set[str]) -> set[str]:
-    """Running services in the process namespace of one of `services`.
+def namespace_followers(project: str, services: set[str]) -> set[str]:
+    """Running services in the process, network or IPC namespace of one of `services`.
 
-    Recreating the owner (pid: service:map) ends every process in its
-    namespace, and Docker cannot restart a container into a namespace that is
-    gone: whoever joins a recreated service is recreated with it.
+    Recreating the owner (pid: service:map, or an instance's namespace
+    service) ends its namespace, and Docker cannot restart a container into a
+    namespace that is gone: whoever joins a recreated service is recreated with it.
     """
     containers = running_containers(project)
     owners = {container["Id"]: service_of(container) for container in containers}
     followers = set()
     for container in containers:
-        mode = (container.get("HostConfig") or {}).get("PidMode") or ""
-        if mode.startswith("container:") and owners.get(mode.removeprefix("container:")) in services:
-            followers.add(service_of(container))
+        host = container.get("HostConfig") or {}
+        for mode in (host.get(key) or "" for key in ("PidMode", "NetworkMode", "IpcMode")):
+            if mode.startswith("container:") and owners.get(mode.removeprefix("container:")) in services:
+                followers.add(service_of(container))
     return followers - services
 
 
@@ -253,8 +270,8 @@ def record(project: str, topics: list[str], output: Path | None) -> Path:
     """Record topics into a bag on the host until interrupted.
 
     The recorder runs as a copy of the running api container: its image,
-    environment, user and mounts, so it joins the same ROS domain and
-    middleware, and its entrypoint sources the overlay workspaces for
+    environment, user, mounts, network and IPC, so it joins the same ROS
+    domain and middleware, and its entrypoint sources the overlay workspaces for
     a kit's message types. The bag is written to a host directory, so it
     survives the deployment's containers.
     """
@@ -263,7 +280,8 @@ def record(project: str, topics: list[str], output: Path | None) -> Path:
         raise OpenADKitError(f"{display_name(project)} has no running api service to record from")
     inspected = docker(["docker", "inspect", ids[0]], check=False, trace=False)
     try:
-        config = json.loads(inspected.stdout)[0]["Config"]
+        container = json.loads(inspected.stdout)[0]
+        config, host = container["Config"], container["HostConfig"]
     except (ValueError, LookupError, TypeError) as error:
         raise OpenADKitError("could not inspect the api container") from error
     output = output or output_root() / deployment_name(project) / "recordings"
@@ -280,7 +298,7 @@ def record(project: str, topics: list[str], output: Path | None) -> Path:
     command = [
         "docker", "run", "--rm", "--init",
         *(["--entrypoint", entrypoint[0]] if entrypoint else []),
-        "--network", "host", "--ipc", "host",
+        "--network", host["NetworkMode"], "--ipc", host["IpcMode"],
         "--volumes-from", f"{ids[0]}:ro",
         "--volume", f"{output}:/openadkit/recordings",
         *(["--user", config["User"]] if config.get("User") else []),
@@ -315,7 +333,7 @@ def record(project: str, topics: list[str], output: Path | None) -> Path:
 
 
 def deployment_name(project: str) -> str:
-    """The deployment a project runs: names never contain "_", which separates a role."""
+    """The deployment a project runs: names never contain "_", which separates a role or an instance."""
     state = read_run_state(project)
     return state["deployment"] if state else display_name(project).split("_", 1)[0]
 

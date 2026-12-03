@@ -2015,13 +2015,11 @@ This page lists what that promise covers. Within one major version:</p>
 <h3 id="settings-and-paths">Settings and Paths<a class="headerlink" href="#settings-and-paths" title="Permanent link">#</a></h3>
 <ul>
 <li><code>OPENADKIT_HOME</code> and the directories under it.</li>
-<li>The host's files for a deployment, <code>settings.env</code> and <code>config/autoware/</code> in
-  <code>~/.config/openadkit/&lt;deployment&gt;/</code>. A host settings file at
-  <code>~/.config/openadkit/&lt;deployment&gt;.env</code>, its path in v2.0.0, is read for the
-  whole major version.</li>
+<li>A setting given in the shell wins over the settings files, and <code>restart</code>
+  gives it again.</li>
 <li>The <code>results</code> and <code>recordings</code> directories under the output directory.</li>
-<li>These settings of a deployment's <code>settings.env</code> and of the host settings
-  file: the data destination variables, <code>VEHICLE_MODEL</code>, <code>SENSOR_MODEL</code>,
+<li>These settings of a deployment's <code>settings.env</code>, of a kit's and of the
+  shell: the data destination variables, <code>VEHICLE_MODEL</code>, <code>SENSOR_MODEL</code>,
   <code>VEHICLE_ID</code>, <code>CYCLONEDDS_NETWORK_INTERFACE</code>, and the visualizer's
   <code>REMOTE_DISPLAY</code>, <code>REMOTE_PASSWORD</code>, <code>RVIZ_CONFIG</code>, <code>RVIZ_GPU</code>,
   <code>WEBSOCKIFY_BIND</code>, <code>NOVNC_CERT</code> and <code>NOVNC_KEY</code>.</li>

@@ -756,6 +756,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#for-one-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        For One Run
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1813,6 +1824,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#for-one-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        For One Run
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1925,10 +1947,12 @@ the running node has the configured value, shows the node's value where it
 differs, and says <code>not read</code> for a parameter of a file that the node does not
 declare. A node without a name in the launch files has no such column.</p>
 <h2 id="change">Change<a class="headerlink" href="#change" title="Permanent link">#</a></h2>
-<div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>config<span class="w"> </span>planning-simulation<span class="w"> </span>--set<span class="w"> </span><span class="nv">VEHICLE_MODEL</span><span class="o">=</span>my_vehicle
-openadkit<span class="w"> </span>config<span class="w"> </span>planning-simulation<span class="w"> </span>--set<span class="w"> </span>control:lateral_controller_mode<span class="o">=</span>pure_pursuit
-openadkit<span class="w"> </span>config<span class="w"> </span>planning-simulation<span class="w"> </span>--set<span class="w"> </span>&lt;node&gt;:obstacle_stop.stop_planning.stop_margin<span class="o">=</span><span class="m">3</span>.0
-openadkit<span class="w"> </span>config<span class="w"> </span>planning-simulation<span class="w"> </span>--unset<span class="w"> </span>control:lateral_controller_mode
+<p>A change is kept in a kit, so make one first: <code>openadkit new my-kit</code>. In it,
+<code>&lt;deployment&gt;</code> is one of the kit's and can be left out when it has one.</p>
+<div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>config<span class="w"> </span>&lt;deployment&gt;<span class="w"> </span>--set<span class="w"> </span><span class="nv">VEHICLE_MODEL</span><span class="o">=</span>my_vehicle
+openadkit<span class="w"> </span>config<span class="w"> </span>&lt;deployment&gt;<span class="w"> </span>--set<span class="w"> </span>control:lateral_controller_mode<span class="o">=</span>pure_pursuit
+openadkit<span class="w"> </span>config<span class="w"> </span>&lt;deployment&gt;<span class="w"> </span>--set<span class="w"> </span>&lt;node&gt;:obstacle_stop.stop_planning.stop_margin<span class="o">=</span><span class="m">3</span>.0
+openadkit<span class="w"> </span>config<span class="w"> </span>&lt;deployment&gt;<span class="w"> </span>--unset<span class="w"> </span>control:lateral_controller_mode
 openadkit<span class="w"> </span>restart<span class="w">                                        </span><span class="c1"># apply a change to the running deployment</span>
 </code></pre></div>
 <ul>
@@ -1951,48 +1975,50 @@ openadkit<span class="w"> </span>restart<span class="w">                        
   file <code>--set</code> would write. What an earlier layer gives then applies again.</li>
 </ul>
 <h3 id="where-a-change-is-written">Where a Change Is Written<a class="headerlink" href="#where-a-change-is-written" title="Permanent link">#</a></h3>
-<p>Settings and config overrides have the same layers, and a later one wins:</p>
+<p><strong>A change is written to a kit.</strong> The release's own deployments are not
+changed: <code>--set</code> outside a kit says to make one with <code>openadkit new</code>.</p>
 <table>
 <thead>
 <tr>
-<th>Layer</th>
-<th>Its files</th>
+<th>Files</th>
+<th>Where</th>
 <th><code>--set</code> writes there</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>The deployment of the release</td>
+<td>The release's deployment</td>
 <td><code>deployments/&lt;name&gt;/</code> in the release</td>
 <td>Never</td>
 </tr>
 <tr>
-<td>A kit</td>
+<td>The kit</td>
 <td><code>settings.env</code> and <code>config/autoware/</code> at the kit's root</td>
-<td>In a kit, by default</td>
+<td>By default: for all of the kit's deployments</td>
 </tr>
 <tr>
-<td>One deployment of a kit</td>
+<td>One deployment of the kit</td>
 <td>The same two under the kit's <code>deployments/&lt;name&gt;/</code></td>
 <td>With <code>--layer deployment</code></td>
 </tr>
-<tr>
-<td>This host</td>
-<td>The same two under <code>~/.config/openadkit/&lt;deployment&gt;/</code></td>
-<td>Outside a kit, and with <code>--layer host</code></td>
-</tr>
 </tbody>
 </table>
-<p>When a later layer sets the same setting or launch argument, the command says
-so: that one wins.</p>
-<p>The host's files are kept across upgrades. A host settings file at the path it
-had before, <code>~/.config/openadkit/&lt;deployment&gt;.env</code>, is still read, before the
-new one, and every command that reads it says where to move it.</p>
+<p>They are read in this order, and a later one wins. When a later file sets the
+same setting or launch argument, the command says so.</p>
+<h3 id="for-one-run">For One Run<a class="headerlink" href="#for-one-run" title="Permanent link">#</a></h3>
+<p>A setting given in the shell wins over every file, for that run:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">MAP_PATH</span><span class="o">=</span>/mnt/maps/my_town<span class="w"> </span>openadkit<span class="w"> </span>run<span class="w"> </span>planning-simulation
+<span class="nv">PLANNING_LAUNCH_ARGS</span><span class="o">=</span>module_preset:<span class="o">=</span>mine<span class="w"> </span>openadkit<span class="w"> </span>run<span class="w"> </span>planning-simulation
+</code></pre></div>
+<p>It is the way to give a host's own path or a password without a kit, and what
+does not belong in a kit's repository. A launch arguments setting adds to the
+files' arguments there, too. A command names what it takes from the shell.
+<code>restart</code> gives the same settings again, from any terminal, until <code>stop</code>; a
+setting the shell gave wins over a later change in a kit.</p>
 <h2 id="what-is-checked">What Is Checked<a class="headerlink" href="#what-is-checked" title="Permanent link">#</a></h2>
 <ul>
-<li><strong>A setting name the deployment does not use</strong>, in the host settings file:
-  every command that reads the settings warns. Compose would ignore it.</li>
-<li><strong>A launch argument</strong> of a kit or the host: <code>validate</code>, <code>run</code> and <code>restart</code>
+<li><strong>A setting name the deployment does not use</strong> is refused by <code>--set</code>.</li>
+<li><strong>A launch argument</strong> of a kit or the shell: <code>validate</code>, <code>run</code> and <code>restart</code>
   refuse one that the service's command already passes, and warn about one the
   launch files do not declare.</li>
 <li><strong>A config override of a file no node reads:</strong> a parameter file can exist in
@@ -2008,7 +2034,7 @@ new one, and every command that reads it says where to move it.</p>
 <li>A <code>&lt;SERVICE&gt;_LAUNCH_ARGS</code> line that is built on other settings, such as
   <code>${VEHICLE_MODEL}</code>, is not edited by argument: edit the file.</li>
 <li>A settings file of a kit that sets a name the deployment does not use gets
-  no warning; the host settings file does.</li>
+  no warning, when the name was written there by hand.</li>
 <li>A config override file the command edits is written again as YAML, without
   the comments it had.</li>
 <li>To try a node parameter on the running deployment only, set it with

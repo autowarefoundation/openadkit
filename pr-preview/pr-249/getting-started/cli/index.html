@@ -2196,14 +2196,22 @@ files win):</p>
 <ol>
 <li><code>deployments/&lt;name&gt;/settings.env</code>: the deployment defaults</li>
 <li><code>deployments/&lt;name&gt;/settings.gpu.env</code>: GPU settings, loaded with <code>--gpu</code> and for a deployment that requires a GPU</li>
-<li><code>~/.config/openadkit/&lt;deployment&gt;/settings.env</code>: your host settings file</li>
 </ol>
-<p>Shell exports do not override variables defined in these files. Put host
-settings such as <code>MAP_PATH</code> or <code>REMOTE_PASSWORD</code> in your host settings file: it
-lives outside the release, so upgrades keep it. A source checkout can also
-override component images there; release images stay pinned. A kit adds its
-own files to this order; see the
-<a href="../../kits/kit-guide/#1-settings">Kit Guide</a>.</p>
+<p><strong>The shell wins over these files.</strong> Give a setting there for one run, such as
+a path or a password of this host:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">MAP_PATH</span><span class="o">=</span>/mnt/maps/my_town<span class="w"> </span>openadkit<span class="w"> </span>run<span class="w"> </span>planning-simulation
+</code></pre></div>
+<ul>
+<li>A command names the settings it takes from the shell, so an export left
+  there does not change a deployment unnoticed.</li>
+<li><code>restart</code> gives the settings again that the shell gave <code>run</code>, from any
+  terminal, until <code>stop</code>. A shell that gives one again wins.</li>
+<li>A release's images stay pinned. A source checkout takes a component image
+  from the shell, such as <code>PLANNING_IMAGE</code>.</li>
+</ul>
+<p>To keep a change, make a kit with <code>openadkit new</code>: its <code>settings.env</code> is read
+after the deployment's. See the <a href="../../kits/kit-guide/#1-settings">Kit Guide</a>.
+The release's own files are not yours to edit: an upgrade replaces them.</p>
 <p>A setting is a host path, an option of Open AD Kit's own services, or a value
 that several services share, such as <code>VEHICLE_MODEL</code>. A launch argument of one
 service is in that service's <code>&lt;SERVICE&gt;_LAUNCH_ARGS</code> setting, where a file read
@@ -2212,11 +2220,6 @@ changed with a <a href="../../kits/kit-guide/#2-config-overrides">config overrid
 instead.</p>
 <p>To list, find and change settings, launch arguments and node parameters with
 one command, see <a href="../configuration/">Configuration</a>.</p>
-<p>The host's files for a deployment are in one directory, in the layout of a
-kit: <code>settings.env</code>, and <code>config/autoware/</code> for
-<a href="../../kits/kit-guide/#2-config-overrides">config overrides</a>. A host settings
-file at the path it had before, <code>~/.config/openadkit/&lt;deployment&gt;.env</code>, is
-still read, before the new one.</p>
 <table>
 <thead>
 <tr>
@@ -2226,11 +2229,6 @@ still read, before the new one.</p>
 </tr>
 </thead>
 <tbody>
-<tr>
-<td>Host settings and config overrides</td>
-<td><code>~/.config/openadkit</code> (or under <code>XDG_CONFIG_HOME</code>)</td>
-<td><code>settings/</code></td>
-</tr>
 <tr>
 <td>Run records, which <code>restart</code> reads</td>
 <td><code>~/.local/state/openadkit</code> (or under <code>XDG_STATE_HOME</code>)</td>
@@ -2261,8 +2259,8 @@ files <code>setup</code> changes.</p>
 <h2 id="downloaded-data">Downloaded Data<a class="headerlink" href="#downloaded-data" title="Permanent link">#</a></h2>
 <p>Maps, rosbags and models live under one data directory, <code>~/autoware_data</code> (see
 the table above): maps in <code>maps/</code>, rosbags in <code>rosbags/</code>, models and the Safety
-Island beside them. To move one of them only, set its path in the host settings
-file, such as <code>MAP_PATH</code>.</p>
+Island beside them. To move one of them only, give its path in the shell or in
+a kit, such as <code>MAP_PATH</code>.</p>
 <div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>validate<span class="w"> </span>planning-simulation<span class="w"> </span>--data<span class="w">   </span><span class="c1"># report</span>
 openadkit<span class="w"> </span>fetch<span class="w"> </span>planning-simulation<span class="w"> </span>--force<span class="w">     </span><span class="c1"># replace</span>
 openadkit<span class="w"> </span>clean<span class="w"> </span>planning-simulation<span class="w">             </span><span class="c1"># delete, after asking</span>
@@ -2321,7 +2319,7 @@ openadkit<span class="w"> </span>uninstall<span class="w">          </span><span
 openadkit<span class="w"> </span>uninstall<span class="w"> </span>--all<span class="w">    </span><span class="c1"># remove kept versions too</span>
 </code></pre></div>
 <p><code>uninstall</code> is for release installs; remove a source checkout with Git. It
-keeps your host settings, run records, results, recordings and downloaded data
+keeps your run records, results, recordings and downloaded data
 (see <a href="#settings">Settings</a> for where they are), and the Docker images, several
 GB each. To delete a deployment's data, run <code>openadkit clean &lt;deployment&gt;</code>
 before uninstalling, since it needs the CLI. Afterwards,

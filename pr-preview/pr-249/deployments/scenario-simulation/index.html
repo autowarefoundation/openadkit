@@ -1808,8 +1808,8 @@ fails with the runner's exit code. The runner's log ends with
 <code>scenario: N of M passed</code>: see <code>openadkit logs scenario-simulator</code>. Without
 <code>--verify</code>, <code>openadkit status</code> shows the runner's exit code once it ends.</p>
 <h2 id="settings">Settings<a class="headerlink" href="#settings" title="Permanent link">#</a></h2>
-<p>Set these in the host settings file,
-<code>~/.config/openadkit/scenario-simulation/settings.env</code>:</p>
+<p>Give these in the shell for one run, or in a kit's <code>settings.env</code>
+(<a href="../../getting-started/cli/#settings">Settings</a>):</p>
 <table>
 <thead>
 <tr>
@@ -1865,9 +1865,9 @@ fails with the runner's exit code. The runner's log ends with
 <code>deployments/scenario-simulation/</code>. <code>MAP_PATH</code> must be absolute; use <code>$HOME</code>
 rather than <code>~</code>.</p>
 <p>To run your own scenario, keep it outside the release. Create a directory, put
-the YAML there, and point the deployment at it in the host settings file:</p>
-<div class="highlight"><pre><span></span><code><span class="nv">SCENARIO_HOST_PATH</span><span class="o">=</span><span class="nv">$HOME</span>/openadkit-scenarios
-<span class="nv">SCENARIO</span><span class="o">=</span>/scenarios/my-scenario.yaml
+the YAML there, and point the deployment at it:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">SCENARIO_HOST_PATH</span><span class="o">=</span><span class="nv">$HOME</span>/openadkit-scenarios<span class="w"> </span><span class="nv">SCENARIO</span><span class="o">=</span>/scenarios/my-scenario.yaml<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>openadkit<span class="w"> </span>run<span class="w"> </span>scenario-simulation
 </code></pre></div>
 <p>The default <code>./scenarios</code> lies inside the installed release: files placed there
 mark the deployment as modified, stay behind in the old version on <code>upgrade</code>

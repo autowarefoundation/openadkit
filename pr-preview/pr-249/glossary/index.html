@@ -1918,11 +1918,7 @@ it.</p>
 </tr>
 <tr>
 <td><a href="../getting-started/cli/#settings"><strong>Settings</strong></a></td>
-<td><code>KEY=value</code> variables a deployment runs with: host paths such as <code>MAP_PATH</code>, values that several services share such as <code>VEHICLE_MODEL</code>, and each service's launch arguments in <code>&lt;SERVICE&gt;_LAUNCH_ARGS</code>: <code>settings.env</code>, then <code>settings.gpu.env</code> with <code>--gpu</code>, then the host settings. <code>run</code> and <code>restart</code> apply them.</td>
-</tr>
-<tr>
-<td><a href="../getting-started/cli/#settings"><strong>Host settings</strong></a></td>
-<td>The settings of one host, in <code>~/.config/openadkit/&lt;deployment&gt;/settings.env</code>. They are loaded last and survive upgrades.</td>
+<td><code>KEY=value</code> variables a deployment runs with: host paths such as <code>MAP_PATH</code>, values that several services share such as <code>VEHICLE_MODEL</code>, and each service's launch arguments in <code>&lt;SERVICE&gt;_LAUNCH_ARGS</code>: <code>settings.env</code>, then <code>settings.gpu.env</code> with <code>--gpu</code>. A setting given in the shell wins over them for a run. <code>run</code> and <code>restart</code> apply them.</td>
 </tr>
 <tr>
 <td><strong>One-shot service</strong></td>

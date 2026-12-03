@@ -1993,9 +1993,8 @@ and CARLA are checked by hand on a lab pair. See the
 openadkit<span class="w"> </span>fetch<span class="w"> </span>carla-simulation<span class="w">      </span><span class="c1"># Autoware host only</span>
 </code></pre></div>
 <h2 id="configure-the-bridge-endpoints">Configure the Bridge Endpoints<a class="headerlink" href="#configure-the-bridge-endpoints" title="Permanent link">#</a></h2>
-<p>Create or edit the host settings file,
-<code>~/.config/openadkit/&lt;deployment&gt;/settings.env</code>, on each host. Use the
-host's LAN IP, not <code>0.0.0.0</code>:</p>
+<p>Export these in the shell on each host, for example from its <code>~/.bashrc</code>. Use
+the host's LAN IP, not <code>0.0.0.0</code>:</p>
 <table>
 <thead>
 <tr>
@@ -2017,9 +2016,8 @@ host's LAN IP, not <code>0.0.0.0</code>:</p>
 <p>The Autoware role only listens and starts first. <code>validate</code> and <code>run</code> on the
 connecting role fail fast when <code>ZENOH_PEER</code> is unset; <code>stop</code>, <code>status</code> and
 <code>logs</code> never need either variable.</p>
-<p>To run both roles on one machine, pass the endpoints per command instead, with
-a separate port for each role. Leave them out of the host settings file then:
-a value there wins over the command line.</p>
+<p>To run both roles on one machine, give the endpoints per command, with a
+separate port for each role:</p>
 <div class="highlight"><pre><span></span><code><span class="nv">ZENOH_LISTEN</span><span class="o">=</span>tcp/127.0.0.1:7447<span class="w"> </span>openadkit<span class="w"> </span>run<span class="w"> </span>scenario-simulation<span class="w"> </span>--role<span class="w"> </span>autoware
 <span class="nv">ZENOH_LISTEN</span><span class="o">=</span>tcp/127.0.0.1:7448<span class="w"> </span><span class="nv">ZENOH_PEER</span><span class="o">=</span>tcp/127.0.0.1:7447<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>openadkit<span class="w"> </span>run<span class="w"> </span>scenario-simulation<span class="w"> </span>--role<span class="w"> </span>scenario

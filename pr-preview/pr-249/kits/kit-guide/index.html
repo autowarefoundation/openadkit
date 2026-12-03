@@ -2166,9 +2166,8 @@ under <code>deployments/</code> that holds a deployment's files but matches no n
 <p>The kit root is your vehicle's layer. A setting or a parameter that a
 deployment does not use does no harm there. A Compose file is different: a
 service depends on other services, and not every base has them, so each
-deployment has its own. A deployment's name is also its Compose project, its
-host settings file and its output directory, so keep it unique among the kits
-on one host.</p>
+deployment has its own. A deployment's name is also its Compose project and
+its output directory, so keep it unique among the kits on one host.</p>
 <h2 id="extension-points">Extension Points<a class="headerlink" href="#extension-points" title="Permanent link">#</a></h2>
 <h3 id="1-settings">1. Settings<a class="headerlink" href="#1-settings" title="Permanent link">#</a></h3>
 <p>Put only differences in the kit's <code>settings.env</code>, and what one deployment alone
@@ -2179,13 +2178,15 @@ mode is selected:</p>
 <li>The base's <code>settings.env</code></li>
 <li>The kit's <code>settings.env</code>, if present</li>
 <li>The deployment's <code>settings.env</code>, if present</li>
-<li>The host settings file, <code>~/.config/openadkit/&lt;deployment&gt;/settings.env</code>, if present</li>
 </ol>
+<p>A setting given in the shell wins over all of them, for that run. Give a
+host's own path or a password that way, and keep them out of the kit's
+repository (<a href="../../getting-started/cli/#settings">Settings</a>).</p>
 <p>A service's launch arguments are in its <code>&lt;SERVICE&gt;_LAUNCH_ARGS</code> setting. There
 a later file wins by argument: give only the arguments the kit changes, and the
 base's others stay. <code>openadkit config &lt;deployment&gt; --set &lt;service&gt;:&lt;argument&gt;=&lt;value&gt;</code>
 writes them (<a href="../../getting-started/configuration/">Configuration</a>).</p>
-<p>Shell exports do not override values set in these files. The CLI adds the ROS
+<p>The CLI adds the ROS
 distro, the host UID and GID, the config override and overlay workspace mounts,
 <code>OPENADKIT_ROOT</code> (the release's root), <code>OPENADKIT_BASE_DEPLOYMENT</code> (the
 directory of the <code>base</code> deployment) and <code>OPENADKIT_KIT</code> (the kit's root); a
@@ -2208,8 +2209,7 @@ or in <code>deployments/&lt;name&gt;/</code> for one deployment. For example,
 <p><code>openadkit config --set &lt;node&gt;:&lt;parameter&gt;=&lt;value&gt;</code> finds the file and writes
 the override for you; see <a href="../../getting-started/configuration/">Configuration</a>.</p>
 <p>On each start the images' entrypoint merges the overrides over the package's
-own files: the base deployment's layer, then the kit's, then the deployment's,
-then the host's (<code>~/.config/openadkit/&lt;deployment&gt;/config/autoware/</code>).
+own files: the base deployment's layer, then the kit's, then the deployment's.
 YAML mappings merge recursively; scalars and lists replace the old value, and a
 non-YAML file replaces its counterpart. Nothing is written into the image:
 remove an override and restart to return to the remaining layers.</p>
@@ -2366,7 +2366,7 @@ runtime evidence.</p>
 <h2 id="upgrade-without-losing-your-work">Upgrade Without Losing Your Work<a class="headerlink" href="#upgrade-without-losing-your-work" title="Permanent link">#</a></h2>
 <p>Update <code>extends</code> (the next command downloads that release), rebuild your
 workspace against its devel digest, then validate and run your acceptance
-checks. Your repository, host settings, downloaded data and output directories
+checks. Your repository, downloaded data and output directories
 are outside the release, and <code>openadkit upgrade</code> does not change a kit's
 <code>extends</code>. See <a href="../../getting-started/cli/#settings">Settings</a> and
 <a href="../../getting-started/cli/#downloaded-data">Downloaded Data</a>.</p>

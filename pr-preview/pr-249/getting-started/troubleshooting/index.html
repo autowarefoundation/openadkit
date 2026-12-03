@@ -2255,10 +2255,9 @@ nstat<span class="w"> </span>-az<span class="w"> </span>UdpRcvbufErrors<span cla
 </code></pre></div>
 <h3 id="ros-2-nodes-on-another-machine-cannot-see-the-stack">ROS 2 nodes on another machine cannot see the stack<a class="headerlink" href="#ros-2-nodes-on-another-machine-cannot-see-the-stack" title="Permanent link">#</a></h3>
 <p>DDS stays on loopback by default. To reach other hosts, set
-<code>CYCLONEDDS_NETWORK_INTERFACE</code> to the exact LAN or VPN interface name in your
-<a href="../cli/#settings">host settings file</a>
-(<code>~/.config/openadkit/&lt;deployment&gt;/settings.env</code>):</p>
-<div class="highlight"><pre><span></span><code><span class="nv">CYCLONEDDS_NETWORK_INTERFACE</span><span class="o">=</span>eth0
+<code>CYCLONEDDS_NETWORK_INTERFACE</code> to the exact LAN or VPN interface name in the
+shell (<a href="../cli/#settings">Settings</a>):</p>
+<div class="highlight"><pre><span></span><code><span class="nv">CYCLONEDDS_NETWORK_INTERFACE</span><span class="o">=</span>eth0<span class="w"> </span>openadkit<span class="w"> </span>run<span class="w"> </span>planning-simulation
 </code></pre></div>
 <p>The other host's nodes also need the stack's ROS domain, <code>ROS_DOMAIN_ID=1</code>,
 and Cyclone DDS (<code>RMW_IMPLEMENTATION=rmw_cyclonedds_cpp</code>). This applies to single-host runs; a

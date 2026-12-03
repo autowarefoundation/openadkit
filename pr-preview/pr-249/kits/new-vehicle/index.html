@@ -1738,7 +1738,7 @@ read four packages:</p>
 <span class="nv">MAP_LAUNCH_ARGS</span><span class="o">=</span>lanelet2_map_file:<span class="o">=</span>my_town.osm<span class="w"> </span>pointcloud_map_file:<span class="o">=</span>my_town.pcd
 </code></pre></div>
 <p>A map too large for the kit's repository stays outside it: give its
-  absolute path in the host settings file instead. The CLI uses a map
+  absolute path in the shell instead, as <code>MAP_PATH</code>. The CLI uses a map
   directory of yours as it is
   (<a href="../../getting-started/cli/#downloaded-data">Downloaded Data</a>).
 4. Build and run: <code>openadkit build</code>, then <code>openadkit run --verify</code>. The base's

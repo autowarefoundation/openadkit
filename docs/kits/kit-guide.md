@@ -297,6 +297,10 @@ each deployment of the kit and each ROS distro it supports:
 - It uploads the deployment's results and the service logs as an artifact.
 - Hosted runners have no GPU, so a deployment that needs one is only built and
   validated. Running it takes a GPU runner of your own.
+- GitHub's standard runners have 4 cores and 16 GB of memory in a public
+  repository, and half of that in a private one, where Planning Simulation and
+  Logging Simulation can time out. In a private repository, set `runs-on` of the
+  `kit` job to a larger runner or one of your own.
 
 A new kit has a deployment on each deployment of the release:
 [remove those you do not use](create-a-kit.md#add-or-remove-a-deployment), or

@@ -243,10 +243,6 @@ def _started_here(
         kit = deployment.root.resolve() if deployment.base is not None else None
         if (Path(state["kit"]).resolve() if state["kit"] else None) != kit:
             return False
-        # An instance's project has the name another deployment's may have:
-        # instance 2 of foo, and foo-2.
-        if state.get("deployment") != deployment.name:
-            return False
     return not files or Path(files[0]).resolve() == deployment.compose_files(False, role)[0].resolve()
 
 
@@ -261,35 +257,27 @@ def other_projects(deployment: Deployment) -> list[str]:
     An instance runs in a network of its own with names of its own, so it may coexist too.
     """
     live = live_project_files()
-    names = {deployment.project_name(role) for role in (None, *deployment.roles)}
     own = {deployment.project_name(role) for role in (None, *deployment.roles) if _started_here(deployment, role, live)}
-    instances = instance_numbers(live)
-    # An instance under one of this deployment's names would be replaced in place.
-    return sorted(project for project in set(live) - own if project in names or project not in instances)
+    return sorted(project for project in set(live) - own if instance_of(project) is None)
 
 
 def stopped_other_projects(deployment: Deployment, role: str | None) -> list[str]:
     """Stopped projects other than the one this run starts again in place."""
     stopped = stopped_project_files()
-    name = deployment.project_name(role)
-    own = {name} if _started_here(deployment, role, stopped) else set()
-    instances = instance_numbers(stopped)
-    return sorted(project for project in set(stopped) - own if project == name or project not in instances)
+    own = {deployment.project_name(role)} if _started_here(deployment, role, stopped) else set()
+    return sorted(project for project in set(stopped) - own if instance_of(project) is None)
 
 
 def instance_clashes(deployment: Deployment, selection: Selection) -> list[str]:
     """Projects, live or left stopped, that an instance cannot start beside:
-    another deployment's instance of its number, whose container names and
-    live-command selector are its own, and a project of its name that another
-    kit or deployment started: instance 7 of foo and a deployment foo-7 are
-    both openadkit-foo-7, and neither replaces the other in place."""
+    any instance of its number, whose container names and live-command
+    selector are its own, but the one this run updates in place."""
     projects = _project_files(stopped=True)
     own = deployment.project_name(None, selection.instance)
-    instances = instance_numbers(projects)
-    clashing = [project for project in projects if project != own and instances.get(project) == selection.instance]
-    if own in projects and not _started_here(deployment, None, projects, selection.instance):
-        clashing.append(own)
-    return sorted(clashing)
+    return sorted(
+        project for project in projects if instance_of(project) == selection.instance
+        and not (project == own and _started_here(deployment, None, projects, selection.instance))
+    )
 
 
 def live_roles(deployment: Deployment) -> list[str | None]:
@@ -327,15 +315,8 @@ def live_state_conflict(deployment: Deployment, selection: Selection) -> str | N
 
 
 def require_stopped(deployment: Deployment) -> None:
-    """Refuse destructive cleanup while any project of this deployment is live, an instance of it too.
-    Instance 2 of foo is not foo-2, whose project name it has."""
-    names = {deployment.project_name(role) for role in (None, *deployment.roles)}
-    live = live_project_files()
-    instances = instance_numbers(live)
-    projects = [
-        project for project in sorted(live)
-        if (project[len(PROJECT_PREFIX):].rpartition("-")[0] == deployment.name if project in instances else project in names)
-    ]
+    """Refuse destructive cleanup while any project of this deployment is live: a role or an instance of it too."""
+    projects = [project for project in sorted(live_projects()) if project.partition("_")[0] == deployment.project]
     if projects:
         raise OpenADKitError(f"{deployment.name} is running; stop it before deleting data: {stop_commands(projects)}")
 
@@ -725,25 +706,24 @@ def read_run_state(project: str) -> dict[str, Any] | None:
     return state if isinstance(state, dict) and state.get("schemaVersion") == 1 else None
 
 
-def instance_numbers(projects: dict[str, list[str]] | None = None) -> dict[str, int]:
-    """The number of each instance among these projects (default: all, live
-    or left stopped). Docker lists the Compose files a project started from,
-    an instance's namespace file among them, whoever started it; run state is
-    per user and cannot tell another user's instance."""
-    projects = _project_files(stopped=True) if projects is None else projects
-    return {
-        project: int(project.rpartition("-")[2]) for project, files in projects.items()
-        if any(Path(file).name == f"{project}.compose.json" and Path(file).parent.name == "namespaces" for file in files)
-    }
+def instance_of(project: str) -> int | None:
+    """The number of the instance a project is, whoever started it: after a
+    project's "_" comes its role, which is never a number, or its instance."""
+    suffix = project.partition("_")[2]
+    return int(suffix) if suffix.isdigit() else None
+
+
+def instance_numbers() -> list[int]:
+    """The numbers of the instances here, live or left stopped."""
+    return sorted({number for number in map(instance_of, _project_files(stopped=True)) if number is not None})
 
 
 def stop_commands(projects: Iterable[str]) -> str:
     """The stops that remove these projects and nothing else: plain stop
     leaves instances running, and stops every role on the host network."""
-    instances = instance_numbers()
     commands = []
     for project in projects:
-        instance, role = instances.get(project), project.partition("_")[2]
+        instance, role = instance_of(project), project.partition("_")[2]
         option = f" --instance {instance}" if instance is not None else f" --role {role}" if role else ""
         commands.append(f"openadkit stop{option}")
     return "; ".join(dict.fromkeys(commands))

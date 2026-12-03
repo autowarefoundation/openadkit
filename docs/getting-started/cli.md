@@ -55,13 +55,13 @@ returns once the deployment is ready.
   fix, such as Scenario Simulation's `OUTPUT_HOST_PATH`, is one for every
   instance: leave it at its default, or parallel scenario runs count each
   other's results. It starts without the
-  visualizer. Its Docker network is named `openadkit-<deployment>-<N>`, as
+  visualizer. Its Docker network is named `openadkit-<deployment>_<N>`, as
   `run` prints: a container started there, such as a test harness
-  (`docker run --network openadkit-planning-simulation-7 ...`), reaches each of
+  (`docker run --network openadkit-planning-simulation_7 ...`), reaches each of
   the instance's services by its service name. ROS traffic stays on the
   instance's loopback, so a tool that needs its topics joins the instance's
   namespace instead
-  (`docker run --network container:openadkit-planning-simulation-7-namespace-1 ...`).
+  (`docker run --network container:openadkit-planning-simulation_7-namespace-1 ...`).
   The live commands take the same option to pick an instance:
   `openadkit stop --instance 7`; without it they act on the deployment on the
   host network, so `openadkit stop` leaves instances running, and

@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +20,8 @@ from compose import (
     SHELL_SETUP,
     docker,
     instance_numbers,
-    live_project_files,
+    instance_of,
+    live_projects,
     print_command,
     read_run_state,
     remove_run_state,
@@ -69,15 +71,14 @@ def format_autoware_state(state: dict[str, Any]) -> list[str]:
 # network, so its live projects are all its own: its single-host project, or
 # the roles of it that run here. Copies run with --instance, each in a network
 # of its own, go by their number: a command without one never acts on them.
-def _select(projects: dict[str, list[str]], role: str | None, instance: int | None, every: bool) -> list[str]:
-    instances = instance_numbers(projects)
-    names = sorted(projects if every else (name for name in projects if instances.get(name) == instance))
+def _select(projects: Iterable[str], role: str | None, instance: int | None, every: bool) -> list[str]:
+    names = sorted(projects if every else (name for name in projects if instance_of(name) == instance))
     return [name for name in names if role is None or name.endswith(f"_{role}")]
 
 
 def running_projects(role: str | None = None, instance: int | None = None, *, every: bool = False) -> list[str]:
     """Live projects on the host network, or instance `instance`'s; with `every`, instances too."""
-    return _select(live_project_files(), role, instance, every)
+    return _select(live_projects(), role, instance, every)
 
 
 def stopped_projects(role: str | None = None, instance: int | None = None, *, every: bool = False) -> list[str]:
@@ -94,7 +95,7 @@ def not_running(role: str | None, instance: int | None = None, *, stop: bool = F
         return f"instance {instance} is not running here"
     if role is not None:
         return f"role {role} is not running here"
-    instances = sorted(set(instance_numbers().values()))
+    instances = instance_numbers()
     if instances:
         return (f"nothing runs on the host network; instances here: {', '.join(map(str, instances))}; "
                 f"choose one with --instance{', or stop them all with --all' if stop else ''}")
@@ -332,7 +333,7 @@ def record(project: str, topics: list[str], output: Path | None) -> Path:
 
 
 def deployment_name(project: str) -> str:
-    """The deployment a project runs: names never contain "_", which separates a role."""
+    """The deployment a project runs: names never contain "_", which separates a role or an instance."""
     state = read_run_state(project)
     return state["deployment"] if state else display_name(project).split("_", 1)[0]
 

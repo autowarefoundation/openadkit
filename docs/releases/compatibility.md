@@ -113,7 +113,7 @@ release:
   files a role lists and the Zenoh bridge. See
   [Split-host Simulation](../deployments/split-host.md).
 - **Instances of a deployment:** `--instance` and the name of an instance's
-  network, `openadkit-<deployment>-<N>`. See
+  network, `openadkit-<deployment>_<N>`. See
   [CLI & Maintenance](../getting-started/cli.md#run-a-deployment).
 - **AutoSD with Podman and Quadlet:** `platforms/autosd/` and the units it
   generates. See [AutoSD](../platforms/autosd.md).

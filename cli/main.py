@@ -774,7 +774,7 @@ def run_command(root: Path, catalog: Catalog, deployment: Deployment, args: argp
         if clashing:
             raise OpenADKitError(
                 f"{', '.join(live.display_name(project) for project in clashing)} already uses instance "
-                f"{selection.instance} or this instance's name on this host; choose another instance or stop it "
+                f"{selection.instance} on this host; choose another instance or stop it "
                 f"with: {compose.stop_commands(clashing)}"
             )
     else:

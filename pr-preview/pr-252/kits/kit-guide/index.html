@@ -2182,11 +2182,12 @@ file or parameter its package does not have. That is intended for a new file
 such as a diagnostics graph; after a release change it usually means a renamed
 package, file or parameter.</p>
 <h3 id="3-overlay-workspace">3. Overlay Workspace<a class="headerlink" href="#3-overlay-workspace" title="Permanent link">#</a></h3>
-<p>Put ROS packages in <code>overlay_ws/src</code> and build them in the
-<code>universe-common-devel</code> image from the <strong>same build</strong> as your runtime images.
-A release pins that image next to its runtime images, so the CLI builds with
-the right one:</p>
+<p>Put ROS packages in <code>overlay_ws/src</code> and build them in the devel image the
+release pins: Autoware's <code>universe-devel</code> image of the <strong>same Autoware release</strong>
+your runtime images are built from. It holds every Autoware package, so a
+package of yours can depend on any of them:</p>
 <div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>build<span class="w"> </span><span class="o">[</span>--ros-distro<span class="w"> </span>humble<span class="o">]</span><span class="w">   </span><span class="c1"># in the kit: its overlay_ws</span>
+openadkit<span class="w"> </span>build<span class="w"> </span>--gpu<span class="w">                   </span><span class="c1"># in universe-devel-cuda, for packages that need CUDA or TensorRT</span>
 openadkit<span class="w"> </span>build<span class="w"> </span>PATH<span class="w">                    </span><span class="c1"># any workspace, with the pins of the kit around it</span>
 openadkit<span class="w"> </span>build<span class="w"> </span>--<span class="w"> </span>--packages-select<span class="w"> </span>my_pkg<span class="w">                </span><span class="c1"># arguments after -- go to colcon build</span>
 openadkit<span class="w"> </span>build<span class="w"> </span>--<span class="w"> </span>--cmake-args<span class="w"> </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>Debug<span class="w">   </span><span class="c1"># Release unless you set another</span>
@@ -2204,10 +2205,12 @@ openadkit<span class="w"> </span>build<span class="w"> </span>--<span class="w">
   build on the host, stops the build; remove them first.</li>
 <li><code>--install-base</code> and <code>--build-base</code> stay fixed: the services source
   <code>install/</code> where they mount the workspace.</li>
-<li>On a source checkout, the build uses the devel image of the build the
-  runtime images come from: the
-  <a href="../../development/build-from-source/#build-and-run-locally">local build</a>'s,
-  or the one of the CI build <code>OPENADKIT_BUILD</code> names.</li>
+<li>A package that needs CUDA or TensorRT builds with <code>--gpu</code>. Without it, such
+  a package builds without its library, and its empty copy hides the image's
+  own. One build serves both modes, since every service mounts the one
+  workspace; a GPU run of a build without CUDA warns.</li>
+<li>A source checkout pins the same devel images in its <code>openadkit.json</code>, so it
+  builds a workspace without a local build of the images.</li>
 </ul>
 <h4 id="run">Run<a class="headerlink" href="#run" title="Permanent link">#</a></h4>
 <p>The workspace belongs to the kit: the one <code>overlay_ws</code> at the kit root serves
@@ -2234,11 +2237,14 @@ openadkit<span class="w"> </span>run<span class="w"> </span>planning-simulation<
 <p><code>--ws</code> is for a deployment without packages of its own; on a kit whose
 <code>overlay_ws/src</code> holds packages it is an error rather than a second layer.</p>
 <h4 id="abi">ABI<a class="headerlink" href="#abi" title="Permanent link">#</a></h4>
-<p>The devel and runtime images install ROS packages from the same
-<a href="../../releases/container-images/#ros-package-snapshot">ROS snapshot</a>, so
-an overlay built in the devel image links the ROS versions the runtime image
-ships. A dependency you add must also exist in the runtime image; the overlay
-cannot install packages. The example kit's C++ node links <code>diagnostic_updater</code>
+<p>The devel images are Autoware's own, built from the Autoware release and the
+<a href="../../releases/container-images/#ros-package-snapshot">ROS snapshot</a> the
+runtime images use, so an overlay built in one links the Autoware and ROS
+versions the runtime images ship. A dependency you add must also exist in the
+runtime image of the service that runs your package: the devel image holds all
+of Autoware, a runtime image only
+<a href="../../deployments/components/">its own packages</a>, and the overlay cannot
+install packages. The example kit's C++ node links <code>diagnostic_updater</code>
 deliberately to test this devel/runtime boundary, then publishes <code>/acme/probe</code>.</p>
 <h3 id="4-extra-services">4. Extra Services<a class="headerlink" href="#4-extra-services" title="Permanent link">#</a></h3>
 <p>A deployment without a <code>compose.yaml</code> runs its base's services. To add or
@@ -2320,12 +2326,22 @@ prove that it honors the entrypoint, launch or parameter interfaces.</p>
   runs the command in that running service, and without <code>command</code> the step
   waits for the service to exit and takes its exit code.</li>
 </ul>
-<p>A kit made from an installed release runs both on GitHub Actions:
-<code>.github/workflows/openadkit.yaml</code> validates, builds and runs it on each pull
-request and push to <code>main</code>. GitHub runs workflows only from a repository's
-root, so keep the kit there. With several deployments, the workflow's <code>run</code>
-needs the name of each. Hosted runners have no GPU, so for a base that needs one the workflow
-only validates and builds; running it takes a GPU runner of your own.</p>
+<p>A kit made from an installed release runs both on GitHub Actions. On each pull
+request and push to <code>main</code>, <code>.github/workflows/openadkit.yaml</code> has one job for
+each deployment of the kit and each ROS distro it supports:</p>
+<ul>
+<li>It builds the workspace, validates the deployment and runs it with
+  <code>--verify</code>, with the release the kit pins. A deployment without a verify step
+  fails there: give it one.</li>
+<li>It uploads the deployment's results and the service logs as an artifact.</li>
+<li>Hosted runners have no GPU, so a deployment that needs one is only built and
+  validated. Running it takes a GPU runner of your own.</li>
+</ul>
+<p>A new kit has a deployment on each deployment of the release:
+<a href="../create-a-kit/#add-or-remove-a-deployment">remove those you do not use</a>, or
+narrow their <code>rosDistros</code>, to run fewer jobs. GitHub runs workflows only from a
+repository's root, so keep the kit there. The workflow is the kit's own:
+<code>openadkit upgrade</code> and a new <code>extends</code> do not change it.</p>
 <p>Every release runs both checks on the
 <a href="../../releases/evidence/#cells-and-levels">example kit</a>, which uses every
 extension point. That shows the extension points work on the build; it does

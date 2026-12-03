@@ -1848,6 +1848,12 @@ as the bundled map: <code>lanelet2_map.osm</code>, <code>pointcloud_map.pcd</cod
 <code>global_map_center.pcd.yaml</code>, <code>lanelet2_map_provider.osm.yaml</code> and
 <code>map.map_publisher.yaml</code>. The CLI uses your directory as it is and does not
 check it.</p>
+<p>In a kit that selects a vehicle of its own, the scenario runner moves the ego
+with that vehicle's wheel base and simulator model, which it reads from the
+vehicle's description package in the kit's built <code>overlay_ws</code>. The ego's body,
+which collision conditions check, comes from the vehicle that the scenario
+names in its catalog (<code>CatalogReference</code>), the sample vehicle in the bundled
+scenario: a scenario for your vehicle describes its body too.</p>
 <p>This deployment changes one Autoware parameter with a
 <a href="../../kits/kit-guide/#2-config-overrides">config override</a>: a file that holds
 only the changed value, merged into the upstream parameter file on every start

@@ -61,9 +61,9 @@ evidence is two roles on one runner, not proof of two physical hosts.
 
 The integrator example is made in CI, not kept in `deployments/`: the staged
 CLI's `openadkit new example-kit` makes it under `kits/`, and the fixture in
-`.github/scripts/evidence/example-kit/` adds every extension point on top, and
-a second deployment on another base that the cells validate. Lint validates the
-same kit made from the checkout.
+`.github/scripts/evidence/example-kit/` adds every extension point on top. The
+cells run its Planning Simulation deployment and validate the others. Lint
+validates the same kit made from the checkout.
 
 `registry-cleanup.yaml` deletes a pull request's CI images when it closes, CI
 images after 14 days, branch builds after 90 days (the age a release may still

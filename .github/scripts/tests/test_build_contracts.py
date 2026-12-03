@@ -274,6 +274,9 @@ def test_real_compose_preserves_single_and_split_graphs(compose_context, name, r
         assert set(services) == present
     if role == "scenario":
         assert "pid" not in services["scenario-simulator"]
+    # The scenario runner reads a kit's vehicle description, which its image does not hold.
+    if "scenario-simulator" in services:
+        assert "/openadkit/overlay_ws" in {item["target"] for item in services["scenario-simulator"]["volumes"]}
     if name == "carla-simulation" and role == "autoware":
         assert "carla-interface" not in services["vehicle"].get("depends_on", {})
     # The CARLA bridge is an Autoware service: its death turns it unhealthy,
@@ -320,8 +323,9 @@ def test_real_kit_validates_against_its_source_base(tmp_path, compose_context):
     # Documented settings, used by the shared services and runtime.env.
     (kit / "settings.env").write_text(
         "VEHICLE_ID=custom\nCYCLONEDDS_NETWORK_INTERFACE=eth0\nWEBSOCKIFY_BIND=0.0.0.0\nRVIZ_GPU=off\n"
+        "SENSOR_MODEL=kit_sensor_kit\n"
     )
-    # The kit's files apply to both of its deployments, each on its own base.
+    # The kit's files apply to its deployments, each on its own base.
     for base in ("planning-simulation", "logging-simulation"):
         result = subprocess.run([str(ROOT / "openadkit"), "validate", f"example-kit-{base}", "--json"],
                                 cwd=kit, env=dict(os.environ), text=True, capture_output=True, timeout=30)
@@ -335,8 +339,8 @@ def test_real_kit_validates_against_its_source_base(tmp_path, compose_context):
     assert "perception" in services and "acme-probe" not in services
     mounts = {item["target"]: item["source"] for item in services["perception"]["volumes"]}
     assert mounts["/openadkit/config/kit"] == str(kit / "config") and mounts["/openadkit/overlay_ws"] == str(kit / "overlay_ws")
-    # Its own settings win over the kit's.
-    assert "sensor_model:=sample_sensor_kit" in services["sensing"]["command"]
+    # The kit's settings win over its base's.
+    assert "sensor_model:=kit_sensor_kit" in services["sensing"]["command"]
 
 
 def test_kit_on_one_service_layer_owns_its_services_and_settings(tmp_path, compose_context):

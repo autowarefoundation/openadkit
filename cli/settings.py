@@ -21,7 +21,7 @@ from catalog import (
     host_architecture,
     state_root,
 )
-from manifest import OpenADKitError
+from manifest import OpenADKitError, Unsupported
 
 # Compose settings the CLI passes itself; a shell export must not change them.
 COMPOSE_CONTROL_ENV = {
@@ -285,12 +285,12 @@ def _require_host_support(deployment: Deployment, distro: str, architecture: str
     """Whether the run uses the GPU, once the host and distro are supported."""
     requirements = deployment.requirements
     if architecture not in requirements["architectures"]:
-        raise OpenADKitError(
+        raise Unsupported(
             f"{deployment.name} does not support {architecture}; expected "
             f"{', '.join(requirements['architectures'])}"
         )
     if distro not in requirements["rosDistros"]:
-        raise OpenADKitError(
+        raise Unsupported(
             f"{deployment.name} does not support ROS distro {distro}; expected "
             f"{', '.join(requirements['rosDistros'])}"
         )
@@ -298,12 +298,12 @@ def _require_host_support(deployment: Deployment, distro: str, architecture: str
     if requirements["gpu"] == "required":
         gpu = True
     if requirements["gpu"] == "none" and gpu:
-        raise OpenADKitError(f"{deployment.name} does not provide a GPU mode")
+        raise Unsupported(f"{deployment.name} does not provide a GPU mode")
     if gpu and requirements["gpu"] == "optional" and not deployment.has_gpu_files:
         raise OpenADKitError(f"{deployment.name} declares optional GPU but has no GPU Compose file")
     gpu_architectures = requirements.get("gpuArchitectures")
     if gpu and gpu_architectures is not None and architecture not in gpu_architectures:
-        raise OpenADKitError(
+        raise Unsupported(
             f"{deployment.name} GPU mode does not support {architecture}; expected "
             f"{', '.join(gpu_architectures)}"
         )

@@ -17,8 +17,13 @@ SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 IMAGE_REFERENCE_RE = re.compile(r"^\S+@sha256:[0-9a-f]{64}$")
 # Component images only a GPU run uses (amd64-only CUDA builds), by name.
 GPU_COMPONENT_IMAGE_SUFFIX = "_GPU_IMAGE"
-# The image a kit builds its overlay workspace in, pinned with the runtime images.
-DEVEL_IMAGE_TARGET = "universe-common-devel"
+# The images a kit builds its overlay workspace in, pinned as external images:
+# Autoware's universe-devel, and for `build --gpu` its CUDA build.
+DEVEL_IMAGE = "DEVEL_IMAGE"
+DEVEL_GPU_IMAGE = "DEVEL_GPU_IMAGE"
+# The devel image of our own build, pinned with the runtime images: what a
+# release from before those pins builds in, and what its CLI looks for.
+OWN_DEVEL_IMAGE_TARGET = "universe-common-devel"
 # Manifests from before v2.0.0 never shipped in a stable release; they are
 # rejected rather than translated.
 SCHEMA_VERSION = 2
@@ -99,6 +104,10 @@ ALLOWED_DATA_FILE_KEYS = {"path", "url", "source", "content", "sha256"}
 
 class OpenADKitError(Exception):
     """A user-facing failure."""
+
+
+class Unsupported(OpenADKitError):
+    """A deployment that does not run on this host, ROS distro or GPU mode."""
 
 
 class UsageError(OpenADKitError):

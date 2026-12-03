@@ -109,6 +109,14 @@ def create_kit(root: Path, catalog: Catalog, name: str, destination: Path) -> Pa
         "deployments": ",\n".join(f'    "{name}-{base}": {{ "base": "{base}" }}' for base in catalog.deployments),
     }
 
+    # The kit's sensor kit starts as the sample one. A base on another one,
+    # such as CARLA Simulation, simulates those sensors: its deployment keeps it.
+    sensor_kits = {}
+    for base in catalog.deployments:
+        base_settings = (get_deployment(root, catalog, base).directory / "settings.env").read_text(encoding="utf-8")
+        sensor_kits[base] = next((line.split("=", 1)[1] for line in base_settings.splitlines()
+                                  if line.startswith("SENSOR_MODEL=")), "sample_sensor_kit")
+
     def fill(text: str, base: str) -> str:
         for key, value in (values | {"base": base}).items():
             text = text.replace("{{" + key + "}}", value)
@@ -121,12 +129,7 @@ def create_kit(root: Path, catalog: Catalog, name: str, destination: Path) -> Pa
             output = target / fill(relative, base)
             output.parent.mkdir(parents=True, exist_ok=True)
             output.write_text(fill(source.read_text(encoding="utf-8"), base), encoding="utf-8")
-    # The kit's sensor kit starts as the sample one. A base on another one,
-    # such as CARLA Simulation, simulates those sensors: its deployment keeps it.
-    for base in catalog.deployments:
-        base_settings = (get_deployment(root, catalog, base).directory / "settings.env").read_text(encoding="utf-8")
-        sensor_kit = next((line.split("=", 1)[1] for line in base_settings.splitlines()
-                           if line.startswith("SENSOR_MODEL=")), "sample_sensor_kit")
+    for base, sensor_kit in sensor_kits.items():
         if sensor_kit != "sample_sensor_kit":
             with (target / "deployments" / f"{name}-{base}" / "settings.env").open("a", encoding="utf-8") as own:
                 own.write(f"# {base} simulates the sensors of its own sensor kit, whichever the kit selects.\n"

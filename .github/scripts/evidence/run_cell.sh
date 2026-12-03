@@ -200,9 +200,8 @@ fi
 if [ "$(field launch_arguments)" = all ]; then
     python3 "${script_dir}/launch_arguments.py" "${cli}" "${distro}" 2>&1 | tee "${out}/launch-arguments.log" || l0_rc=1
     # The vehicle and sensor kit of `openadkit new` start as the sample ones of these images.
-    template="$(cd -- "$(dirname -- "${cli}")" && pwd)/cli/templates/kit/overlay_ws/src"
     vehicle_image=$("${cli}" config planning-simulation --ros-distro "${distro}" | jq -er '.services.vehicle.image') &&
-        docker run --rm -i -v "${template}:/template:ro" "${vehicle_image}" python3 - <"${script_dir}/kit_template.py" 2>&1 |
+        docker run --rm -i -v "${PWD}/cli/templates/kit/overlay_ws/src:/template:ro" "${vehicle_image}" python3 - <"${script_dir}/kit_template.py" 2>&1 |
         tee "${out}/kit-template.log" || l0_rc=1
 fi
 if [ "${l0_rc}" -eq 0 ]; then

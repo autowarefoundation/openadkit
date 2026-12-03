@@ -27,12 +27,12 @@ units instead:
 
 - **L0:** manifests and Compose configuration validate; the example kit's cell
   validates each of the kit's deployments that runs on the cell's architecture
-  and distro, of which it runs the first. One cell
-  per distro
-  also checks that the images' launch files read every launch argument the
-  deployments pass, the exempt deployments included: `ros2 launch` ignores an
-  argument it does not know, so a renamed Autoware argument would otherwise do
-  nothing without any error.
+  and distro, of which it runs the first. One cell per distro also checks that
+  the images' launch files read every launch argument the deployments pass, the
+  exempt deployments included: `ros2 launch` ignores an argument it does not
+  know, so a renamed Autoware argument would otherwise do nothing without any
+  error. The same cell checks that the vehicle and sensor kit of `openadkit new`
+  still match the images' sample ones.
 - **L1:** `openadkit run` returns: the deployment's healthchecks pass, so its
   ROS interfaces are present and its topics publish. After the other checks,
   no service has turned unhealthy, so no node died during them. The cell then

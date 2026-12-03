@@ -2040,6 +2040,18 @@ def test_new_refuses_what_cannot_be_a_kit(tmp_path, name, message):
     assert result.returncode != 0 and message in result.stderr
 
 
+def test_new_leaves_no_kit_behind_when_a_deployment_is_invalid(tmp_path):
+    root, directory = runtime_tree(tmp_path)
+    shutil.copytree(directory, root / "deployments/other")
+    (root / "deployments/other/deployment.json").write_text("{")
+    edit_manifest(root, lambda document: document["deployments"].update(other={"path": "deployments/other"}))
+    work = tmp_path / "work"
+    work.mkdir()
+    result = run_cli(root, "new", "my-kit", directory=work)
+    assert result.returncode == 1 and "deployments/other" in result.stderr
+    assert not (work / "my-kit").exists()
+
+
 def test_a_kit_with_one_deployment_needs_no_name(tmp_path):
     root, _ = runtime_tree(tmp_path)
     kit = extending_kit(tmp_path, root)

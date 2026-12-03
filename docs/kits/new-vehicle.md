@@ -12,8 +12,10 @@ makes the four packages it reads in the kit's `overlay_ws/src`. With
 | `kit_sensor_kit_launch` | The sensor launch files and the sensor kit's diagnostics configuration |
 
 The `kit_` prefix keeps them apart from the packages of the images. To name
-them after your vehicle, rename the four packages and the two settings
-together.
+them after your vehicle, replace `kit_vehicle` and `kit_sensor_kit` in the four
+directory names, in every file of the packages and in `settings.env`. Then
+remove `overlay_ws/build` and `overlay_ws/install`, which still hold the old
+names, and build again.
 
 They start as the sample vehicle. Its dimensions, simulator model, sensor poses
 and lidar crop boxes are copies in the `config` directories, yours to change.
@@ -25,16 +27,21 @@ its settings select these packages.
 1. Change the packages to your vehicle, starting with the parameters in the
    table below.
 2. Remove the `#` from `VEHICLE_MODEL` and `SENSOR_MODEL` in the kit's
-   `settings.env`, so every deployment of the kit runs your vehicle, with
-   [two limits](#limits-of-carla-and-safety-island-simulation).
-3. Point `MAP_PATH` at your map and name its files. In the kit's
-   `settings.env` this applies to every deployment of the kit:
+   `settings.env`, so every deployment of the kit runs your vehicle, with the
+   [limits of each simulation](#limits-of-the-simulations).
+3. Point `MAP_PATH` at your map and name its files, in the
+   `deployments/<name>/settings.env` of each deployment that drives on it, such
+   as Planning Simulation's:
 
     ```bash
     MAP_PATH=${OPENADKIT_KIT}/map
     LANELET2_MAP_FILE=my_town.osm
     POINTCLOUD_MAP_FILE=my_town.pcd
     ```
+
+    The kit's own `settings.env` would give the map to every deployment, but
+    CARLA Simulation drives in CARLA's Town01, Logging Simulation needs the map
+    of its recording and Scenario Simulation that of its scenarios.
 
     A map too large for the kit's repository stays outside it: give its
     absolute path in the host settings file instead. The CLI uses a map
@@ -51,11 +58,18 @@ vehicle and system services look up the two `_launch` packages on every start.
 service that failed, and `openadkit logs <service>` names the package. Every
 release tests this path: the example kit drives with four such packages.
 
-## Limits of CARLA and Safety Island Simulation
+## Limits of the Simulations
 
-The kit's settings apply to every deployment, but two of them simulate or
-control a vehicle that the kit's packages do not describe:
+The kit's settings apply to every deployment, but only Planning Simulation
+takes all it simulates from the kit's packages:
 
+- **Scenario Simulation** moves the ego with your wheel base and simulator
+  model, but the body it checks for collisions is the one that the scenario
+  names in its vehicle catalog. In the bundled scenario that is the sample
+  vehicle: describe yours in your own scenarios.
+- **Logging Simulation** replays a recording of the sample vehicle's sensors.
+  With other sensor poses, replay
+  [your own recording](../deployments/logging-simulation.md).
 - **CARLA Simulation** drives CARLA's Toyota Prius, while Autoware plans and
   controls with your vehicle's dimensions.
 - **Safety Island Simulation** controls with the dimensions built into the

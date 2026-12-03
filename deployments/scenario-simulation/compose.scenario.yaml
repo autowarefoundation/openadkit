@@ -102,7 +102,7 @@ services:
         wait_for_service /api/external/set/engage
         wait_for_service /api/operation_mode/change_to_autonomous
 
-        # The runner reads the vehicle's dimensions and simulator model from
+        # The runner reads the vehicle's wheel base and simulator model from
         # its description package. Only that package of the workspace joins
         # this image's, through a prefix of its own whichever way colcon
         # installed it: the workspace is built for the Autoware images.

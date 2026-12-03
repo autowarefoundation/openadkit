@@ -28,11 +28,10 @@ moves to the latest stable version with `openadkit upgrade`.
 ## Versions
 
 Open AD Kit versions follow [Semantic Versioning](https://semver.org/) on their
-own, starting at `v2.0.0`: a backward-incompatible change to the CLI, the
-manifests or a deployment raises the major version, and a move to a new
-Autoware release raises at least the minor version. The release notes list what
-breaks, and [Compatibility](compatibility.md) lists what a major
-version keeps working.
+own, starting at `v2.0.0`: a backward-incompatible change to what
+[Compatibility](compatibility.md) covers of the CLI, the manifests or a
+deployment raises the major version, and a move to a new Autoware release
+raises at least the minor version. The release notes list what breaks.
 
 - **One Autoware release per release.** Releases come from `main`, which pins
   one Autoware release in `.github/autoware.ref`. The

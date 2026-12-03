@@ -2007,7 +2007,9 @@ docker<span class="w"> </span>buildx<span class="w"> </span>bake<span class="w">
 <li>A <a href="../../kits/create-a-kit/">kit</a>'s overlay workspace needs no local build:
   <code>openadkit build</code> runs in the upstream Autoware devel images that
   <code>openadkit.json</code> pins as <code>DEVEL_IMAGE</code> and <code>DEVEL_GPU_IMAGE</code>. They belong to
-  the Autoware release in <code>.github/autoware.ref</code>; move the pins with it.</li>
+  the Autoware release in <code>.github/autoware.ref</code>; move the pins with it. They
+  hold that release as tagged, so an overlay does not compile against headers or
+  messages you changed in <code>autoware/src</code>.</li>
 </ul>
 <h3 id="run-a-ci-builds-images">Run a CI Build's Images<a class="headerlink" href="#run-a-ci-builds-images" title="Permanent link">#</a></h3>
 <p>To skip the local build, run the images of one CI build instead: every

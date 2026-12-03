@@ -287,12 +287,22 @@ Your kit's acceptance checks run where CI runs its own:
   runs the command in that running service, and without `command` the step
   waits for the service to exit and takes its exit code.
 
-A kit made from an installed release runs both on GitHub Actions:
-`.github/workflows/openadkit.yaml` validates, builds and runs it on each pull
-request and push to `main`. GitHub runs workflows only from a repository's
-root, so keep the kit there. With several deployments, the workflow's `run`
-needs the name of each. Hosted runners have no GPU, so for a base that needs one the workflow
-only validates and builds; running it takes a GPU runner of your own.
+A kit made from an installed release runs both on GitHub Actions. On each pull
+request and push to `main`, `.github/workflows/openadkit.yaml` has one job for
+each deployment of the kit and each ROS distro it supports:
+
+- It builds the workspace, validates the deployment and runs it with
+  `--verify`, with the release the kit pins. A deployment without a verify step
+  fails there: give it one.
+- It uploads the deployment's results and the service logs as an artifact.
+- Hosted runners have no GPU, so a deployment that needs one is only built and
+  validated. Running it takes a GPU runner of your own.
+
+A new kit has a deployment on each deployment of the release:
+[remove those you do not use](create-a-kit.md#add-or-remove-a-deployment), or
+narrow their `rosDistros`, to run fewer jobs. GitHub runs workflows only from a
+repository's root, so keep the kit there. The workflow is the kit's own:
+`openadkit upgrade` and a new `extends` do not change it.
 
 Every release runs both checks on the
 [example kit](../releases/evidence.md#cells-and-levels), which uses every

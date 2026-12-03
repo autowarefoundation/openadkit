@@ -2,7 +2,7 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     # Composite actions and the kit template's workflow pin their own actions.
-    directories: ["/", "/.github/actions/*", "/cli/templates/kit"]
+    directories: ["/", "/.github/actions/*", "/cli/templates/kit/.github/workflows"]
     # https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file#scheduleinterval
     schedule:
       interval: monthly

@@ -1,5 +1,6 @@
-# Validates, builds and runs this kit on GitHub's hosted runners. GitHub runs
-# workflows only from the root of a repository, so keep the kit there.
+# Validates, builds and runs each deployment of this kit, on each ROS distro it
+# supports, with the Open AD Kit release the kit pins. GitHub runs workflows
+# only from the root of a repository, so keep the kit there.
 name: openadkit
 
 on:
@@ -11,10 +12,43 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
+  list:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      cells: ${{ steps.list.outputs.cells }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install the Open AD Kit release the kit pins
+        run: |
+          curl -fsSL https://github.com/autowarefoundation/openadkit/releases/latest/download/openadkit |
+            bash -s -- install --version "$(jq -r .extends openadkit.json)"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: List the deployments and their ROS distros
+        id: list
+        run: |
+          cells=$(openadkit list --json | jq -c '{include: [.deployments[] | .name as $deployment
+            | .requirements | .gpu as $gpu | .rosDistros[] | {deployment: $deployment, distro: ., gpu: $gpu}]}')
+          echo "cells=$cells" >> "$GITHUB_OUTPUT"
+
   kit:
+    needs: list
+    name: ${{ matrix.deployment }} (${{ matrix.distro }})
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.list.outputs.cells) }}
+    env:
+      DEPLOYMENT: ${{ matrix.deployment }}
+      DISTRO: ${{ matrix.distro }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -23,19 +57,34 @@ jobs:
         with:
           version: latest
 
-      # The latest CLI hands each command to the release the kit's extends pins.
-      - name: Install the Open AD Kit CLI
+      - name: Install the Open AD Kit release the kit pins
         run: |
-          curl -fsSL https://github.com/autowarefoundation/openadkit/releases/latest/download/openadkit | bash -s -- install
+          curl -fsSL https://github.com/autowarefoundation/openadkit/releases/latest/download/openadkit |
+            bash -s -- install --version "$(jq -r .extends openadkit.json)"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      # With several deployments, run takes the name of each.
-      - name: Validate, build and run the kit
-        run: |
-          openadkit validate
-          openadkit build
-          {{start}}
+      - name: Build the overlay workspace
+        run: openadkit build --ros-distro "$DISTRO"
 
-      - name: Show the service logs
-        if: failure()
-        run: openadkit logs
+      - name: Validate the deployment
+        run: openadkit validate "$DEPLOYMENT" --ros-distro "$DISTRO"
+
+      # Hosted runners have no GPU: a deployment that needs one is only built
+      # and validated.
+      - name: Run the deployment and its verify step
+        id: run
+        if: matrix.gpu != 'required'
+        run: openadkit run "$DEPLOYMENT" --ros-distro "$DISTRO" --verify
+
+      - name: Collect the service logs
+        if: always() && steps.run.outcome != 'skipped'
+        run: openadkit logs > logs.txt
+
+      - name: Upload the results and the service logs
+        if: always() && steps.run.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.deployment }}-${{ matrix.distro }}
+          path: |
+            ~/openadkit-output/${{ matrix.deployment }}/results
+            logs.txt

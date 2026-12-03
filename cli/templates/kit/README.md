@@ -35,12 +35,15 @@ The kit runs the sample vehicle until you select its own. The four
 
 1. Change them to your vehicle: its dimensions in
    `kit_vehicle_description/config`, its sensor poses in
-   `kit_sensor_kit_description/config`.
+   `kit_sensor_kit_description/config`, and the boxes that cut its own body and
+   mirrors out of the lidar points in `kit_sensor_kit_launch/config`.
 2. Build them: `openadkit build`.
 3. Remove the `#` from `VEHICLE_MODEL` and `SENSOR_MODEL` in `settings.env`.
 
 CARLA Simulation keeps its own sensor kit, whose sensors it simulates: its
-deployment's `settings.env` selects it.
+deployment's `settings.env` selects it. It also drives a car of its own, and
+Safety Island Simulation's controller keeps dimensions of its own, whatever
+your vehicle's are.
 
 ## Add a Service
 

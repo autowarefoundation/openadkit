@@ -1948,12 +1948,14 @@ differs, and says <code>not read</code> for a parameter of a file that the node 
 declare. A node without a name in the launch files has no such column.</p>
 <h2 id="change">Change<a class="headerlink" href="#change" title="Permanent link">#</a></h2>
 <p>A change is kept in a kit, so make one first: <code>openadkit new my-kit</code>. In it,
-<code>&lt;deployment&gt;</code> is one of the kit's and can be left out when it has one.</p>
-<div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>config<span class="w"> </span>&lt;deployment&gt;<span class="w"> </span>--set<span class="w"> </span><span class="nv">VEHICLE_MODEL</span><span class="o">=</span>my_vehicle
-openadkit<span class="w"> </span>config<span class="w"> </span>&lt;deployment&gt;<span class="w"> </span>--set<span class="w"> </span>control:lateral_controller_mode<span class="o">=</span>pure_pursuit
-openadkit<span class="w"> </span>config<span class="w"> </span>&lt;deployment&gt;<span class="w"> </span>--set<span class="w"> </span>&lt;node&gt;:obstacle_stop.stop_planning.stop_margin<span class="o">=</span><span class="m">3</span>.0
-openadkit<span class="w"> </span>config<span class="w"> </span>&lt;deployment&gt;<span class="w"> </span>--unset<span class="w"> </span>control:lateral_controller_mode
-openadkit<span class="w"> </span>restart<span class="w">                                        </span><span class="c1"># apply a change to the running deployment</span>
+a command without a deployment changes the kit, for all of its deployments,
+and one with a deployment changes that deployment only.</p>
+<div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>config<span class="w"> </span>--set<span class="w"> </span><span class="nv">VEHICLE_MODEL</span><span class="o">=</span>my_vehicle<span class="w">                            </span><span class="c1"># every deployment of the kit</span>
+openadkit<span class="w"> </span>config<span class="w"> </span>--set<span class="w"> </span>control:lateral_controller_mode<span class="o">=</span>pure_pursuit
+openadkit<span class="w"> </span>config<span class="w"> </span>--set<span class="w"> </span>&lt;node&gt;:obstacle_stop.stop_planning.stop_margin<span class="o">=</span><span class="m">3</span>.0
+openadkit<span class="w"> </span>config<span class="w"> </span>&lt;deployment&gt;<span class="w"> </span>--set<span class="w"> </span>planning:module_preset<span class="o">=</span>mine<span class="w">           </span><span class="c1"># this deployment only</span>
+openadkit<span class="w"> </span>config<span class="w"> </span>--unset<span class="w"> </span>control:lateral_controller_mode
+openadkit<span class="w"> </span>restart<span class="w">                                                          </span><span class="c1"># apply a change to the running deployment</span>
 </code></pre></div>
 <ul>
 <li><strong>A setting</strong> is what is not a launch argument of one service: a host path,
@@ -1994,12 +1996,12 @@ changed: <code>--set</code> outside a kit says to make one with <code>openadkit 
 <tr>
 <td>The kit</td>
 <td><code>settings.env</code> and <code>config/autoware/</code> at the kit's root</td>
-<td>By default: for all of the kit's deployments</td>
+<td>Without a deployment: <code>openadkit config --set ...</code></td>
 </tr>
 <tr>
 <td>One deployment of the kit</td>
 <td>The same two under the kit's <code>deployments/&lt;name&gt;/</code></td>
-<td>With <code>--layer deployment</code></td>
+<td>With one: <code>openadkit config &lt;deployment&gt; --set ...</code></td>
 </tr>
 </tbody>
 </table>

@@ -82,3 +82,20 @@ def test_a_backport_without_upstream_or_that_does_not_apply_fails_the_build(tmp_
     assert result.returncode != 0
     assert {"upstream": "Upstream: <https URL>", "conflict": "does not apply",
             "repository": "is not in the Autoware sources"}[problem] in result.stderr
+
+
+def test_a_backport_that_changes_what_overlays_compile_against_fails_the_build(tmp_path):
+    # Kits build in upstream's devel images, as tagged: a patched header would not be in them.
+    _, patch = upstream_fix(tmp_path)
+    for path in ("planner/include/planner/limits.hpp", "planner/include/planner/memory.cuh", "planner_msgs/msg/Limit.msg"):
+        result = run("list", line(tmp_path / path.rsplit(".", 1)[1], patch.replace("planner.py", path)))
+        assert result.returncode != 0 and f"changes {path}, which overlay workspaces compile against" in result.stderr
+    # A rename has no content lines to go by.
+    rename = patch.split("diff --git")[0] + (
+        "diff --git a/planner/include/planner/limits.hpp b/planner/include/planner/limit.hpp\n"
+        "similarity index 100%\nrename from planner/include/planner/limits.hpp\n"
+        "rename to planner/include/planner/limit.hpp\n")
+    assert "changes planner/include/planner/limits.hpp" in run("list", line(tmp_path / "rename", rename)).stderr
+    # A launch file under a directory named include is not a header.
+    launch = line(tmp_path / "launch", patch.replace("planner.py", "planner_launch/launch/include/planner.launch.xml"))
+    assert run("list", launch).returncode == 0

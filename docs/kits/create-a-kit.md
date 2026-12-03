@@ -114,7 +114,8 @@ extension point on Humble and Jazzy.
 Put your ROS packages in `overlay_ws/src`, then build them and restart the
 services, or only the one that runs them. The build runs in the release's devel
 image, so the host needs no ROS, and the next build compiles only what changed.
-For Jazzy, add `--ros-distro jazzy` to `build` too:
+For Jazzy, add `--ros-distro jazzy` to `build` too; for a package that needs
+CUDA or TensorRT, add `--gpu`:
 
 ```bash
 openadkit build                 # overlay_ws, in the release's devel image

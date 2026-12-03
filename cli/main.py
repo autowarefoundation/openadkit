@@ -527,7 +527,7 @@ def run_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def build_arguments(parser: argparse.ArgumentParser) -> None:
-    parser.usage = "openadkit build [-h] [--ros-distro DISTRO] [PATH] [-- COLCON_ARGS ...]"
+    parser.usage = "openadkit build [-h] [--ros-distro DISTRO] [--gpu] [PATH] [-- COLCON_ARGS ...]"
     parser.epilog = (
         "arguments after -- go to colcon build, for example:\n"
         "  openadkit build -- --packages-select my_pkg\n"
@@ -541,6 +541,10 @@ def build_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--ros-distro", metavar="DISTRO",
         help="ROS distro (default: this Open AD Kit's default, or the first that every kit deployment runs on)",
+    )
+    parser.add_argument(
+        "--gpu", action="store_true",
+        help="build in the CUDA devel image, for packages that need CUDA or TensorRT",
     )
 
 
@@ -623,14 +627,14 @@ def build_command(root: Path, catalog: Catalog, args: argparse.Namespace) -> int
         print(f"nothing to build: {workspace / 'src'} holds no packages")
         return 0
     ros_distro = args.ros_distro or build_ros_distro(root, catalog)
-    image = catalog.devel_image(ros_distro)
-    if not image and catalog.images and ros_distro not in catalog.images:
+    if catalog.images and ros_distro not in catalog.images:
         raise OpenADKitError(
             f"this Open AD Kit does not support ROS distro {ros_distro}; expected {', '.join(sorted(catalog.images))}"
         )
+    image = catalog.devel_image(ros_distro, args.gpu)
     if not image:
-        raise OpenADKitError(f"this release pins no {ros_distro} devel image to build a workspace in")
-    compose.require_local_devel_image(catalog, image)
+        kind = "CUDA devel" if args.gpu else "devel"
+        raise OpenADKitError(f"this release pins no {ros_distro} {kind} image to build a workspace in")
     compose.build_overlay(workspace, image, ros_distro, args.colcon)
     return 0
 
@@ -666,7 +670,7 @@ def check_deployment(deployment: Deployment, catalog: Catalog, selection: Select
     """What validate and run check before starting anything; the services Compose would start."""
     data.validate_destinations(deployment, selection)
     services = compose.render(deployment, selection)
-    compose.check_overlay_build(deployment, selection, catalog.devel_image(selection.ros_distro))
+    compose.check_overlay_build(deployment, selection, catalog)
     return services
 
 
@@ -896,7 +900,7 @@ def restart_command(args: argparse.Namespace) -> int:
     if state["workspace"]:
         deployment.use_workspace(Path(state["workspace"]))
     selection = settings.resolve(deployment, catalog, state["rosDistro"], state["gpu"], role=state["role"])
-    compose.check_overlay_build(deployment, selection, catalog.devel_image(selection.ros_distro))
+    compose.check_overlay_build(deployment, selection, catalog)
     running = set(live.running_services(project))
     if args.all_services:
         # A service run skipped stays out until it has a container, even a stopped one.

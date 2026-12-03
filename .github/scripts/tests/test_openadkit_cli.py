@@ -197,6 +197,7 @@ elif args[0] == "inspect" and "--format" in args:
             "{{{{.State.ExitCode}}}}": "0", '{{{{with index .State "Health"}}}}{{{{.Status}}}}{{{{else}}}}none{{{{end}}}}': "none",
             '{{{{index .Config.Labels "com.docker.compose.service"}}}}': labels.get("com.docker.compose.service", row["Id"]),
             '{{{{index .Config.Labels "com.docker.compose.config-hash"}}}}': labels.get("com.docker.compose.config-hash", "same"),
+            "{{{{.Image}}}}": row.get("Image", ""),
         }}
         line = template
         for field, value in fields.items():
@@ -209,10 +210,12 @@ elif "config --hash" in text:
     for name in {service_lines!r}.split():
         print(name, "new" if name in changed else "same")
 elif "config --format json" in text:
-    # Services with restart: "no" run once and exit.
+    # Services with restart: "no" run once and exit; a built one has a build context.
     once = os.environ.get("FAKE_ONE_SHOT", "").split(",")
+    built = os.environ.get("FAKE_BUILT", "").split(",")
     image = {{"image": os.environ["FAKE_IMAGE"]}} if os.environ.get("FAKE_IMAGE") else {{}}
     print(json.dumps({{"services": {{name: ({{"restart": "no"}} if name in once else {{}}) | image
+                                    | ({{"build": {{"context": "."}}}} if name in built else {{}})
                                     for name in {service_lines!r}.split()}}}}))
 elif "config --services" in text:
     print({service_lines!r})
@@ -810,6 +813,24 @@ def test_every_run_records_what_it_started(tmp_path):
     assert changed["configSha256"]["deployment"] != record["configSha256"]["deployment"]
     assert changed["configSha256"]["base"] == record["configSha256"]["base"]
     assert changed["overlaySha256"] == record["overlaySha256"]
+
+
+def test_run_builds_the_images_a_kit_builds_and_records_their_ids(tmp_path):
+    root, _ = runtime_tree(tmp_path)
+    containers = [
+        {"Id": "a", "Image": "sha256:built", "Config": {"Labels": {"com.docker.compose.service": "app"}}},
+        {"Id": "b", "Image": "sha256:pulled", "Config": {"Labels": {"com.docker.compose.service": "acme"}}},
+    ]
+    calls = fake_docker(tmp_path, containers=containers)
+    result = run_cli(root, "run", "example", FAKE_BUILT="app", FAKE_IMAGE="registry/image@sha256:1")
+    assert result.returncode == 0, result.stderr
+    rows = [row["args"] for row in recorded(calls)]
+    # Every start builds, so a changed Dockerfile is never run from its old image; nothing pulls what is built.
+    assert "--build" in next(args for args in rows if "up" in args)
+    assert "--ignore-buildable" in next(args for args in rows if "pull" in args)
+    record = json.loads((root.parent / "home/openadkit-output/example/results/run.json").read_text())
+    # A built image is recorded by its ID even when it has a name; a pulled one by its reference.
+    assert record["images"] == {"acme": "registry/image@sha256:1", "app": "sha256:built"}
 
 
 def test_run_verify_needs_a_verify_step(tmp_path):
@@ -1516,6 +1537,9 @@ def test_restart_recreates_what_run_started_with_the_current_settings(tmp_path):
     # A settings change recreates the services it changes, here one without config.
     services, output = recreated(FAKE_CHANGED="carla")
     assert services == ["acme", "bridge", "carla", "planning"] and "kept running" not in output
+    # So does a service whose image the kit builds: its Dockerfile may have changed.
+    services, _ = recreated(FAKE_BUILT="carla")
+    assert services == ["acme", "bridge", "carla", "planning"]
     calls.write_text("")
     assert run_cli(root, "restart", "acme", directory=tmp_path).returncode == 0
     up = next(row["args"] for row in recorded(calls) if "up" in row["args"])

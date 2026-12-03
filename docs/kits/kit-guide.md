@@ -250,6 +250,26 @@ enough. Build your own image only for what the runtime images lack, such as a
 system package or a non-ROS application, and declare it as an external image
 ([point 5](#5-image-replacement)).
 
+While you develop such an image, the service can build it from a Dockerfile in
+the kit instead:
+
+```yaml
+services:
+  ota-agent:
+    build: ./ota-agent
+    init: true
+```
+
+`run` and `restart` build it before they start the service, so it always runs
+what its Dockerfile and build context hold now; an unchanged one takes a second
+or two from Docker's cache. `restart` without a service includes it. Each
+run's `results/run.json` records the ID of the image that was built.
+
+An image built this way exists only on the host that built it, and two hosts
+can build different ones from the same files. Before you hand the kit on, push
+the image and pin it in `externalImages`. [AutoSD](../platforms/autosd.md)
+images take pinned images only.
+
 To replace one role of a base that runs as split-host roles, include only the
 other role's Compose file instead of the base's `compose.yaml`. For
 example, a kit that brings its own simulator to `carla-simulation` includes

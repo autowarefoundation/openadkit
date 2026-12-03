@@ -124,6 +124,9 @@ def create_kit(root: Path, catalog: Catalog, name: str, destination: Path) -> Pa
 
     for source in sorted(path for path in KIT_TEMPLATE.rglob("*") if path.is_file()):
         relative = str(source.relative_to(KIT_TEMPLATE))
+        # CI installs the release a kit pins; a kit on a path pins none.
+        if relative.startswith(".github/") and not VERSION_RE.fullmatch(extends):
+            continue
         # What the template holds under deployments/{{name}}-{{base}} is written for each deployment.
         for base in catalog.deployments if "{{base}}" in relative else [""]:
             output = target / fill(relative, base)

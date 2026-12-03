@@ -1990,7 +1990,9 @@ def test_new_makes_a_kit_that_extends_this_open_ad_kit(tmp_path, installed):
     assert "next: cd my-kit && openadkit run my-kit-example\n" in result.stdout
     files = sorted(str(path.relative_to(kit)) for path in kit.rglob("*") if path.is_file())
     # The kit's files are at its root; each deployment's own have their directory.
+    # Only a kit that pins a release gets CI, which installs that release.
     assert [file for file in files if not file.startswith("overlay_ws/src/kit_")] == [
+        *([".github/workflows/openadkit.yaml"] if installed else []),
         ".gitignore", "README.md", "config/autoware/README.md", "deployments/my-kit-example/settings.env",
         "deployments/my-kit-other/settings.env", "openadkit.json", "overlay_ws/src/README.md", "settings.env",
     ]
@@ -2002,7 +2004,8 @@ def test_new_makes_a_kit_that_extends_this_open_ad_kit(tmp_path, installed):
     # A base on a sensor kit other than the sample one keeps it, whichever the kit selects.
     assert "SENSOR_MODEL" not in (kit / "deployments/my-kit-example/settings.env").read_text()
     assert (kit / "deployments/my-kit-other/settings.env").read_text().endswith("\nSENSOR_MODEL=own_sensor_kit\n")
-    assert "{{" not in "".join(str(path) + path.read_text() for path in kit.rglob("*") if path.is_file())
+    # No placeholder is left; the workflow's own expressions have a space: ${{ matrix.distro }}.
+    assert not re.search(r"\{\{\w", "".join(str(path) + path.read_text() for path in kit.rglob("*") if path.is_file()))
     if not installed:
         loaded = cli_catalog.load_catalog(kit)
         assert loaded.kind == "kit" and set(loaded.deployments) == {"my-kit-example", "my-kit-other"}

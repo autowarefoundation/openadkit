@@ -17,7 +17,7 @@ distro, architecture and topology:
 | Scenario Simulation | Humble, Jazzy | amd64, arm64 | Single host; two isolated roles on one host |
 | Logging Simulation | Humble, Jazzy | amd64, arm64 | Single host, in CPU mode |
 | Safety Island Simulation | Humble, Jazzy | amd64, arm64 | Single host, with the pinned Safety Island release over `domain_bridge` |
-| `example-kit-planning-simulation` | Humble, Jazzy | amd64, arm64 | Single host: a kit made with `openadkit new` on Planning Simulation, plus a fixture that uses every extension point and its own vehicle and sensor kit packages |
+| `example-kit-planning-simulation` | Humble, Jazzy | amd64, arm64 | Single host: the Planning Simulation deployment of a kit made with `openadkit new`, plus a fixture that uses every extension point and selects the kit's own vehicle and sensor kit packages |
 
 A cell runs on a hosted runner of its own architecture.
 
@@ -26,12 +26,13 @@ Each cell runs these levels on a fresh stack, started with
 units instead:
 
 - **L0:** manifests and Compose configuration validate; the example kit's cell
-  validates each of the kit's deployments, of which it runs the first. One cell
-  per distro
-  also checks that the images' launch files read every launch argument the
-  deployments pass, the exempt deployments included: `ros2 launch` ignores an
-  argument it does not know, so a renamed Autoware argument would otherwise do
-  nothing without any error.
+  validates each of the kit's deployments that runs on the cell's architecture
+  and distro, of which it runs the first. One cell per distro also checks that
+  the images' launch files read every launch argument the deployments pass, the
+  exempt deployments included: `ros2 launch` ignores an argument it does not
+  know, so a renamed Autoware argument would otherwise do nothing without any
+  error. The same cell checks that the vehicle and sensor kit of `openadkit new`
+  still match the images' sample ones.
 - **L1:** `openadkit run` returns: the deployment's healthchecks pass, so its
   ROS interfaces are present and its topics publish. After the other checks,
   no service has turned unhealthy, so no node died during them. The cell then

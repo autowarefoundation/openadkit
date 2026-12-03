@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.8)
-project(acme_vehicle_description)
+project(kit_vehicle_description)
 
 find_package(ament_cmake REQUIRED)
 

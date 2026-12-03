@@ -36,11 +36,11 @@ PLATFORM_CELLS: dict[str, dict[str, str]] = {
 }
 # The same runner image for an arm64 cell.
 ARM64_RUNNER_SUFFIX = "-arm"
-# The example kits and their bases, exercised against the same build as the
-# base: made by the staged kit's own `openadkit new` into kits/, with the CI
-# fixture on top (an overlay C++ package, a parameter override, a healthcheck
-# and a pinned external image).
-EXAMPLE_KITS = {"example-kit": ("planning-simulation", "logging-simulation")}
+# The example kits and the base each one runs on, exercised against the same
+# build as the base: made by the staged kit's own `openadkit new` into kits/,
+# with the CI fixture on top (an overlay C++ package, a parameter override, a
+# healthcheck and a pinned external image).
+EXAMPLE_KITS = {"example-kit": "planning-simulation"}
 EXAMPLE_KIT_DIRECTORY = "kits"
 EXAMPLE_KIT_FIXTURE = Path(__file__).resolve().parent / "evidence/example-kit"
 # Host build products of an overlay workspace; never kit content.
@@ -176,9 +176,9 @@ def make_example_kits(launcher_root: Path, parent: Path) -> list[Path]:
     parent.mkdir(parents=True, exist_ok=True)
     environment = {name: value for name, value in os.environ.items() if name not in ("OPENADKIT_KIT", "OPENADKIT_DELEGATED")}
     kits = []
-    for name, (base, *more_bases) in EXAMPLE_KITS.items():
+    for name in EXAMPLE_KITS:
         result = subprocess.run(
-            [str(launcher_root / "openadkit"), "new", name, "--base", base],
+            [str(launcher_root / "openadkit"), "new", name],
             cwd=parent, env=environment, capture_output=True, text=True, check=False,
         )
         if result.returncode != 0:
@@ -191,8 +191,6 @@ def make_example_kits(launcher_root: Path, parent: Path) -> list[Path]:
         )
         manifest = json.loads((kit / "openadkit.json").read_text(encoding="utf-8"))
         manifest["externalImages"] = json.loads((EXAMPLE_KIT_FIXTURE / "external-images.json").read_text(encoding="utf-8"))
-        # The same kit on its other bases: one manifest entry each.
-        manifest["deployments"] |= {f"{name}-{other}": {"base": other} for other in more_bases}
         (kit / "openadkit.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         kits.append(kit)
     return kits
@@ -201,11 +199,11 @@ def make_example_kits(launcher_root: Path, parent: Path) -> list[Path]:
 def example_kit_cells(
     runtime: ModuleType, source_root: Path, platforms: tuple[str, ...] = EVIDENCE_PLATFORMS,
 ) -> list[dict[str, str]]:
-    """Each example kit runs its first deployment in its base's single-host
+    """Each example kit runs its deployment on one base in that base's single-host
     cells, from its directory in kits/; the cells validate its other deployments."""
     base_cells = evidence_cells(runtime, source_root, platforms=platforms)
     cells = []
-    for name, (base, *_) in EXAMPLE_KITS.items():
+    for name, base in EXAMPLE_KITS.items():
         for cell in base_cells:
             if cell["deployment"] == base and not cell.get("role") and not cell.get("backend"):
                 # The base's cell already checks the launch arguments.

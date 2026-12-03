@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.8)
-project(acme_vehicle_launch)
+project(kit_vehicle_launch)
 
 find_package(ament_cmake REQUIRED)
 

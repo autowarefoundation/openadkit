@@ -287,11 +287,12 @@ too: Docker and its apt source, your `docker` group membership and
 ## Names, Directories and Output
 
 - **A directory instead of a name:** `validate`, `config`, `fetch`, `run` and
-  `clean` also take a deployment's directory, such as `openadkit run ./my-kit`.
-  An argument with a `/` or a leading `.` is a directory, and the kit around it
-  is used wherever you run the command. A kit's own directory stands for the
-  kit, as when you run the command inside it; from outside, one of several
-  deployments is named as `./my-kit/deployments/<name>`.
+  `clean` also take a deployment's directory, such as
+  `openadkit run ./my-kit/deployments/<name>`. An argument with a `/` or a
+  leading `.` is a directory, and the kit around it is used wherever you run
+  the command. A kit's own directory stands for the kit, as when you run the
+  command inside it: `openadkit validate ./my-kit` checks each of its
+  deployments.
 - **Version:** `openadkit version` prints the installed release and the
   Autoware release it pins; in a source checkout, the commit.
 - **Scripting:** `list`, `version` and `validate` accept `--json`.

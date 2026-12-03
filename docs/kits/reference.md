@@ -158,7 +158,8 @@ Each document carries `schemaVersion: 1`.
 ### `validate --json`
 
 One document covers one deployment, so a kit with several needs a name here;
-plain `validate` checks each of them.
+plain `validate` checks each of them, and names and skips one that does not
+run on this host, on the ROS distro or in the GPU mode asked for.
 
 | Field | Meaning |
 | --- | --- |

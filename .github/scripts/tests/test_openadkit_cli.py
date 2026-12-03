@@ -1965,31 +1965,47 @@ def test_a_manifest_holds_only_what_the_files_do_not_say(tmp_path):
 
 @pytest.mark.parametrize("installed", [False, True])
 def test_new_makes_a_kit_that_extends_this_open_ad_kit(tmp_path, installed):
-    root, _ = runtime_tree(tmp_path, release=True)
+    root, directory = runtime_tree(tmp_path, release=True, config="MAP_PATH=$HOME/data/map\nSENSOR_MODEL=sample_sensor_kit\n")
+    # A second deployment of the release, on a sensor kit of its own: the kit gets one on each.
+    shutil.copytree(directory, root / "deployments/other")
+    (root / "deployments/other/settings.env").write_text("MAP_PATH=$HOME/data/map\nSENSOR_MODEL=own_sensor_kit\n")
+    edit_manifest(root, lambda document: document["deployments"].update(
+        other={"path": "deployments/other", "checksum": cli_catalog.deployment_checksum(root / "deployments/other")}))
     install = tmp_path / "oak/releases"
     if installed:
         install.mkdir(parents=True)
         (install / "openadkit-v1.2.3").symlink_to(root)
     work = tmp_path / "work"
     work.mkdir()
-    result = run_cli(root, "new", "my-kit", "--base", "example", directory=work, OPENADKIT_HOME=str(tmp_path / "oak"))
+    result = run_cli(root, "new", "my-kit", directory=work, OPENADKIT_HOME=str(tmp_path / "oak"))
     assert result.returncode == 0, result.stderr
     kit = work / "my-kit"
     manifest = json.loads((kit / "openadkit.json").read_text())
     # An installed release is followed by its version; anything else by its path.
     assert manifest["extends"] == ("v1.2.3" if installed else str(root.resolve()))
-    # One manifest: the deployment is named after the kit and its base, and says its base.
-    assert manifest["deployments"] == {"my-kit-example": {"base": "example"}} and manifest["externalImages"] == {}
-    assert "my-kit-example, which runs example with the kit's files on top" in result.stdout
-    # The kit's files are at its root; the deployment's own have their directory.
-    assert sorted(str(path.relative_to(kit)) for path in kit.rglob("*") if path.is_file()) == [
+    # One manifest: each deployment is named after the kit and its base, and says its base.
+    assert manifest["deployments"] == {"my-kit-example": {"base": "example"}, "my-kit-other": {"base": "other"}}
+    assert manifest["externalImages"] == {}
+    # With several deployments the first command names one: the first.
+    assert "next: cd my-kit && openadkit run my-kit-example\n" in result.stdout
+    files = sorted(str(path.relative_to(kit)) for path in kit.rglob("*") if path.is_file())
+    # The kit's files are at its root; each deployment's own have their directory.
+    assert [file for file in files if not file.startswith("overlay_ws/src/kit_")] == [
         ".gitignore", "README.md", "config/autoware/README.md", "deployments/my-kit-example/settings.env",
-        "openadkit.json", "overlay_ws/src/README.md", "settings.env",
+        "deployments/my-kit-other/settings.env", "openadkit.json", "overlay_ws/src/README.md", "settings.env",
     ]
+    # The kit's vehicle and sensor kit are four packages; it runs the sample
+    # vehicle until its settings select them.
+    assert sorted(path.parent.name for path in (kit / "overlay_ws/src").glob("*/package.xml")) == [
+        "kit_sensor_kit_description", "kit_sensor_kit_launch", "kit_vehicle_description", "kit_vehicle_launch"]
+    assert "\n# VEHICLE_MODEL=kit_vehicle\n# SENSOR_MODEL=kit_sensor_kit\n" in (kit / "settings.env").read_text()
+    # A base on a sensor kit other than the sample one keeps it, whichever the kit selects.
+    assert "SENSOR_MODEL" not in (kit / "deployments/my-kit-example/settings.env").read_text()
+    assert (kit / "deployments/my-kit-other/settings.env").read_text().endswith("\nSENSOR_MODEL=own_sensor_kit\n")
     assert "{{" not in "".join(str(path) + path.read_text() for path in kit.rglob("*") if path.is_file())
     if not installed:
         loaded = cli_catalog.load_catalog(kit)
-        assert loaded.kind == "kit" and set(loaded.deployments) == {"my-kit-example"}
+        assert loaded.kind == "kit" and set(loaded.deployments) == {"my-kit-example", "my-kit-other"}
         deployment = cli_catalog.get_deployment(kit, loaded, "my-kit-example")
         # Without a Compose file of its own it runs its base's.
         assert deployment.base.name == "example" and deployment.compose_files(False) == deployment.base.compose_files(False)
@@ -1998,22 +2014,42 @@ def test_new_makes_a_kit_that_extends_this_open_ad_kit(tmp_path, installed):
 def test_new_makes_a_kit_inside_a_checkout_relative_to_it(tmp_path):
     root, _ = runtime_tree(tmp_path)
     (root / "kits").mkdir()
-    result = run_cli(root, "new", "inner", "--base", "example", directory=root / "kits")
+    result = run_cli(root, "new", "inner", directory=root / "kits")
     assert result.returncode == 0, result.stderr
     assert json.loads((root / "kits/inner/openadkit.json").read_text())["extends"] == "../.."
 
 
-@pytest.mark.parametrize(("name", "base", "message"), [
-    ("Bad_Name", "example", "invalid kit name"),
-    ("my-kit", "missing", "missing is not a deployment"),
-    ("taken", "example", "already exists"),
+def test_new_writes_a_path_with_quotes_and_backslashes_as_it_is(tmp_path):
+    root, _ = runtime_tree(tmp_path / 'my "oak" \\b')
+    work = tmp_path / "work"
+    work.mkdir()
+    result = run_cli(root, "new", "my-kit", directory=work)
+    assert result.returncode == 0, result.stderr
+    assert json.loads((work / "my-kit/openadkit.json").read_text())["extends"] == str(root.resolve())
+
+
+@pytest.mark.parametrize(("name", "message"), [
+    ("Bad_Name", "invalid kit name"),
+    ("taken", "already exists"),
 ])
-def test_new_refuses_what_cannot_be_a_kit(tmp_path, name, base, message):
+def test_new_refuses_what_cannot_be_a_kit(tmp_path, name, message):
     root, _ = runtime_tree(tmp_path)
     work = tmp_path / "work"
     (work / "taken").mkdir(parents=True)
-    result = run_cli(root, "new", name, "--base", base, directory=work)
+    result = run_cli(root, "new", name, directory=work)
     assert result.returncode != 0 and message in result.stderr
+
+
+def test_new_leaves_no_kit_behind_when_a_deployment_is_invalid(tmp_path):
+    root, directory = runtime_tree(tmp_path)
+    shutil.copytree(directory, root / "deployments/other")
+    (root / "deployments/other/deployment.json").write_text("{")
+    edit_manifest(root, lambda document: document["deployments"].update(other={"path": "deployments/other"}))
+    work = tmp_path / "work"
+    work.mkdir()
+    result = run_cli(root, "new", "my-kit", directory=work)
+    assert result.returncode == 1 and "deployments/other" in result.stderr
+    assert not (work / "my-kit").exists()
 
 
 def test_a_kit_with_one_deployment_needs_no_name(tmp_path):
@@ -2030,9 +2066,24 @@ def test_a_kit_with_one_deployment_needs_no_name(tmp_path):
     result = run_cli(root, "validate", directory=kit)
     assert result.returncode == 0 and "custom is valid" in result.stdout and "second is valid" in result.stdout
     assert run_cli(root, "fetch", directory=kit).returncode == 0
+    # What holds for the kit is said once, not for each deployment.
+    (kit / "overlay_ws/src/package").mkdir(parents=True)
+    (kit / "overlay_ws/src/package/package.xml").write_text("<package/>")
+    assert run_cli(root, "validate", directory=kit).stderr.count("holds packages that are not built") == 1
+    shutil.rmtree(kit / "overlay_ws")
     for arguments in (["run"], ["config"], ["validate", "--json"]):
         result = run_cli(root, *arguments, directory=kit)
         assert result.returncode != 0 and "deployment name required" in result.stderr, arguments
+    # One that does not run as asked is named and skipped, unless none is left.
+    edit_kit_deployment(kit, "second", requirements={"rosDistros": ["jazzy"]})
+    result = run_cli(root, "validate", "--ros-distro", "humble", directory=kit)
+    assert result.returncode == 0 and "custom is valid" in result.stdout and "second is valid" not in result.stdout
+    assert "skipped: second does not support ROS distro humble" in result.stderr
+    result = run_cli(root, "validate", "second", "--ros-distro", "humble", directory=kit)
+    assert result.returncode == 1 and "error: second does not support ROS distro humble" in result.stderr
+    edit_kit_deployment(kit, "custom", requirements={"rosDistros": ["jazzy"]})
+    result = run_cli(root, "validate", "--ros-distro", "humble", directory=kit)
+    assert result.returncode == 1 and "none of this kit's deployments runs on this host as asked" in result.stderr
     # One that does not validate fails the whole check.
     edit_kit_deployment(kit, "second", base="missing")
     result = run_cli(root, "validate", directory=kit)
@@ -2055,7 +2106,7 @@ def test_usage_errors_exit_2_and_help_keeps_its_capitals(tmp_path):
 def test_new_refuses_inside_a_kit(tmp_path):
     root, _ = runtime_tree(tmp_path)
     kit = extending_kit(tmp_path, root)
-    result = run_cli(root, "new", "nested", "--base", "example", directory=kit)
+    result = run_cli(root, "new", "nested", directory=kit)
     assert result.returncode != 0 and "outside a kit" in result.stderr
 
 

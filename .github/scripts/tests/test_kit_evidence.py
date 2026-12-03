@@ -46,9 +46,9 @@ def test_staged_example_is_made_by_openadkit_new_with_the_fixture_on_top(tmp_pat
     runtime = validation_matrix.load_runtime(staged)
     example = staged / "kits/example-kit"
     kit = runtime.load_catalog(example)
-    # One manifest names both deployments; the first is the one `new` made.
+    # One manifest names a deployment on each deployment of the release, as `new` made it.
     assert {name: reference.entry["base"] for name, reference in kit.deployments.items()} == {
-        "example-kit-planning-simulation": "planning-simulation", "example-kit-logging-simulation": "logging-simulation"}
+        f"example-kit-{base}": base for base in runtime.load_catalog(staged).deployments}
     assert (example / "deployments/example-kit-planning-simulation/compose.yaml").is_file()
     assert not (example / "deployments/example-kit-logging-simulation/compose.yaml").exists()
     # The staged release is not installed, so the kit extends it by its path.
@@ -56,5 +56,11 @@ def test_staged_example_is_made_by_openadkit_new_with_the_fixture_on_top(tmp_pat
     assert manifest["extends"] == "../.." and "HEARTBEAT_IMAGE" in manifest["externalImages"]
     assert all("@sha256:" in ref for refs in kit.images.values() for ref in refs.values())
     assert (example / "overlay_ws/src/acme_probe/src/probe.cpp").is_file()
+    # The vehicle is the one `new` made, with the fixture's one changed dimension.
+    vehicle = example / "overlay_ws/src/kit_vehicle_description"
+    assert (vehicle / "package.xml").is_file() and "vehicle_height: 2.1" in (vehicle / "config/vehicle_info.param.yaml").read_text()
+    assert "VEHICLE_MODEL=kit_vehicle\n" in (example / "settings.env").read_text()
+    # CARLA Simulation keeps the sensor kit it simulates over the kit's.
+    assert (example / "deployments/example-kit-carla-simulation/settings.env").read_text().endswith("\nSENSOR_MODEL=carla_sensor_kit\n")
     assert (example / "README.md").read_text().startswith("# example-kit\n") and not (example / "external-images.json").exists()
     assert not any((example / "overlay_ws" / product).exists() for product in ("build", "install", "log"))

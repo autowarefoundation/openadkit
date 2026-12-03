@@ -20,7 +20,8 @@ This page lists what that promise covers. Within one major version:
 
 ### CLI
 
-- The commands and options in `openadkit --help` and `openadkit <command> --help`.
+- The commands and options in `openadkit --help` and `openadkit <command> --help`,
+  except the [options of `openadkit new`](#not-covered).
 - Exit status:
 
     | Status | Meaning |
@@ -118,6 +119,9 @@ release:
 
 ## Not Covered
 
+- The options of `openadkit new` and the files it writes. A kit you have made
+  does not depend on them: what it builds on stays [covered](#kits). In v2.0.0
+  this page covered the options too.
 - Human-readable output: messages, tables and their wording.
 - The output of `openadkit config`, which is Docker Compose's resolved model.
 - A release's own manifests, `openadkit.json` and `deployment.json`, which its

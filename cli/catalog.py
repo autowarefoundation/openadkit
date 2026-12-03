@@ -14,11 +14,13 @@ from manifest import (
     ALLOWED_BASE_KEYS,
     ALLOWED_KIT_DEPLOYMENT_KEYS,
     ALLOWED_KIT_KEYS,
-    DEVEL_IMAGE_TARGET,
+    DEVEL_GPU_IMAGE,
+    DEVEL_IMAGE,
     ENTRY_COMPOSE_FILE,
     GPU_COMPONENT_IMAGE_SUFFIX,
     IMAGE_REFERENCE_RE,
     NAME_RE,
+    OWN_DEVEL_IMAGE_TARGET,
     SCHEMA_VERSION,
     VERSION_RE,
     DeploymentRef,
@@ -175,13 +177,15 @@ class Catalog:
         """Release images cannot be overridden from env files; source images can."""
         return self.image_repository is None
 
-    def devel_image(self, ros_distro: str) -> str | None:
-        """The devel image of the build the runtime images come from: the one
-        a release pins, or in a source checkout the local build's, or that of
-        the CI build OPENADKIT_BUILD names."""
-        if self.image_repository is None:
-            return self.images.get(ros_distro, {}).get(DEVEL_IMAGE_TARGET)
-        return self.source_image(DEVEL_IMAGE_TARGET, ros_distro, host_architecture())
+    def devel_image(self, ros_distro: str, gpu: bool = False) -> str | None:
+        """The image an overlay workspace builds in: Autoware's universe-devel
+        of the release the runtime images are built from, or with gpu its CUDA
+        build. A release from before those pins has its own devel image, which
+        has no CUDA."""
+        image = self.external_image_environment(ros_distro).get(DEVEL_GPU_IMAGE if gpu else DEVEL_IMAGE)
+        if image or gpu:
+            return image
+        return self.images.get(ros_distro, {}).get(OWN_DEVEL_IMAGE_TARGET)
 
     def source_image(self, target: str, ros_distro: str, architecture: str) -> str:
         """A source checkout's image of target: its local build's tag, or the

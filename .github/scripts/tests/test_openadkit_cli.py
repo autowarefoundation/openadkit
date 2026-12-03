@@ -31,6 +31,9 @@ import settings as cli_settings  # noqa: E402
 
 ENTRYPOINT = ROOT / "openadkit"
 COMPONENT_IMAGES = json.loads((ROOT / "openadkit.json").read_text())["componentImages"]
+# The devel images a build runs in, as a manifest pins them.
+DEVEL_PINS = {name: {"ref": f"registry.example/autoware:{tag}-2.0.0@sha256:" + "d" * 64}
+              for name, tag in (("DEVEL_IMAGE", "universe-devel"), ("DEVEL_GPU_IMAGE", "universe-devel-cuda"))}
 PIN = f"registry.example/image@sha256:{'a' * 64}"
 OTHER_PIN = f"registry.example/custom@sha256:{'b' * 64}"
 ARCH = {"x86_64": "amd64", "aarch64": "arm64"}.get(platform.machine(), platform.machine())
@@ -913,7 +916,7 @@ def test_run_prints_https_only_for_a_site_certificate(tmp_path):
     host_settings(root, "NOVNC_CERT=/certs/novnc.crt\nNOVNC_KEY=/certs/novnc.key\n")
     result = run_cli(root, "run", "example")
     assert result.returncode == 0, result.stderr
-    assert "visualizer: https://localhost:6080/vnc.html" in result.stdout
+    assert "visualizer: https://localhost:6080/vnc.html?resize=remote&autoconnect=true" in result.stdout
 
 
 @pytest.mark.parametrize(("projects", "args", "message"), [
@@ -1707,7 +1710,7 @@ def test_status_gives_the_visualizer_address_only_when_it_runs(tmp_path):
     root, _ = runtime_tree(tmp_path)
     fake_docker(tmp_path, projects=["openadkit-example"], services=("map", "visualizer"))
     result = run_cli(root, "status")
-    assert result.returncode == 0 and "visualizer: http://localhost:6080/vnc.html" in result.stdout
+    assert result.returncode == 0 and "visualizer: http://localhost:6080/vnc.html?resize=remote&autoconnect=true" in result.stdout
     assert "password: REMOTE_PASSWORD" in result.stdout
     fake_docker(tmp_path, projects=["openadkit-example"], services=("map",))
     result = run_cli(root, "status")
@@ -2274,31 +2277,47 @@ def test_a_manifest_holds_only_what_the_files_do_not_say(tmp_path):
 
 @pytest.mark.parametrize("installed", [False, True])
 def test_new_makes_a_kit_that_extends_this_open_ad_kit(tmp_path, installed):
-    root, _ = runtime_tree(tmp_path, release=True)
+    root, directory = runtime_tree(tmp_path, release=True, config="MAP_PATH=$HOME/data/map\nSENSOR_MODEL=sample_sensor_kit\n")
+    # A second deployment of the release, on a sensor kit of its own: the kit gets one on each.
+    shutil.copytree(directory, root / "deployments/other")
+    (root / "deployments/other/settings.env").write_text("MAP_PATH=$HOME/data/map\nSENSOR_MODEL=own_sensor_kit\n")
+    edit_manifest(root, lambda document: document["deployments"].update(
+        other={"path": "deployments/other", "checksum": cli_catalog.deployment_checksum(root / "deployments/other")}))
     install = tmp_path / "oak/releases"
     if installed:
         install.mkdir(parents=True)
         (install / "openadkit-v1.2.3").symlink_to(root)
     work = tmp_path / "work"
     work.mkdir()
-    result = run_cli(root, "new", "my-kit", "--base", "example", directory=work, OPENADKIT_HOME=str(tmp_path / "oak"))
+    result = run_cli(root, "new", "my-kit", directory=work, OPENADKIT_HOME=str(tmp_path / "oak"))
     assert result.returncode == 0, result.stderr
     kit = work / "my-kit"
     manifest = json.loads((kit / "openadkit.json").read_text())
     # An installed release is followed by its version; anything else by its path.
     assert manifest["extends"] == ("v1.2.3" if installed else str(root.resolve()))
-    # One manifest: the deployment is named after the kit and its base, and says its base.
-    assert manifest["deployments"] == {"my-kit-example": {"base": "example"}} and manifest["externalImages"] == {}
-    assert "my-kit-example, which runs example with the kit's files on top" in result.stdout
-    # The kit's files are at its root; the deployment's own have their directory.
-    assert sorted(str(path.relative_to(kit)) for path in kit.rglob("*") if path.is_file()) == [
+    # One manifest: each deployment is named after the kit and its base, and says its base.
+    assert manifest["deployments"] == {"my-kit-example": {"base": "example"}, "my-kit-other": {"base": "other"}}
+    assert manifest["externalImages"] == {}
+    # With several deployments the first command names one: the first.
+    assert "next: cd my-kit && openadkit run my-kit-example\n" in result.stdout
+    files = sorted(str(path.relative_to(kit)) for path in kit.rglob("*") if path.is_file())
+    # The kit's files are at its root; each deployment's own have their directory.
+    assert [file for file in files if not file.startswith("overlay_ws/src/kit_")] == [
         ".gitignore", "README.md", "config/autoware/README.md", "deployments/my-kit-example/settings.env",
-        "openadkit.json", "overlay_ws/src/README.md", "settings.env",
+        "deployments/my-kit-other/settings.env", "openadkit.json", "overlay_ws/src/README.md", "settings.env",
     ]
+    # The kit's vehicle and sensor kit are four packages; it runs the sample
+    # vehicle until its settings select them.
+    assert sorted(path.parent.name for path in (kit / "overlay_ws/src").glob("*/package.xml")) == [
+        "kit_sensor_kit_description", "kit_sensor_kit_launch", "kit_vehicle_description", "kit_vehicle_launch"]
+    assert "\n# VEHICLE_MODEL=kit_vehicle\n# SENSOR_MODEL=kit_sensor_kit\n" in (kit / "settings.env").read_text()
+    # A base on a sensor kit other than the sample one keeps it, whichever the kit selects.
+    assert "SENSOR_MODEL" not in (kit / "deployments/my-kit-example/settings.env").read_text()
+    assert (kit / "deployments/my-kit-other/settings.env").read_text().endswith("\nSENSOR_MODEL=own_sensor_kit\n")
     assert "{{" not in "".join(str(path) + path.read_text() for path in kit.rglob("*") if path.is_file())
     if not installed:
         loaded = cli_catalog.load_catalog(kit)
-        assert loaded.kind == "kit" and set(loaded.deployments) == {"my-kit-example"}
+        assert loaded.kind == "kit" and set(loaded.deployments) == {"my-kit-example", "my-kit-other"}
         deployment = cli_catalog.get_deployment(kit, loaded, "my-kit-example")
         # Without a Compose file of its own it runs its base's.
         assert deployment.base.name == "example" and deployment.compose_files(False) == deployment.base.compose_files(False)
@@ -2307,22 +2326,42 @@ def test_new_makes_a_kit_that_extends_this_open_ad_kit(tmp_path, installed):
 def test_new_makes_a_kit_inside_a_checkout_relative_to_it(tmp_path):
     root, _ = runtime_tree(tmp_path)
     (root / "kits").mkdir()
-    result = run_cli(root, "new", "inner", "--base", "example", directory=root / "kits")
+    result = run_cli(root, "new", "inner", directory=root / "kits")
     assert result.returncode == 0, result.stderr
     assert json.loads((root / "kits/inner/openadkit.json").read_text())["extends"] == "../.."
 
 
-@pytest.mark.parametrize(("name", "base", "message"), [
-    ("Bad_Name", "example", "invalid kit name"),
-    ("my-kit", "missing", "missing is not a deployment"),
-    ("taken", "example", "already exists"),
+def test_new_writes_a_path_with_quotes_and_backslashes_as_it_is(tmp_path):
+    root, _ = runtime_tree(tmp_path / 'my "oak" \\b')
+    work = tmp_path / "work"
+    work.mkdir()
+    result = run_cli(root, "new", "my-kit", directory=work)
+    assert result.returncode == 0, result.stderr
+    assert json.loads((work / "my-kit/openadkit.json").read_text())["extends"] == str(root.resolve())
+
+
+@pytest.mark.parametrize(("name", "message"), [
+    ("Bad_Name", "invalid kit name"),
+    ("taken", "already exists"),
 ])
-def test_new_refuses_what_cannot_be_a_kit(tmp_path, name, base, message):
+def test_new_refuses_what_cannot_be_a_kit(tmp_path, name, message):
     root, _ = runtime_tree(tmp_path)
     work = tmp_path / "work"
     (work / "taken").mkdir(parents=True)
-    result = run_cli(root, "new", name, "--base", base, directory=work)
+    result = run_cli(root, "new", name, directory=work)
     assert result.returncode != 0 and message in result.stderr
+
+
+def test_new_leaves_no_kit_behind_when_a_deployment_is_invalid(tmp_path):
+    root, directory = runtime_tree(tmp_path)
+    shutil.copytree(directory, root / "deployments/other")
+    (root / "deployments/other/deployment.json").write_text("{")
+    edit_manifest(root, lambda document: document["deployments"].update(other={"path": "deployments/other"}))
+    work = tmp_path / "work"
+    work.mkdir()
+    result = run_cli(root, "new", "my-kit", directory=work)
+    assert result.returncode == 1 and "deployments/other" in result.stderr
+    assert not (work / "my-kit").exists()
 
 
 def test_a_kit_with_one_deployment_needs_no_name(tmp_path):
@@ -2339,9 +2378,24 @@ def test_a_kit_with_one_deployment_needs_no_name(tmp_path):
     result = run_cli(root, "validate", directory=kit)
     assert result.returncode == 0 and "custom is valid" in result.stdout and "second is valid" in result.stdout
     assert run_cli(root, "fetch", directory=kit).returncode == 0
+    # What holds for the kit is said once, not for each deployment.
+    (kit / "overlay_ws/src/package").mkdir(parents=True)
+    (kit / "overlay_ws/src/package/package.xml").write_text("<package/>")
+    assert run_cli(root, "validate", directory=kit).stderr.count("holds packages that are not built") == 1
+    shutil.rmtree(kit / "overlay_ws")
     for arguments in (["run"], ["config"], ["validate", "--json"]):
         result = run_cli(root, *arguments, directory=kit)
         assert result.returncode != 0 and "deployment name required" in result.stderr, arguments
+    # One that does not run as asked is named and skipped, unless none is left.
+    edit_kit_deployment(kit, "second", requirements={"rosDistros": ["jazzy"]})
+    result = run_cli(root, "validate", "--ros-distro", "humble", directory=kit)
+    assert result.returncode == 0 and "custom is valid" in result.stdout and "second is valid" not in result.stdout
+    assert "skipped: second does not support ROS distro humble" in result.stderr
+    result = run_cli(root, "validate", "second", "--ros-distro", "humble", directory=kit)
+    assert result.returncode == 1 and "error: second does not support ROS distro humble" in result.stderr
+    edit_kit_deployment(kit, "custom", requirements={"rosDistros": ["jazzy"]})
+    result = run_cli(root, "validate", "--ros-distro", "humble", directory=kit)
+    assert result.returncode == 1 and "none of this kit's deployments runs on this host as asked" in result.stderr
     # One that does not validate fails the whole check.
     edit_kit_deployment(kit, "second", base="missing")
     result = run_cli(root, "validate", directory=kit)
@@ -2364,7 +2418,7 @@ def test_usage_errors_exit_2_and_help_keeps_its_capitals(tmp_path):
 def test_new_refuses_inside_a_kit(tmp_path):
     root, _ = runtime_tree(tmp_path)
     kit = extending_kit(tmp_path, root)
-    result = run_cli(root, "new", "nested", "--base", "example", directory=kit)
+    result = run_cli(root, "new", "nested", directory=kit)
     assert result.returncode != 0 and "outside a kit" in result.stderr
 
 
@@ -2476,14 +2530,12 @@ def test_a_source_checkout_runs_its_local_build_or_one_ci_build(tmp_path, monkey
     arch = cli_catalog.host_architecture()
     monkeypatch.delenv("OPENADKIT_BUILD", raising=False)
     assert context.component_environment("humble", arch, False)["PLANNING_IMAGE"] == f"registry.example/openadkit:planning-{arch}-humble"
-    assert context.devel_image("jazzy") == f"registry.example/openadkit:universe-common-devel-{arch}-jazzy"
-    # One setting points every image, the devel image included, at one CI build.
+    # One setting points every image at one CI build.
     monkeypatch.setenv("OPENADKIT_BUILD", "ghcr.io/me/openadkit:123-1")
     assert context.component_environment("humble", arch, False)["PLANNING_IMAGE"] == "ghcr.io/me/openadkit:planning-humble-123-1"
-    assert context.devel_image("jazzy") == "ghcr.io/me/openadkit:universe-common-devel-jazzy-123-1"
     monkeypatch.setenv("OPENADKIT_BUILD", "123-1")
     with pytest.raises(cli_manifest.OpenADKitError, match="<image repository>:<build tag>"):
-        context.devel_image("humble")
+        context.component_environment("humble", arch, False)
 
 
 def test_a_source_checkout_without_a_local_build_names_both_ways_out(tmp_path):
@@ -2707,7 +2759,7 @@ def test_a_deployment_on_a_base_narrows_its_requirements_but_never_widens_them(t
 def test_safety_island_simulation_runs_where_its_release_does():
     kit = cli_catalog.load_catalog(ROOT)
     deployment = cli_catalog.get_deployment(ROOT, kit, "safety-island-simulation")
-    assert deployment.requirements == {"architectures": ["amd64"], "rosDistros": ["humble", "jazzy"], "gpu": "none"}
+    assert deployment.requirements == {"architectures": ["amd64", "arm64"], "rosDistros": ["humble", "jazzy"], "gpu": "none"}
     assert not any(item.get("gpu") for item in deployment.data)
 
 
@@ -2990,36 +3042,52 @@ def test_a_kit_names_its_own_files_by_its_root(tmp_path):
 def test_a_workspace_with_packages_but_no_build_is_named(tmp_path, capsys):
     root, _ = runtime_tree(tmp_path)
     kit = extending_kit(tmp_path, root)
-    deployment = cli_catalog.get_deployment(kit, cli_catalog.load_catalog(kit), "custom")
+    catalog = cli_catalog.load_catalog(kit)
+    deployment = cli_catalog.get_deployment(kit, catalog, "custom")
     selection = types.SimpleNamespace(ros_distro="humble")
     package = kit / "overlay_ws/src/my_vehicle_description"
     package.mkdir(parents=True)
-    cli_compose.check_overlay_build(deployment, selection, None)
+    cli_compose.check_overlay_build(deployment, selection, catalog)
     assert capsys.readouterr().err == ""
     (package / "package.xml").write_text("<package/>")
-    cli_compose.check_overlay_build(deployment, selection, None)
+    cli_compose.check_overlay_build(deployment, selection, catalog)
     warning = capsys.readouterr().err
     assert "holds packages that are not built" in warning and f"openadkit build {kit / 'overlay_ws'}" in warning
     # A build made by hand, without the CLI's stamp, is the user's to keep right.
     (kit / "overlay_ws/install").mkdir()
-    cli_compose.check_overlay_build(deployment, selection, None)
+    cli_compose.check_overlay_build(deployment, selection, catalog)
     assert capsys.readouterr().err == ""
 
 
-def test_an_overlay_built_for_another_distro_or_image_stops(tmp_path):
+def test_an_overlay_built_for_another_distro_or_image_stops(tmp_path, capsys):
     root, _ = runtime_tree(tmp_path)
+    devel, devel_gpu = DEVEL_PINS["DEVEL_IMAGE"]["ref"], DEVEL_PINS["DEVEL_GPU_IMAGE"]["ref"]
+    edit_manifest(root, lambda doc: doc.update(externalImages=DEVEL_PINS))
     kit = extending_kit(tmp_path, root)
-    deployment = cli_catalog.get_deployment(kit, cli_catalog.load_catalog(kit), "custom")
-    selection = types.SimpleNamespace(ros_distro="humble")
+    catalog = cli_catalog.load_catalog(kit)
+    deployment = cli_catalog.get_deployment(kit, catalog, "custom")
     stamp = kit / "overlay_ws/install/.openadkit-overlay.json"
     stamp.parent.mkdir(parents=True)
-    stamp.write_text(json.dumps({"image": "devel:2", "rosDistro": "humble"}))
-    cli_compose.check_overlay_build(deployment, selection, "devel:2")
+
+    def check(image, distro="humble", gpu=False, complete=True):
+        stamp.write_text(json.dumps({"image": image, "rosDistro": distro, "complete": complete}))
+        cli_compose.check_overlay_build(deployment, types.SimpleNamespace(ros_distro="humble", gpu=gpu), catalog)
+        return capsys.readouterr().err
+
+    # A build in either devel image serves both modes: every service mounts the one workspace.
+    assert check(devel) == "" and check(devel_gpu) == "" and check(devel_gpu, gpu=True) == ""
+    # Built without CUDA, a package that needs it would hide the image's own in a GPU run.
+    warning = check(devel, gpu=True)
+    assert "was built without CUDA" in warning and f"openadkit build {kit / 'overlay_ws'} --gpu" in warning
+    # The retry of a failed build keeps its mode.
+    assert check(devel_gpu, gpu=True, complete=False).endswith(f"openadkit build {kit / 'overlay_ws'} --gpu\n")
+    assert check(devel, gpu=True, complete=False).endswith(f"openadkit build {kit / 'overlay_ws'}\n")
     rebuild = re.escape(f"rebuild it: openadkit build {kit / 'overlay_ws'} --ros-distro humble")
-    for built in ({"image": "devel:2", "rosDistro": "jazzy"}, {"image": "devel:1", "rosDistro": "humble"}):
-        stamp.write_text(json.dumps(built))
-        with pytest.raises(cli_manifest.OpenADKitError, match=rebuild):
-            cli_compose.check_overlay_build(deployment, selection, "devel:2")
+    for image, distro in ((devel, "jazzy"), ("devel:1", "humble")):
+        with pytest.raises(cli_manifest.OpenADKitError, match=f"{rebuild}$"):
+            check(image, distro)
+        with pytest.raises(cli_manifest.OpenADKitError, match=rebuild + re.escape(" (add --gpu")):
+            check(image, distro, gpu=True)
 
 
 def test_validate_json_reports_a_broken_kit_as_json(tmp_path):
@@ -3056,18 +3124,69 @@ def test_a_deployment_is_named_by_its_kit_manifest_key_alone(tmp_path):
         cli_catalog.get_deployment(root, cli_catalog.load_catalog(root), "example")
 
 
-def test_a_missing_directory_and_a_missing_devel_image_say_so(tmp_path):
+def test_a_missing_directory_says_so(tmp_path):
     root, _ = runtime_tree(tmp_path)
     fake_docker(tmp_path)
     result = run_cli(root, "validate", "./nope")
     assert result.returncode == 1 and result.stderr == "error: ./nope: no such directory\n"
-    # A source checkout builds in its own local devel image and pulls none.
+
+
+def test_build_takes_the_devel_images_from_the_external_image_pins(tmp_path):
+    # A source checkout pins them as a release does, so it needs no local build of a devel image.
+    root, _ = runtime_tree(tmp_path)
+    devel, devel_gpu = DEVEL_PINS["DEVEL_IMAGE"]["ref"], DEVEL_PINS["DEVEL_GPU_IMAGE"]["ref"]
     kit = extending_kit(tmp_path, root)
+    workspace = kit / "overlay_ws"
+    (workspace / "src/my_pkg").mkdir(parents=True)
+    (workspace / "src/my_pkg/package.xml").write_text("<package/>")
+    calls = fake_docker(tmp_path)
+    result = run_cli(root, "build", directory=kit)
+    assert result.returncode == 1 and "pins no humble devel image" in result.stderr
+    edit_manifest(root, lambda doc: doc.update(externalImages={"DEVEL_IMAGE": DEVEL_PINS["DEVEL_IMAGE"]}))
+    assert run_cli(root, "build", directory=kit, FAKE_NO_IMAGES="1").returncode == 0
+    assert devel in recorded(calls)[-1]["args"]
+
+    # --gpu builds in the CUDA devel image; a release from before its pin has none.
+    result = run_cli(root, "build", "--gpu", directory=kit)
+    assert result.returncode == 1 and "pins no humble CUDA devel image" in result.stderr
+    edit_manifest(root, lambda doc: doc.update(externalImages=DEVEL_PINS))
+    assert run_cli(root, "build", "--gpu", directory=kit).returncode == 0
+    assert devel_gpu in recorded(calls)[-1]["args"]
+    assert json.loads((workspace / "install/.openadkit-overlay.json").read_text())["image"] == devel_gpu
+    # That build serves a run without the GPU too.
+    assert "overlay workspace" not in run_cli(root, "validate", "custom", directory=kit).stderr
+
+    # A kit builds in a devel image of its own by pinning one under the same name.
+    own = "registry.example/acme/devel:1@sha256:" + "e" * 64
+    edit_manifest(kit, lambda doc: doc["externalImages"].update(DEVEL_IMAGE={"ref": own}))
+    assert run_cli(root, "build", directory=kit).returncode == 0
+    assert own in recorded(calls)[-1]["args"]
+
+    # A release from before these pins builds in its own devel image, which has no CUDA.
+    older, _ = runtime_tree(tmp_path / "older", release=True)
+    own_devel = "ghcr.io/example/openadkit:universe-common-devel-humble@sha256:" + "d" * 64
+    edit_manifest(older, lambda doc: doc["images"]["humble"].update({"universe-common-devel": own_devel}))
+    catalog = cli_catalog.load_catalog(older)
+    assert catalog.devel_image("humble") == own_devel and catalog.devel_image("humble", gpu=True) is None
+    edit_manifest(older, lambda doc: doc.update(externalImages=DEVEL_PINS))
+    assert cli_catalog.load_catalog(older).devel_image("humble") == devel
+    # A pin for every distro does not make an unsupported distro buildable.
+    kit = extending_kit(tmp_path / "older", older)
     (kit / "overlay_ws/src/my_pkg").mkdir(parents=True)
     (kit / "overlay_ws/src/my_pkg/package.xml").write_text("<package/>")
-    result = run_cli(root, "build", directory=kit, FAKE_NO_IMAGES="1")
-    assert result.returncode == 1 and "has no local build of universe-common-devel; build it with" in result.stderr
-    assert "docker: Error" not in result.stderr
+    result = run_cli(older, "build", "--ros-distro", "foxy", directory=kit)
+    assert result.returncode == 1 and "does not support ROS distro foxy" in result.stderr
+
+
+def test_the_devel_image_pins_are_the_upstream_images_of_the_autoware_release():
+    # .github/autoware.ref and the pins move together: an overlay workspace
+    # builds against the Autoware release the runtime images are built from.
+    release = (ROOT / ".github/autoware.ref").read_text().strip()
+    catalog = cli_catalog.load_catalog(ROOT)
+    for distro in json.loads((ROOT / ".github/image-inventory.json").read_text())["ros_distros"]:
+        for gpu, image in ((False, "universe-devel"), (True, "universe-devel-cuda")):
+            prefix = f"ghcr.io/autowarefoundation/autoware:{image}-{distro}-{release}@sha256:"
+            assert (catalog.devel_image(distro, gpu) or "").startswith(prefix), (distro, image)
 
 
 def test_a_docker_permission_error_names_the_group_step():

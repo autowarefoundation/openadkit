@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<launch>
+  <arg name="launch_driver" default="true"/>
+  <arg name="vehicle_mirror_param_file"/>
+  <arg name="pointcloud_container_name" default="pointcloud_container"/>
+
+  <!-- The sample sensor kit's lidar, IMU and GNSS pipelines, with this package's
+       crop boxes around the vehicle. Your sensors' launch files go here. -->
+  <include file="$(find-pkg-share sample_sensor_kit_launch)/launch/sensing.launch.xml">
+    <arg name="launch_driver" value="$(var launch_driver)"/>
+    <arg name="vehicle_mirror_param_file" value="$(var vehicle_mirror_param_file)"/>
+    <arg name="pointcloud_container_name" value="$(var pointcloud_container_name)"/>
+    <arg name="crop_box_filter_self_param_path" value="$(find-pkg-share kit_sensor_kit_launch)/config/crop_box_filter_self.param.yaml"/>
+    <arg name="crop_box_filter_mirror_param_path" value="$(find-pkg-share kit_sensor_kit_launch)/config/crop_box_filter_mirror.param.yaml"/>
+  </include>
+</launch>

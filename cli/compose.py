@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import os
@@ -23,7 +24,7 @@ from catalog import (
     host_architecture,
     state_root,
 )
-from manifest import DEVEL_IMAGE_TARGET, OpenADKitError
+from manifest import OpenADKitError
 from settings import Selection, compose_process_environment, docker_environment
 
 PROJECT_PREFIX = "openadkit-"
@@ -422,18 +423,6 @@ def create_writable_mounts(deployment: Deployment, selection: Selection) -> str:
             if not source.exists():
                 source.mkdir(parents=True)
     return result.stdout
-
-
-def require_local_devel_image(catalog: Catalog, image: str) -> None:
-    """As require_local_images, for the devel image a workspace builds in."""
-    if catalog.pinned or ci_build() is not None:
-        return
-    if docker(["docker", "image", "inspect", "--format", "{{.Id}}", image], check=False, trace=False).returncode:
-        raise OpenADKitError(
-            f"this source checkout has no local build of {DEVEL_IMAGE_TARGET}; build it with "
-            f"`docker buildx bake -f components/docker-bake.hcl --load {DEVEL_IMAGE_TARGET}`, "
-            "or set OPENADKIT_BUILD=<image repository>:<build tag> to build in a CI build's image"
-        )
 
 
 def require_local_images(
@@ -943,24 +932,42 @@ def build_container(name: str, workspace: Path, image: str, colcon: Sequence[str
     )
 
 
-def check_overlay_build(deployment: Deployment, selection: Selection, image: str | None) -> None:
+@functools.cache
+def warn_once(message: str) -> None:
+    """A warning that a command on every deployment of a kit gives once."""
+    print(f"warning: {message}", file=sys.stderr)
+
+
+def check_overlay_build(deployment: Deployment, selection: Selection, catalog: Catalog) -> None:
     """Warn about an overlay workspace that holds packages but no build, and
-    stop on an install that build made for another image or ROS distro."""
+    stop on an install that build made for another image or ROS distro. A
+    build in either devel image serves both modes, since every service mounts
+    the one workspace; a GPU run of a build without CUDA gets a warning."""
+    image = catalog.devel_image(selection.ros_distro)
+    gpu_image = catalog.devel_image(selection.ros_distro, gpu=True)
     workspace = deployment.workspace
     stamp = read_overlay_stamp(workspace)
     if stamp is None:
         if not (workspace / "install").exists() and holds_packages(workspace):
-            print(f"warning: overlay workspace: {workspace} holds packages that are not built; "
-                  f"build it: openadkit build {workspace}", file=sys.stderr)
+            warn_once(f"overlay workspace: {workspace} holds packages that are not built; "
+                      f"build it: openadkit build {workspace}")
         return
-    if stamp.get("rosDistro") == selection.ros_distro and (not image or stamp.get("image") == image):
+    if stamp.get("rosDistro") == selection.ros_distro and (not image or stamp.get("image") in {image, gpu_image} - {None}):
         if not stamp.get("complete"):
-            print(f"warning: overlay workspace: the last build of {workspace} failed, so some packages may "
-                  f"be missing; build it: openadkit build {workspace}", file=sys.stderr)
+            # Without --gpu, the retry of a CUDA build would start over without CUDA.
+            gpu = " --gpu" if stamp.get("image") == gpu_image else ""
+            warn_once(f"overlay workspace: the last build of {workspace} failed, so some packages may "
+                      f"be missing; build it: openadkit build {workspace}{gpu}")
+        elif selection.gpu and gpu_image and stamp.get("image") != gpu_image:
+            warn_once(f"overlay workspace: {workspace} was built without CUDA; a package in it that "
+                      "needs CUDA has no library and hides the image's own. If it holds one, build it: "
+                      f"openadkit build {workspace} --gpu")
         return
+    # The image of another release does not tell whether that build had CUDA.
+    gpu = " (add --gpu if a package in it needs CUDA)" if selection.gpu and gpu_image else ""
     raise OpenADKitError(
         f"overlay workspace {workspace} was built for {stamp.get('rosDistro')} in {stamp.get('image')}; "
-        f"rebuild it: openadkit build {workspace} --ros-distro {selection.ros_distro}"
+        f"rebuild it: openadkit build {workspace} --ros-distro {selection.ros_distro}{gpu}"
     )
 
 

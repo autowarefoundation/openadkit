@@ -1,11 +1,9 @@
 {
   "schemaVersion": 2,
   "kind": "kit",
-  "extends": "{{extends}}",
+  "extends": {{extends}},
   "deployments": {
-    "{{name}}-{{base}}": {
-      "base": "{{base}}"
-    }
+{{deployments}}
   },
   "externalImages": {}
 }

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.8)
-project(acme_sensor_kit_description)
+project(kit_sensor_kit_description)
 
 find_package(ament_cmake REQUIRED)
 

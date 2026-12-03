@@ -52,8 +52,8 @@ _openadkit() {
         config) options="--ros-distro --gpu --role --instance --ws --verbose --help" ;;
         fetch) options="--force --verbose --help" ;;
         run) options="--ros-distro --gpu --role --instance --ws --no-visualizer --verify --verbose --help" ;;
-        build) options="--ros-distro --verbose --help" ;;
-        new) options="--base --verbose --help" ;;
+        build) options="--ros-distro --gpu --verbose --help" ;;
+        new) options="--verbose --help" ;;
         clean) options="--yes --verbose --help" ;;
         status | shell) options="--role --instance --verbose --help" ;;
         stop) options="--role --instance --all --verbose --help" ;;

@@ -47,7 +47,7 @@ What a kit made with `openadkit new` builds on:
 - The kit's layout: `settings.env`, `config/autoware/` and `overlay_ws/` at its
   root for every deployment, and `deployments/<name>/` for the `settings.env`,
   `config/autoware/` and `compose.yaml` of one. They apply in the order base,
-  kit, deployment, host.
+  kit, deployment.
 - `deployments/shared/services/autoware.yaml`, the service a kit's own services
   extend: the host network, the DDS settings, the config overrides, the overlay
   workspace and the healthcheck that fails when a process of the service's

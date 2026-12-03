@@ -832,9 +832,9 @@ def build_container(name: str, workspace: Path, image: str, colcon: Sequence[str
 
 
 @functools.cache
-def warn_once(message: str) -> None:
-    """A warning that a command on every deployment of a kit gives once."""
-    print(f"warning: {message}", file=sys.stderr)
+def say_once(message: str) -> None:
+    """A note or warning that a command on every deployment of a kit gives once."""
+    print(message, file=sys.stderr)
 
 
 def check_overlay_build(deployment: Deployment, selection: Selection, catalog: Catalog) -> None:
@@ -848,19 +848,19 @@ def check_overlay_build(deployment: Deployment, selection: Selection, catalog: C
     stamp = read_overlay_stamp(workspace)
     if stamp is None:
         if not (workspace / "install").exists() and holds_packages(workspace):
-            warn_once(f"overlay workspace: {workspace} holds packages that are not built; "
-                      f"build it: openadkit build {workspace}")
+            say_once(f"warning: overlay workspace: {workspace} holds packages that are not built; "
+                     f"build it: openadkit build {workspace}")
         return
     if stamp.get("rosDistro") == selection.ros_distro and (not image or stamp.get("image") in {image, gpu_image} - {None}):
         if not stamp.get("complete"):
             # Without --gpu, the retry of a CUDA build would start over without CUDA.
             gpu = " --gpu" if stamp.get("image") == gpu_image else ""
-            warn_once(f"overlay workspace: the last build of {workspace} failed, so some packages may "
-                      f"be missing; build it: openadkit build {workspace}{gpu}")
+            say_once(f"warning: overlay workspace: the last build of {workspace} failed, so some packages may "
+                     f"be missing; build it: openadkit build {workspace}{gpu}")
         elif selection.gpu and gpu_image and stamp.get("image") != gpu_image:
-            warn_once(f"overlay workspace: {workspace} was built without CUDA; a package in it that "
-                      "needs CUDA has no library and hides the image's own. If it holds one, build it: "
-                      f"openadkit build {workspace} --gpu")
+            say_once(f"warning: overlay workspace: {workspace} was built without CUDA; a package in it that "
+                     "needs CUDA has no library and hides the image's own. If it holds one, build it: "
+                     f"openadkit build {workspace} --gpu")
         return
     # The image of another release does not tell whether that build had CUDA.
     gpu = " (add --gpu if a package in it needs CUDA)" if selection.gpu and gpu_image else ""

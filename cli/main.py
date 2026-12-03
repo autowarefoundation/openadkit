@@ -412,7 +412,7 @@ def note_shell_settings(selection: Selection) -> Selection:
     """Name the settings the shell gives: an export left in the shell would
     otherwise change the deployment without a word."""
     if selection.shell:
-        print(f"note: taken from the shell: {', '.join(sorted(selection.shell))}", file=sys.stderr)
+        compose.say_once(f"note: taken from the shell: {', '.join(sorted(selection.shell))}")
     return selection
 
 

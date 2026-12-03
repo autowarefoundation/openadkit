@@ -16,7 +16,7 @@ from typing import Any
 
 import settings
 from catalog import Deployment
-from compose import docker, run_compose
+from compose import docker, run_compose, say_once
 from manifest import OpenADKitError
 from settings import Selection, configuration_environment
 
@@ -215,7 +215,7 @@ def check(deployment: Deployment, selection: Selection, *, pull: bool) -> None:
         )
     for setting in sorted(wanted):
         if not image_present(services[setting].image):
-            print(f"note: {setting} not checked: {services[setting].image} is not pulled yet; run checks it", file=sys.stderr)
+            say_once(f"note: {setting} not checked: {services[setting].image} is not pulled yet; run checks it")
             del wanted[setting]
     with ThreadPoolExecutor(max_workers=8) as pool:
         known = dict(zip(wanted, pool.map(declared, [services[setting] for setting in wanted]), strict=True))

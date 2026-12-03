@@ -2080,7 +2080,8 @@ def test_a_kit_with_one_deployment_needs_no_name(tmp_path):
     # What holds for the kit is said once, not for each deployment.
     (kit / "overlay_ws/src/package").mkdir(parents=True)
     (kit / "overlay_ws/src/package/package.xml").write_text("<package/>")
-    assert run_cli(root, "validate", directory=kit).stderr.count("holds packages that are not built") == 1
+    stderr = run_cli(root, "validate", directory=kit, VALUE="mine").stderr
+    assert stderr.count("holds packages that are not built") == 1 and stderr.count("taken from the shell: VALUE") == 1
     shutil.rmtree(kit / "overlay_ws")
     for arguments in (["run"], ["config"], ["compose"], ["validate", "--json"]):
         result = run_cli(root, *arguments, directory=kit)

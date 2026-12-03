@@ -1164,10 +1164,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#limits-of-carla-and-safety-island-simulation" class="md-nav__link">
+  <a href="#limits-of-the-simulations" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Limits of CARLA and Safety Island Simulation
+        Limits of the Simulations
       
     </span>
   </a>
@@ -1711,10 +1711,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#limits-of-carla-and-safety-island-simulation" class="md-nav__link">
+  <a href="#limits-of-the-simulations" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Limits of CARLA and Safety Island Simulation
+        Limits of the Simulations
       
     </span>
   </a>
@@ -1788,8 +1788,10 @@ makes the four packages it reads in the kit's <code>overlay_ws/src</code>. With
 </tbody>
 </table>
 <p>The <code>kit_</code> prefix keeps them apart from the packages of the images. To name
-them after your vehicle, rename the four packages and the two settings
-together.</p>
+them after your vehicle, replace <code>kit_vehicle</code> and <code>kit_sensor_kit</code> in the four
+directory names, in every file of the packages and in <code>settings.env</code>. Then
+remove <code>overlay_ws/build</code> and <code>overlay_ws/install</code>, which still hold the old
+names, and build again.</p>
 <p>They start as the sample vehicle. Its dimensions, simulator model, sensor poses
 and lidar crop boxes are copies in the <code>config</code> directories, yours to change.
 Its body, its sensors' URDF and its sensor launch files stay in Autoware's
@@ -1800,13 +1802,17 @@ its settings select these packages.</p>
 <li>Change the packages to your vehicle, starting with the parameters in the
    table below.</li>
 <li>Remove the <code>#</code> from <code>VEHICLE_MODEL</code> and <code>SENSOR_MODEL</code> in the kit's
-   <code>settings.env</code>, so every deployment of the kit runs your vehicle, with
-   <a href="#limits-of-carla-and-safety-island-simulation">two limits</a>.</li>
-<li>Point <code>MAP_PATH</code> at your map and name its files. In the kit's
-   <code>settings.env</code> this applies to every deployment of the kit:<div class="highlight"><pre><span></span><code><span class="nv">MAP_PATH</span><span class="o">=</span><span class="si">${</span><span class="nv">OPENADKIT_KIT</span><span class="si">}</span>/map
+   <code>settings.env</code>, so every deployment of the kit runs your vehicle, with the
+   <a href="#limits-of-the-simulations">limits of each simulation</a>.</li>
+<li>Point <code>MAP_PATH</code> at your map and name its files, in the
+   <code>deployments/&lt;name&gt;/settings.env</code> of each deployment that drives on it, such
+   as Planning Simulation's:<div class="highlight"><pre><span></span><code><span class="nv">MAP_PATH</span><span class="o">=</span><span class="si">${</span><span class="nv">OPENADKIT_KIT</span><span class="si">}</span>/map
 <span class="nv">LANELET2_MAP_FILE</span><span class="o">=</span>my_town.osm
 <span class="nv">POINTCLOUD_MAP_FILE</span><span class="o">=</span>my_town.pcd
 </code></pre></div>
+<p>The kit's own <code>settings.env</code> would give the map to every deployment, but
+  CARLA Simulation drives in CARLA's Town01, Logging Simulation needs the map
+  of its recording and Scenario Simulation that of its scenarios.</p>
 <p>A map too large for the kit's repository stays outside it: give its
   absolute path in the host settings file instead. The CLI uses a map
   directory of yours as it is
@@ -1822,10 +1828,17 @@ vehicle and system services look up the two <code>_launch</code> packages on eve
 <code>validate</code> does not check for them. When one is missing, <code>run</code> reports the
 service that failed, and <code>openadkit logs &lt;service&gt;</code> names the package. Every
 release tests this path: the example kit drives with four such packages.</p>
-<h2 id="limits-of-carla-and-safety-island-simulation">Limits of CARLA and Safety Island Simulation<a class="headerlink" href="#limits-of-carla-and-safety-island-simulation" title="Permanent link">#</a></h2>
-<p>The kit's settings apply to every deployment, but two of them simulate or
-control a vehicle that the kit's packages do not describe:</p>
+<h2 id="limits-of-the-simulations">Limits of the Simulations<a class="headerlink" href="#limits-of-the-simulations" title="Permanent link">#</a></h2>
+<p>The kit's settings apply to every deployment, but only Planning Simulation
+takes all it simulates from the kit's packages:</p>
 <ul>
+<li><strong>Scenario Simulation</strong> moves the ego with your wheel base and simulator
+  model, but the body it checks for collisions is the one that the scenario
+  names in its vehicle catalog. In the bundled scenario that is the sample
+  vehicle: describe yours in your own scenarios.</li>
+<li><strong>Logging Simulation</strong> replays a recording of the sample vehicle's sensors.
+  With other sensor poses, replay
+  <a href="../../deployments/logging-simulation/">your own recording</a>.</li>
 <li><strong>CARLA Simulation</strong> drives CARLA's Toyota Prius, while Autoware plans and
   controls with your vehicle's dimensions.</li>
 <li><strong>Safety Island Simulation</strong> controls with the dimensions built into the

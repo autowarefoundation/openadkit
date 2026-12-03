@@ -2232,6 +2232,11 @@ receives it, and holds one of:</p>
 <p>A name that matches a component image variable, such as <code>PLANNING_IMAGE</code>,
 replaces that component; see
 <a href="../kit-guide/#5-image-replacement">Image Replacement</a>.</p>
+<p><code>DEVEL_IMAGE</code> and <code>DEVEL_GPU_IMAGE</code> are the images <code>openadkit build</code> and
+<code>openadkit build --gpu</code> build the
+<a href="../kit-guide/#3-overlay-workspace">overlay workspace</a> in. A release pins
+Autoware's <code>universe-devel</code> and <code>universe-devel-cuda</code> there; a kit that pins
+its own builds in that image instead.</p>
 <h2 id="release-manifest">Release Manifest<a class="headerlink" href="#release-manifest" title="Permanent link">#</a></h2>
 <p>A release's own <code>openadkit.json</code> is written by its packaging; a kit reads it
 only through the CLI. What a kit's Compose files use from it are the component

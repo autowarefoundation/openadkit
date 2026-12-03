@@ -66,6 +66,10 @@ jobs:
       - name: Build the overlay workspace
         run: openadkit build --ros-distro "$DISTRO"
 
+      # The devel image takes 10 GB that the images of the run need.
+      - name: Remove the devel image
+        run: docker image prune --all --force
+
       - name: Validate the deployment
         run: openadkit validate "$DEPLOYMENT" --ros-distro "$DISTRO"
 

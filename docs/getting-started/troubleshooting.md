@@ -115,12 +115,11 @@ nstat -az UdpRcvbufErrors     # a growing count means drops
 ### ROS 2 nodes on another machine cannot see the stack
 
 DDS stays on loopback by default. To reach other hosts, set
-`CYCLONEDDS_NETWORK_INTERFACE` to the exact LAN or VPN interface name in your
-[host settings file](cli.md#settings)
-(`~/.config/openadkit/<deployment>/settings.env`):
+`CYCLONEDDS_NETWORK_INTERFACE` to the exact LAN or VPN interface name in the
+shell ([Settings](cli.md#settings)):
 
 ```bash
-CYCLONEDDS_NETWORK_INTERFACE=eth0
+CYCLONEDDS_NETWORK_INTERFACE=eth0 openadkit run planning-simulation
 ```
 
 The other host's nodes also need the stack's ROS domain, `ROS_DOMAIN_ID=1`,

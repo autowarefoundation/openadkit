@@ -8,7 +8,6 @@ import dataclasses
 import json
 import os
 import re
-import shlex
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -32,11 +31,6 @@ ARGUMENT_SETTING = re.compile(r":=\S*?(?<!\$)\$\{([A-Za-z_][A-Za-z0-9_]*)")
 
 def passthrough_setting(service: str) -> str:
     return service.upper().replace("-", "_") + "_LAUNCH_ARGS"
-
-
-def passthrough_value(selection: Selection, setting: str) -> str:
-    """What Compose gives a <SERVICE>_LAUNCH_ARGS: the env files' value, or else the shell's."""
-    return selection.environment[setting] if setting in selection.environment else os.environ.get(setting, "")
 
 
 @dataclass
@@ -191,39 +185,29 @@ def check(deployment: Deployment, selection: Selection, *, pull: bool) -> None:
 
     Pulls the images it reads, or else skips a service whose image is missing.
     """
-    sources = settings.launch_arguments(deployment, selection.gpu)
     release = {path for layer in (deployment.base or deployment).env_layers for path in layer.files(selection.gpu)}
-    # What a kit or the host passes; a setting no file sets comes from the shell.
-    own = {
-        (name, argument) for name, words in sources.items() for argument, (_, path) in words.items() if path not in release
-    }
-    given = {
-        name for name in {*selection.environment, *os.environ}
-        if name.endswith("_LAUNCH_ARGS") and passthrough_value(selection, name).strip()
-        and (name not in sources or name in {setting for setting, _ in own})
-    }
-    if not given:
+    # What a kit or the shell passes.
+    own: dict[str, list[tuple[str, str]]] = {}
+    for name, words in settings.launch_arguments(deployment, selection.gpu).items():
+        for argument, (word, source) in words.items():
+            if source not in release:
+                own.setdefault(name, []).append((argument, word))
+    if not own:
         return
     services = {service.setting: service for service in launch_services(deployment, selection).values()}
     problems = []
     wanted: dict[str, list[str]] = {}
-    # One for no service of this deployment does nothing; the unused-settings warning names it.
-    for setting in sorted(given & services.keys()):
+    # One for no service of this deployment does nothing.
+    for setting in sorted(own.keys() & services.keys()):
         service = services[setting]
-        try:
-            words = shlex.split(passthrough_value(selection, setting))
-        except ValueError as error:
-            problems.append(f"{setting}: {error}")
-            continue
-        for word in words:
-            argument, separator, _ = word.partition(":=")
-            if not argument or not separator:
+        for argument, word in own[setting]:
+            if not argument or ":=" not in word:
                 problems.append(f"{setting}: {word!r} is not name:=value")
             elif argument in service.fixed:
                 via = service.fixed[argument]
                 hint = f"set {via} instead" if via else "Open AD Kit sets it"
                 problems.append(f"{setting}: {service.name} already passes {argument}; {hint}")
-            elif setting not in sources or (setting, argument) in own:
+            else:
                 wanted.setdefault(setting, []).append(argument)
     if wanted and pull:
         run_compose(

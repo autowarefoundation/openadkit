@@ -169,14 +169,24 @@ files win):
 
 1. `deployments/<name>/settings.env`: the deployment defaults
 2. `deployments/<name>/settings.gpu.env`: GPU settings, loaded with `--gpu` and for a deployment that requires a GPU
-3. `~/.config/openadkit/<deployment>/settings.env`: your host settings file
 
-Shell exports do not override variables defined in these files. Put host
-settings such as `MAP_PATH` or `REMOTE_PASSWORD` in your host settings file: it
-lives outside the release, so upgrades keep it. A source checkout can also
-override component images there; release images stay pinned. A kit adds its
-own files to this order; see the
-[Kit Guide](../kits/kit-guide.md#1-settings).
+**The shell wins over these files.** Give a setting there for one run, such as
+a path or a password of this host:
+
+```bash
+MAP_PATH=/mnt/maps/my_town openadkit run planning-simulation
+```
+
+- A command names the settings it takes from the shell, so an export left
+  there does not change a deployment unnoticed.
+- `restart` gives the settings again that the shell gave `run`, from any
+  terminal, until `stop`. A shell that gives one again wins.
+- A release's images stay pinned. A source checkout takes a component image
+  from the shell, such as `PLANNING_IMAGE`.
+
+To keep a change, make a kit with `openadkit new`: its `settings.env` is read
+after the deployment's. See the [Kit Guide](../kits/kit-guide.md#1-settings).
+The release's own files are not yours to edit: an upgrade replaces them.
 
 A setting is a host path, an option of Open AD Kit's own services, or a value
 that several services share, such as `VEHICLE_MODEL`. A launch argument of one
@@ -188,15 +198,8 @@ instead.
 To list, find and change settings, launch arguments and node parameters with
 one command, see [Configuration](configuration.md).
 
-The host's files for a deployment are in one directory, in the layout of a
-kit: `settings.env`, and `config/autoware/` for
-[config overrides](../kits/kit-guide.md#2-config-overrides). A host settings
-file at the path it had before, `~/.config/openadkit/<deployment>.env`, is
-still read, before the new one.
-
 | Directory | Default | With `OPENADKIT_HOME` |
 | --- | --- | --- |
-| Host settings and config overrides | `~/.config/openadkit` (or under `XDG_CONFIG_HOME`) | `settings/` |
 | Run records, which `restart` reads | `~/.local/state/openadkit` (or under `XDG_STATE_HOME`) | `state/` |
 | Installed releases | `~/.local/share/openadkit` (or under `XDG_DATA_HOME`) | `releases/` |
 | Results and recordings | `~/openadkit-output/<deployment>/{results,recordings}` | `output/` |
@@ -212,8 +215,8 @@ files `setup` changes.
 
 Maps, rosbags and models live under one data directory, `~/autoware_data` (see
 the table above): maps in `maps/`, rosbags in `rosbags/`, models and the Safety
-Island beside them. To move one of them only, set its path in the host settings
-file, such as `MAP_PATH`.
+Island beside them. To move one of them only, give its path in the shell or in
+a kit, such as `MAP_PATH`.
 
 ```bash
 openadkit validate planning-simulation --data   # report
@@ -288,7 +291,7 @@ openadkit uninstall --all    # remove kept versions too
 ```
 
 `uninstall` is for release installs; remove a source checkout with Git. It
-keeps your host settings, run records, results, recordings and downloaded data
+keeps your run records, results, recordings and downloaded data
 (see [Settings](#settings) for where they are), and the Docker images, several
 GB each. To delete a deployment's data, run `openadkit clean <deployment>`
 before uninstalling, since it needs the CLI. Afterwards,

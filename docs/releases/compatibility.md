@@ -68,13 +68,11 @@ See [Create a Kit](../kits/create-a-kit.md) and the
 ### Settings and Paths
 
 - `OPENADKIT_HOME` and the directories under it.
-- The host's files for a deployment, `settings.env` and `config/autoware/` in
-  `~/.config/openadkit/<deployment>/`. A host settings file at
-  `~/.config/openadkit/<deployment>.env`, its path in v2.0.0, is read for the
-  whole major version.
+- A setting given in the shell wins over the settings files, and `restart`
+  gives it again.
 - The `results` and `recordings` directories under the output directory.
-- These settings of a deployment's `settings.env` and of the host settings
-  file: the data destination variables, `VEHICLE_MODEL`, `SENSOR_MODEL`,
+- These settings of a deployment's `settings.env`, of a kit's and of the
+  shell: the data destination variables, `VEHICLE_MODEL`, `SENSOR_MODEL`,
   `VEHICLE_ID`, `CYCLONEDDS_NETWORK_INTERFACE`, and the visualizer's
   `REMOTE_DISPLAY`, `REMOTE_PASSWORD`, `RVIZ_CONFIG`, `RVIZ_GPU`,
   `WEBSOCKIFY_BIND`, `NOVNC_CERT` and `NOVNC_KEY`.

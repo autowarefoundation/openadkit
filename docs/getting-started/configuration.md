@@ -48,11 +48,14 @@ declare. A node without a name in the launch files has no such column.
 
 ## Change
 
+A change is kept in a kit, so make one first: `openadkit new my-kit`. In it,
+`<deployment>` is one of the kit's and can be left out when it has one.
+
 ```bash
-openadkit config planning-simulation --set VEHICLE_MODEL=my_vehicle
-openadkit config planning-simulation --set control:lateral_controller_mode=pure_pursuit
-openadkit config planning-simulation --set <node>:obstacle_stop.stop_planning.stop_margin=3.0
-openadkit config planning-simulation --unset control:lateral_controller_mode
+openadkit config <deployment> --set VEHICLE_MODEL=my_vehicle
+openadkit config <deployment> --set control:lateral_controller_mode=pure_pursuit
+openadkit config <deployment> --set <node>:obstacle_stop.stop_planning.stop_margin=3.0
+openadkit config <deployment> --unset control:lateral_controller_mode
 openadkit restart                                        # apply a change to the running deployment
 ```
 
@@ -76,27 +79,37 @@ openadkit restart                                        # apply a change to the
 
 ### Where a Change Is Written
 
-Settings and config overrides have the same layers, and a later one wins:
+**A change is written to a kit.** The release's own deployments are not
+changed: `--set` outside a kit says to make one with `openadkit new`.
 
-| Layer | Its files | `--set` writes there |
+| Files | Where | `--set` writes there |
 | --- | --- | --- |
-| The deployment of the release | `deployments/<name>/` in the release | Never |
-| A kit | `settings.env` and `config/autoware/` at the kit's root | In a kit, by default |
-| One deployment of a kit | The same two under the kit's `deployments/<name>/` | With `--layer deployment` |
-| This host | The same two under `~/.config/openadkit/<deployment>/` | Outside a kit, and with `--layer host` |
+| The release's deployment | `deployments/<name>/` in the release | Never |
+| The kit | `settings.env` and `config/autoware/` at the kit's root | By default: for all of the kit's deployments |
+| One deployment of the kit | The same two under the kit's `deployments/<name>/` | With `--layer deployment` |
 
-When a later layer sets the same setting or launch argument, the command says
-so: that one wins.
+They are read in this order, and a later one wins. When a later file sets the
+same setting or launch argument, the command says so.
 
-The host's files are kept across upgrades. A host settings file at the path it
-had before, `~/.config/openadkit/<deployment>.env`, is still read, before the
-new one, and every command that reads it says where to move it.
+### For One Run
+
+A setting given in the shell wins over every file, for that run:
+
+```bash
+MAP_PATH=/mnt/maps/my_town openadkit run planning-simulation
+PLANNING_LAUNCH_ARGS=module_preset:=mine openadkit run planning-simulation
+```
+
+It is the way to give a host's own path or a password without a kit, and what
+does not belong in a kit's repository. A launch arguments setting adds to the
+files' arguments there, too. A command names what it takes from the shell.
+`restart` gives the same settings again, from any terminal, until `stop`; a
+setting the shell gave wins over a later change in a kit.
 
 ## What Is Checked
 
-- **A setting name the deployment does not use**, in the host settings file:
-  every command that reads the settings warns. Compose would ignore it.
-- **A launch argument** of a kit or the host: `validate`, `run` and `restart`
+- **A setting name the deployment does not use** is refused by `--set`.
+- **A launch argument** of a kit or the shell: `validate`, `run` and `restart`
   refuse one that the service's command already passes, and warn about one the
   launch files do not declare.
 - **A config override of a file no node reads:** a parameter file can exist in
@@ -112,7 +125,7 @@ new one, and every command that reads it says where to move it.
 - A `<SERVICE>_LAUNCH_ARGS` line that is built on other settings, such as
   `${VEHICLE_MODEL}`, is not edited by argument: edit the file.
 - A settings file of a kit that sets a name the deployment does not use gets
-  no warning; the host settings file does.
+  no warning, when the name was written there by hand.
 - A config override file the command edits is written again as YAML, without
   the comments it had.
 - To try a node parameter on the running deployment only, set it with

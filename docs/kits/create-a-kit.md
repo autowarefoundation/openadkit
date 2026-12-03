@@ -6,8 +6,8 @@ of the release, its base, with the kit's files on top, so the kit holds only
 your differences. Every base is a simulation: a kit shows your vehicle's
 software in simulation, not on the vehicle.
 
-Without a kit, a deployment of the release takes your settings from the
-[host settings file](../getting-started/cli.md#settings) and your packages from
+Without a kit, a deployment of the release runs as it is: it takes a setting
+for one run from the [shell](../getting-started/cli.md#settings) and your packages from
 [`--ws`](kit-guide.md#without-a-kit). A kit keeps your changes, from config
 overrides to your vehicle, services and images, on top of a release that passed
 its [evidence](../releases/evidence.md), and takes the next release when you

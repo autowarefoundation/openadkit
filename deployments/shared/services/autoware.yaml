@@ -14,7 +14,6 @@ services:
       - ${OPENADKIT_CONFIG_BASE:?set by the openadkit CLI}:/openadkit/config/base:ro
       - ${OPENADKIT_CONFIG_KIT:?set by the openadkit CLI}:/openadkit/config/kit:ro
       - ${OPENADKIT_CONFIG_DEPLOYMENT:?set by the openadkit CLI}:/openadkit/config/deployment:ro
-      - ${OPENADKIT_CONFIG_HOST:?set by the openadkit CLI}:/openadkit/config/host:ro
       - ${OPENADKIT_OVERLAY_WS:?set by the openadkit CLI}:/openadkit/overlay_ws:ro
     # `ros2 launch` keeps running when one of its nodes dies. The image records
     # the death (components/shared/entrypoint/health), and the service turns

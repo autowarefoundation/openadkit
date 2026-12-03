@@ -38,7 +38,7 @@ _openadkit() {
         --role | --find | --service | --node | --set | --unset)
             return ;;
         --layer)
-            mapfile -t COMPREPLY < <(compgen -W "host kit deployment" -- "${cur}")
+            mapfile -t COMPREPLY < <(compgen -W "kit deployment" -- "${cur}")
             return ;;
         --version)
             [[ ${command} == install ]] && return ;;

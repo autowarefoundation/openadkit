@@ -390,23 +390,20 @@ def warn_unread_kit_files(root: Path, deployments: tuple[str, ...]) -> None:
         print(f"warning: this kit does not read {item}", file=sys.stderr)
 
 
-def warn_unused_host_settings(deployment: Deployment, catalog: Catalog) -> None:
-    for path, unused in settings.unused_host_settings(deployment, catalog.pinned).items():
-        print(f"warning: {path} sets {', '.join(unused)}, which {deployment.name} does not use", file=sys.stderr)
-    if deployment.old_host_settings.is_file():
-        print(
-            f"note: the host settings file is {deployment.host_settings} now; move {deployment.old_host_settings} there",
-            file=sys.stderr,
-        )
+def note_shell_settings(selection: Selection) -> Selection:
+    """Name the settings the shell gives: an export left in the shell would
+    otherwise change the deployment without a word."""
+    if selection.shell:
+        print(f"note: taken from the shell: {', '.join(sorted(selection.shell))}", file=sys.stderr)
+    return selection
 
 
 def warn_unread_overrides(root: Path, deployment: Deployment, selection: Selection) -> None:
     """Name a config override of a file that no node reads, when the nodes
-    read another package's copy of it. Only in the layers a user writes: the
-    host's, and those of a kit."""
-    layers = ("KIT", "DEPLOYMENT", "HOST") if deployment.base else ("HOST",)
+    read another package's copy of it. Only in a kit: the release's own
+    deployments are checked where they are made."""
     directories = [
-        path for layer in layers
+        path for layer in (("KIT", "DEPLOYMENT") if deployment.base else ())
         if (path := deployment.overlay_paths[f"OPENADKIT_CONFIG_{layer}"]) is not None
         and next(path.glob("autoware/*/**/*.yaml"), None)
     ]
@@ -483,10 +480,7 @@ def print_run_next_steps(
     print(f"running: {target}{on_base}")
     if "visualizer" in services:
         print(live.visualizer_address(tls))
-        print(
-            "password: REMOTE_PASSWORD (default openadkit; override in "
-            f"{deployment.host_settings})"
-        )
+        print("password: REMOTE_PASSWORD (default openadkit; set your own in the shell or in a kit)")
     if output:
         print(f"output: {output}")
     print(f"stop with: openadkit stop{f' --role {role}' if role else ''}")
@@ -551,8 +545,8 @@ def config_arguments(parser: argparse.ArgumentParser) -> None:
         "--unset", action="append", default=[], metavar="NAME", help="remove a setting, a launch argument or a node parameter's override"
     )
     parser.add_argument(
-        "--layer", choices=("host", "kit", "deployment"),
-        help="where --set and --unset write (default: the kit in a kit, or else this host's files)",
+        "--layer", choices=("kit", "deployment"),
+        help="where --set and --unset write in a kit: all of its deployments (default), or this one",
     )
 
 
@@ -705,12 +699,11 @@ def select(root: Path, catalog: Catalog, deployment: Deployment, args: argparse.
         warn_unread_kit_files(root, tuple(catalog.deployments))
     if getattr(args, "ws", None):
         deployment.use_workspace(Path(args.ws).expanduser().resolve())
-    warn_unused_host_settings(deployment, catalog)
     compose.ensure_runtime_user()
-    return settings.resolve(
+    return note_shell_settings(settings.resolve(
         deployment, catalog, getattr(args, "ros_distro", None), getattr(args, "gpu", False),
         role=getattr(args, "role", None), data_only=args.command == "fetch",
-    )
+    ))
 
 
 def check_deployment(deployment: Deployment, catalog: Catalog, selection: Selection) -> set[str]:
@@ -781,13 +774,14 @@ def setting_rows(root: Path, catalog: Catalog, deployment: Deployment, selection
     sources = settings.setting_sources(deployment, selection.gpu)
     defaults = settings.known_settings(deployment, catalog.pinned)
     rows = []
-    # A setting no env file sets keeps the default its Compose file gives it.
-    names = {*sources, *(name for name, default in defaults.items() if default is not None)}
+    # A setting no env file sets keeps the default its Compose file gives it; the shell wins over both.
+    names = {*sources, *selection.shell, *(name for name, default in defaults.items() if default is not None)}
     for name in sorted(name for name in names if not name.endswith("_LAUNCH_ARGS")):
-        value = selection.environment[name] if name in sources else defaults.get(name) or ""
+        value = selection.environment.get(name) or defaults.get(name) or ""
         if value and any(part in name for part in SECRET_SETTING_PARTS):
             value = "(set)"
-        rows.append((name, shown_path(root, sources[name]) if name in sources else "default", value))
+        source = "the shell" if name in selection.shell else shown_path(root, sources[name]) if name in sources else "default"
+        rows.append((name, source, value))
     return rows
 
 
@@ -867,10 +861,25 @@ def node_named(deployment: Deployment, found: list[nodes.Node], name: str) -> no
     return node
 
 
+def change_hint(catalog: Catalog, deployment: Deployment, name: str) -> str:
+    """How to change what a listing shows: in a kit, with --set."""
+    if catalog.kind == "kit":
+        return f"change one: openadkit config {deployment.name} --set {name}=VALUE, then openadkit restart"
+    return (
+        f"change one in a kit of your own (openadkit new), or give a setting for one run in the shell, "
+        f"as in NAME=VALUE openadkit run {deployment.name}"
+    )
+
+
 def config_command(root: Path, catalog: Catalog, deployment: Deployment, args: argparse.Namespace) -> int:
     if args.set or args.unset:
         if args.service or args.find or args.node:
             raise UsageError("--service, --find and --node list; they do not combine with --set or --unset")
+        if catalog.kind != "kit":
+            raise UsageError(
+                f"{deployment.name} is the release's: change it in a kit of your own (openadkit new), "
+                f"or give a setting for one run in the shell, as in NAME=VALUE openadkit run {deployment.name}"
+            )
         changes: list[tuple[str, str | None]] = [(name, None) for name in args.unset]
         for item in args.set:
             name, separator, value = item.partition("=")
@@ -891,7 +900,7 @@ def config_command(root: Path, catalog: Catalog, deployment: Deployment, args: a
     if args.find:
         rows = find_rows(services, setting_rows(root, catalog, deployment, selection), files, args.find)
         _print_table(("KIND", "NAME", "VALUE", "SET BY"), rows)
-        print(f"\nchange one: openadkit config {deployment.name} --set NAME=VALUE, then openadkit restart")
+        print(f"\n{change_hint(catalog, deployment, 'NAME')}")
         return 0
     if args.node:
         found = nodes.read(services.values())
@@ -905,7 +914,7 @@ def config_command(root: Path, catalog: Catalog, deployment: Deployment, args: a
         _print_table(headers, parameter_rows(node, running))
         if running is not None:
             print("\nRUNNING: empty where the running node has the value, or else what it has")
-        print(f"\nset one: openadkit config {deployment.name} --set {node.name}:PARAMETER=VALUE")
+        print(f"\n{change_hint(catalog, deployment, f'{node.name}:PARAMETER')}")
         return 0
     if args.service:
         service = launch_service(deployment, services, args.service)
@@ -915,7 +924,7 @@ def config_command(root: Path, catalog: Catalog, deployment: Deployment, args: a
         ])
         print()
         _print_table(("NODE", "PARAMETERS"), [(node.name, str(len(node.parameters))) for node in nodes.probe(service)[1]])
-        print(f"\nset an argument: openadkit config {deployment.name} --set {service.name}:ARGUMENT=VALUE")
+        print(f"\n{change_hint(catalog, deployment, f'{service.name}:ARGUMENT')}")
         print(f"list a node's parameters: openadkit config {deployment.name} --node NODE")
         return 0
     _print_table(("SETTING", "SET IN", "VALUE"), setting_rows(root, catalog, deployment, selection))
@@ -930,7 +939,7 @@ def config_command(root: Path, catalog: Catalog, deployment: Deployment, args: a
         f"list a service's launch arguments and nodes: openadkit config {deployment.name} --service SERVICE"
         f" ({', '.join(services)})"
     )
-    print(f"change one: openadkit config {deployment.name} --set NAME=VALUE, then openadkit restart")
+    print(change_hint(catalog, deployment, "NAME"))
     return 0
 
 
@@ -940,10 +949,7 @@ def edit_parameters(
     """--set and --unset for a node parameter, named NODE:PARAMETER: edit the
     config override of the file the node reads it from, in the layer that
     --layer names."""
-    layer = args.layer or ("kit" if deployment.base else "host")
-    if layer != "host" and not deployment.base:
-        raise UsageError(f"--layer {layer} is for a kit; {deployment.name} keeps its changes in the host's files")
-    directory = {"kit": deployment.root, "deployment": deployment.directory, "host": deployment.host_directory}[layer] / "config"
+    directory = (deployment.directory if args.layer == "deployment" else deployment.root) / "config"
     services = launch_args.launch_services(deployment, select(root, catalog, deployment, args))
     found = nodes.read(services.values())
     edits: dict[str, dict[str, tuple[str | None, Any]]] = {}
@@ -985,18 +991,6 @@ def edit_parameters(
         print(f"{'updated' if text else 'removed'} {shown_path(root, path)}")
 
 
-def settings_file(deployment: Deployment, layer: str | None) -> Path:
-    """The settings file --set and --unset edit: a kit's own, for all of its
-    deployments or for this one, or else the host settings file."""
-    kit = deployment.base is not None
-    layer = layer or ("kit" if kit else "host")
-    if layer == "host":
-        return deployment.host_settings
-    if not kit:
-        raise UsageError(f"--layer {layer} is for a kit; {deployment.name} keeps its changes in the host's files")
-    return (deployment.root if layer == "kit" else deployment.directory) / "settings.env"
-
-
 def edit_settings(
     root: Path, catalog: Catalog, deployment: Deployment, args: argparse.Namespace, changes: list[tuple[str, str | None]]
 ) -> None:
@@ -1004,12 +998,7 @@ def edit_settings(
     the deployment does not use. A launch argument, named SERVICE:ARGUMENT, is
     a word of the service's launch arguments setting, where the file holds
     only its own arguments."""
-    path = settings_file(deployment, args.layer)
-    old = deployment.old_host_settings
-    if path == deployment.host_settings and old.is_file() and not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        old.rename(path)
-        print(f"moved {shown_path(root, old)} to {shown_path(root, path)}")
+    path = (deployment.directory if args.layer == "deployment" else deployment.root) / "settings.env"
     assignments: dict[str, str] = {}
     removals = []
     selection = None
@@ -1074,7 +1063,9 @@ def edit_settings(
     passed = settings.launch_arguments(deployment, gpu)
     for name in assignments:
         if not name.endswith("_LAUNCH_ARGS"):
-            if sources[name] != path:
+            if name in os.environ:
+                print(f"note: the shell also sets {name}, and wins", file=sys.stderr)
+            elif sources[name] != path:
                 print(f"note: {shown_path(root, sources[name])} also sets {name}, and wins", file=sys.stderr)
             continue
         # A file read later wins by argument, not by setting.
@@ -1152,6 +1143,7 @@ def run_command(root: Path, catalog: Catalog, deployment: Deployment, args: argp
         "gpu": selection.gpu,
         "workspace": str(Path(args.ws).expanduser().resolve()) if args.ws else None,
         "skipped": sorted(skipped),
+        "shell": selection.shell,
     })
     started = time.monotonic()
     compose.start(deployment, selection, services, skipped)
@@ -1189,8 +1181,7 @@ def clean_command(root: Path, catalog: Catalog, deployment: Deployment, args: ar
     if not deployment.data:
         print("no data resources declared")
         return 0
-    warn_unused_host_settings(deployment, catalog)
-    selection = settings.resolve(deployment, catalog, data_only=True)
+    selection = note_shell_settings(settings.resolve(deployment, catalog, data_only=True))
     installed = data.check_installed_data(deployment, selection)
     compose.require_stopped(deployment)
     compose.require_data_unused(item["destination"] for item in installed)
@@ -1276,8 +1267,13 @@ def restart_command(args: argparse.Namespace) -> int:
     deployment = get_deployment(root, catalog, state["deployment"])
     if state["workspace"]:
         deployment.use_workspace(Path(state["workspace"]))
-    warn_unused_host_settings(deployment, catalog)
+    # The settings the shell gave `run`, unless this shell gives them again: they stay until `stop`.
+    for name, value in state.get("shell", {}).items():
+        os.environ.setdefault(name, value)
     selection = settings.resolve(deployment, catalog, state["rosDistro"], state["gpu"], role=state["role"])
+    if selection.shell:
+        print(f"note: taken from this shell, or the one that ran it: {', '.join(sorted(selection.shell))}", file=sys.stderr)
+    compose.write_run_state(project, {**state, "shell": selection.shell})
     compose.check_overlay_build(deployment, selection, catalog.devel_image(selection.ros_distro))
     launch_args.check(deployment, selection, pull=True)
     running = set(live.running_services(project))

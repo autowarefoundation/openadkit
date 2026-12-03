@@ -43,7 +43,7 @@ from ros2launch.api import get_share_file_path_from_package
 arguments: dict = {}
 nodes: list = []
 # The config override layers, as the images' entrypoint applies them.
-LAYERS = ("base", "kit", "deployment", "host")
+LAYERS = ("base", "kit", "deployment")
 # The YAML files the launch files open themselves, to pass their values directly.
 opened: list = []
 real_open = builtins.open

@@ -317,7 +317,7 @@ def test_real_kit_validates_against_its_source_base(tmp_path, compose_context):
     import validation_matrix
     [kit] = validation_matrix.make_example_kits(ROOT, tmp_path)
     assert json.loads((kit / "openadkit.json").read_text())["extends"] == str(ROOT)
-    # Documented host settings, used by the shared services and runtime.env.
+    # Documented settings, used by the shared services and runtime.env.
     (kit / "settings.env").write_text(
         "VEHICLE_ID=custom\nCYCLONEDDS_NETWORK_INTERFACE=eth0\nWEBSOCKIFY_BIND=0.0.0.0\nRVIZ_GPU=off\n"
     )
@@ -386,10 +386,9 @@ def test_kit_files_shared_by_deployments_and_host_reads_are_the_kits(tmp_path, c
     assert result.returncode == 0, result.stderr
 
 
-def test_centerpoint_models_mount_where_the_cli_installs_them(compose_context, tmp_path):
+def test_centerpoint_models_mount_where_the_cli_installs_them(compose_context, tmp_path, monkeypatch):
     import data
-    (tmp_path / "oak/settings").mkdir(parents=True, exist_ok=True)
-    (tmp_path / "oak/settings/logging-simulation.env").write_text("DATA_PATH=/srv/autoware_data\n")
+    monkeypatch.setenv("DATA_PATH", "/srv/autoware_data")
     deployment = catalog.get_deployment(ROOT, compose_context, "logging-simulation")
     selection = settings.resolve(deployment, compose_context, "humble", True)
     resource = next(item for item in deployment.data if item["destinationEnv"] == "CENTERPOINT_DATA_PATH")

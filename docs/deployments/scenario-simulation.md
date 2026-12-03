@@ -29,8 +29,8 @@ fails with the runner's exit code. The runner's log ends with
 
 ## Settings
 
-Set these in the host settings file,
-`~/.config/openadkit/scenario-simulation/settings.env`:
+Give these in the shell for one run, or in a kit's `settings.env`
+([Settings](../getting-started/cli.md#settings)):
 
 | Variable | Purpose | Default |
 |----------|---------|---------|
@@ -48,11 +48,11 @@ A relative `SCENARIO_HOST_PATH` resolves from
 rather than `~`.
 
 To run your own scenario, keep it outside the release. Create a directory, put
-the YAML there, and point the deployment at it in the host settings file:
+the YAML there, and point the deployment at it:
 
 ```bash
-SCENARIO_HOST_PATH=$HOME/openadkit-scenarios
-SCENARIO=/scenarios/my-scenario.yaml
+SCENARIO_HOST_PATH=$HOME/openadkit-scenarios SCENARIO=/scenarios/my-scenario.yaml \
+  openadkit run scenario-simulation
 ```
 
 The default `./scenarios` lies inside the installed release: files placed there

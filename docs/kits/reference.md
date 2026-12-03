@@ -171,7 +171,7 @@ plain `validate` checks each of them.
 | `version`, `extends` | The release, and what a kit pins |
 | `images` | The image of each service |
 | `modelSha256` | The digest of the resolved Compose model |
-| `configSha256` | The content digest of each config override layer: `base`, `kit`, `deployment` and `host` |
+| `configSha256` | The content digest of each config override layer: `base`, `kit` and `deployment` |
 | `overlaySha256` | The content digest of the overlay workspace, without its `build` and `log` directories |
 | `readySeconds` | How long `run` took to start the services, from pulling missing images until they settled |
 | `verify` | With `--verify`: the step's `service`, `seconds`, `exitCode` and `result`, `PASSED` or `FAILED` |

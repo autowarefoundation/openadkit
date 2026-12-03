@@ -403,7 +403,7 @@ def run_report(
         "modelSha256": hashlib.sha256(model.encode("utf-8")).hexdigest(),
         "configSha256": {
             layer: deployment_checksum(Path(mounted[f"OPENADKIT_CONFIG_{layer.upper()}"]))
-            for layer in ("base", "kit", "deployment", "host")
+            for layer in ("base", "kit", "deployment")
         },
         # What the services source; build products and logs are not.
         "overlaySha256": deployment_checksum(Path(mounted["OPENADKIT_OVERLAY_WS"]), exclude_dirs=("build", "log")),
@@ -645,6 +645,9 @@ def run_state_path(project: str) -> Path:
 def write_run_state(project: str, state: dict[str, Any]) -> None:
     path = run_state_path(project)
     path.parent.mkdir(parents=True, exist_ok=True)
+    # It holds the settings the shell gave, which may be a password.
+    path.touch()
+    path.chmod(0o600)
     path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
 
 

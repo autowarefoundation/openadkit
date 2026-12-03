@@ -83,11 +83,6 @@ def _home_root(part: str, default: str) -> Path:
     return home / part if home is not None else Path(expand_home("$HOME")) / default
 
 
-def settings_root() -> Path:
-    """Host settings and config overrides: one directory per deployment."""
-    return _user_root("settings", "XDG_CONFIG_HOME", ".config")
-
-
 def state_root() -> Path:
     """The CLI's own files, such as the empty directory for an absent layer."""
     return _user_root("state", "XDG_STATE_HOME", ".local/state")
@@ -319,7 +314,6 @@ class Deployment:
             "OPENADKIT_CONFIG_BASE": base.directory / "config" if base else None,
             "OPENADKIT_CONFIG_KIT": root / "config" if base else None,
             "OPENADKIT_CONFIG_DEPLOYMENT": directory / "config",
-            "OPENADKIT_CONFIG_HOST": self.host_directory / "config",
             "OPENADKIT_OVERLAY_WS": (root if base else directory) / "overlay_ws",
         }
         # What a kit's Compose files and settings name their paths with.
@@ -341,25 +335,6 @@ class Deployment:
         """Where its commands run: its own directory, which a kit deployment
         without files of its own does not have."""
         return self.directory if self.directory.is_dir() else self.root
-
-    @property
-    def host_directory(self) -> Path:
-        """This host's own files for the deployment, in the layout of a kit:
-        settings.env and config/. Loaded last, kept across upgrades."""
-        return settings_root() / self.name
-
-    @property
-    def host_settings(self) -> Path:
-        return self.host_directory / "settings.env"
-
-    @property
-    def old_host_settings(self) -> Path:
-        """Where the host settings file was before the host had config overrides; still read, first."""
-        return settings_root() / f"{self.name}.env"
-
-    @property
-    def host_settings_files(self) -> tuple[Path, Path]:
-        return self.old_host_settings, self.host_settings
 
     @property
     def output_directory(self) -> Path:
@@ -387,14 +362,8 @@ class Deployment:
         return bool(self.gpu_files)
 
     def env_files(self, gpu: bool = False) -> list[Path]:
-        """Base env files, then this deployment's, then the host settings file."""
-        result = [path for layer in self.env_layers for path in layer.files(gpu)]
-        for host_file in self.host_settings_files:
-            if host_file.exists():
-                if not host_file.is_file():
-                    raise OpenADKitError(f"host settings file is not a regular file: {host_file}")
-                result.append(host_file)
-        return result
+        """Base env files, then this deployment's."""
+        return [path for layer in self.env_layers for path in layer.files(gpu)]
 
     def compose_files(self, gpu: bool, role: str | None = None) -> list[Path]:
         """Only explicitly selected files; each entrypoint owns its whole graph."""
@@ -533,7 +502,7 @@ def _load_kit(root: Path, value: dict[str, Any]) -> Catalog:
         else:
             external_images[name] = image
     deployments = parse_deployment_refs(value.get("deployments"), "kit")
-    # A deployment's name keys its host settings file, output directory and
+    # A deployment's name keys its output directory and
     # Compose project, so a kit's must not be one of the release's.
     taken = sorted(set(deployments) & set(extended.deployments))
     if taken:

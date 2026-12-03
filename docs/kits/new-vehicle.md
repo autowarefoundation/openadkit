@@ -26,7 +26,7 @@ read four packages:
     ```
 
     A map too large for the kit's repository stays outside it: give its
-    absolute path in the host settings file instead. The CLI uses a map
+    absolute path in the shell instead, as `MAP_PATH`. The CLI uses a map
     directory of yours as it is
     ([Downloaded Data](../getting-started/cli.md#downloaded-data)).
 4. Build and run: `openadkit build`, then `openadkit run --verify`. The base's

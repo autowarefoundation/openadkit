@@ -14,8 +14,8 @@ which runs `{{base}}` with this kit's files on top.
 | `deployments/<name>/compose.yaml` | Its services, when it adds or changes any | That deployment |
 
 Settings apply in this order, and a later one wins: the base, the kit, the
-deployment, then your host's own files. Config overrides apply in the same
-order.
+deployment. Config overrides apply in the same order. A setting given in the
+shell wins over them, for that run.
 
 ```bash
 {{run}}

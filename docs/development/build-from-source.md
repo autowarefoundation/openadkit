@@ -108,7 +108,9 @@ docker buildx bake -f components/docker-bake.hcl --load planning-simulation
 - A [kit](../kits/create-a-kit.md)'s overlay workspace needs no local build:
   `openadkit build` runs in the upstream Autoware devel images that
   `openadkit.json` pins as `DEVEL_IMAGE` and `DEVEL_GPU_IMAGE`. They belong to
-  the Autoware release in `.github/autoware.ref`; move the pins with it.
+  the Autoware release in `.github/autoware.ref`; move the pins with it. They
+  hold that release as tagged, so an overlay does not compile against headers or
+  messages you changed in `autoware/src`.
 
 ### Run a CI Build's Images
 

@@ -34,7 +34,7 @@ SUBJECT_RE = re.compile(r"^Subject:\s*(?:\[PATCH[^\]]*\]\s*)?(.+)$", re.MULTILIN
 # definitions. Kits build in upstream's devel images, which hold the release
 # as tagged, so a patch must leave these as they are.
 CHANGED_RE = re.compile(r'^diff --git "?a/(.+?)"? "?b/(.+?)"?$', re.MULTILINE)
-OVERLAY_INTERFACE_RE = re.compile(r"(?:^|/)include/.+\.(?:h|hh|hpp|hxx|ipp)$|\.(?:msg|srv|action|idl)$")
+OVERLAY_INTERFACE_RE = re.compile(r"(?:^|/)include/.+\.(?:h|hh|hpp|hxx|ipp|cuh)$|\.(?:msg|srv|action|idl)$")
 
 
 def fail(message: str) -> NoReturn:

@@ -842,16 +842,20 @@ def check_overlay_build(deployment: Deployment, selection: Selection, catalog: C
         return
     if stamp.get("rosDistro") == selection.ros_distro and (not image or stamp.get("image") in {image, gpu_image} - {None}):
         if not stamp.get("complete"):
+            # Without --gpu, the retry of a CUDA build would start over without CUDA.
+            gpu = " --gpu" if stamp.get("image") == gpu_image else ""
             print(f"warning: overlay workspace: the last build of {workspace} failed, so some packages may "
-                  f"be missing; build it: openadkit build {workspace}", file=sys.stderr)
+                  f"be missing; build it: openadkit build {workspace}{gpu}", file=sys.stderr)
         elif selection.gpu and gpu_image and stamp.get("image") != gpu_image:
             print(f"warning: overlay workspace: {workspace} was built without CUDA; a package in it that "
                   "needs CUDA has no library and hides the image's own. If it holds one, build it: "
                   f"openadkit build {workspace} --gpu", file=sys.stderr)
         return
+    # The image of another release does not tell whether that build had CUDA.
+    gpu = " (add --gpu if a package in it needs CUDA)" if selection.gpu and gpu_image else ""
     raise OpenADKitError(
         f"overlay workspace {workspace} was built for {stamp.get('rosDistro')} in {stamp.get('image')}; "
-        f"rebuild it: openadkit build {workspace} --ros-distro {selection.ros_distro}"
+        f"rebuild it: openadkit build {workspace} --ros-distro {selection.ros_distro}{gpu}"
     )
 
 

@@ -2700,8 +2700,8 @@ def test_an_overlay_built_for_another_distro_or_image_stops(tmp_path, capsys):
     stamp = kit / "overlay_ws/install/.openadkit-overlay.json"
     stamp.parent.mkdir(parents=True)
 
-    def check(image, distro="humble", gpu=False):
-        stamp.write_text(json.dumps({"image": image, "rosDistro": distro, "complete": True}))
+    def check(image, distro="humble", gpu=False, complete=True):
+        stamp.write_text(json.dumps({"image": image, "rosDistro": distro, "complete": complete}))
         cli_compose.check_overlay_build(deployment, types.SimpleNamespace(ros_distro="humble", gpu=gpu), catalog)
         return capsys.readouterr().err
 
@@ -2710,10 +2710,15 @@ def test_an_overlay_built_for_another_distro_or_image_stops(tmp_path, capsys):
     # Built without CUDA, a package that needs it would hide the image's own in a GPU run.
     warning = check(devel, gpu=True)
     assert "was built without CUDA" in warning and f"openadkit build {kit / 'overlay_ws'} --gpu" in warning
+    # The retry of a failed build keeps its mode.
+    assert check(devel_gpu, gpu=True, complete=False).endswith(f"openadkit build {kit / 'overlay_ws'} --gpu\n")
+    assert check(devel, gpu=True, complete=False).endswith(f"openadkit build {kit / 'overlay_ws'}\n")
     rebuild = re.escape(f"rebuild it: openadkit build {kit / 'overlay_ws'} --ros-distro humble")
     for image, distro in ((devel, "jazzy"), ("devel:1", "humble")):
-        with pytest.raises(cli_manifest.OpenADKitError, match=rebuild):
+        with pytest.raises(cli_manifest.OpenADKitError, match=f"{rebuild}$"):
             check(image, distro)
+        with pytest.raises(cli_manifest.OpenADKitError, match=rebuild + re.escape(" (add --gpu")):
+            check(image, distro, gpu=True)
 
 
 def test_validate_json_reports_a_broken_kit_as_json(tmp_path):

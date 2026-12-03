@@ -87,7 +87,7 @@ def test_a_backport_without_upstream_or_that_does_not_apply_fails_the_build(tmp_
 def test_a_backport_that_changes_what_overlays_compile_against_fails_the_build(tmp_path):
     # Kits build in upstream's devel images, as tagged: a patched header would not be in them.
     _, patch = upstream_fix(tmp_path)
-    for path in ("planner/include/planner/limits.hpp", "planner_msgs/msg/Limit.msg"):
+    for path in ("planner/include/planner/limits.hpp", "planner/include/planner/memory.cuh", "planner_msgs/msg/Limit.msg"):
         result = run("list", line(tmp_path / path.rsplit(".", 1)[1], patch.replace("planner.py", path)))
         assert result.returncode != 0 and f"changes {path}, which overlay workspaces compile against" in result.stderr
     # A rename has no content lines to go by.

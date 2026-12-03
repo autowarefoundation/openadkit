@@ -1138,22 +1138,22 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#one-kit-one-or-more-deployments" class="md-nav__link">
+  <a href="#one-kit-several-deployments" class="md-nav__link">
     <span class="md-ellipsis">
       
-        One Kit, One or More Deployments
+        One Kit, Several Deployments
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="One Kit, One or More Deployments">
+    <nav class="md-nav" aria-label="One Kit, Several Deployments">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#another-deployment-of-the-same-kit" class="md-nav__link">
+  <a href="#add-or-remove-a-deployment" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Another Deployment of the Same Kit
+        Add or Remove a Deployment
       
     </span>
   </a>
@@ -1791,22 +1791,22 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#one-kit-one-or-more-deployments" class="md-nav__link">
+  <a href="#one-kit-several-deployments" class="md-nav__link">
     <span class="md-ellipsis">
       
-        One Kit, One or More Deployments
+        One Kit, Several Deployments
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="One Kit, One or More Deployments">
+    <nav class="md-nav" aria-label="One Kit, Several Deployments">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#another-deployment-of-the-same-kit" class="md-nav__link">
+  <a href="#add-or-remove-a-deployment" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Another Deployment of the Same Kit
+        Add or Remove a Deployment
       
     </span>
   </a>
@@ -1891,29 +1891,35 @@
 <p><code>openadkit new</code> makes a kit: your own project, which extends this release
 without copying it. A kit holds one or more deployments. Each runs a deployment
 of the release, its base, with the kit's files on top, so the kit holds only
-your differences. Every base is a simulation: a kit shows your vehicle's
-software in simulation, not on the vehicle.</p>
+your differences. A new kit has a deployment on each deployment of the release,
+and the packages of a vehicle of its own. Every base is a simulation: a kit
+shows your vehicle's software in simulation, not on the vehicle.</p>
 <p>Without a kit, a deployment of the release runs as it is: it takes a setting
 for one run from the <a href="../../getting-started/cli/#settings">shell</a> and your packages from
 <a href="../kit-guide/#without-a-kit"><code>--ws</code></a>. A kit keeps your changes, from config
 overrides to your vehicle, services and images, on top of a release that passed
 its <a href="../../releases/evidence/">evidence</a>, and takes the next release when you
 change <code>extends</code> (<a href="../kit-guide/#upgrade-without-losing-your-work">Upgrade</a>).</p>
-<div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>new<span class="w"> </span>my-kit<span class="w">                       </span><span class="c1"># on top of planning-simulation</span>
-openadkit<span class="w"> </span>new<span class="w"> </span>my-kit<span class="w"> </span>--base<span class="w"> </span>scenario-simulation
+<div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>new<span class="w"> </span>my-kit
 </code></pre></div>
 <p>Commands are shown as the release installer installs them. From a source
 checkout, call its launcher by path: <code>./openadkit</code> in the checkout, or
 <code>&lt;checkout&gt;/openadkit</code> in a kit.</p>
-<h2 id="one-kit-one-or-more-deployments">One Kit, One or More Deployments<a class="headerlink" href="#one-kit-one-or-more-deployments" title="Permanent link">#</a></h2>
+<h2 id="one-kit-several-deployments">One Kit, Several Deployments<a class="headerlink" href="#one-kit-several-deployments" title="Permanent link">#</a></h2>
 <div class="highlight"><pre><span></span><code>my-kit/
 ├── openadkit.json
 ├── settings.env                          # every deployment
 ├── config/autoware/                      # every deployment
 ├── overlay_ws/src/                       # every deployment
+│   ├── kit_vehicle_description/          # the kit's vehicle and sensor kit
+│   ├── kit_vehicle_launch/
+│   ├── kit_sensor_kit_description/
+│   └── kit_sensor_kit_launch/
 └── deployments/
-    └── my-kit-planning-simulation/
-        └── settings.env                  # this deployment only
+    ├── my-kit-planning-simulation/
+    │   └── settings.env                  # this deployment only
+    ├── my-kit-logging-simulation/
+    └── ...                               # one for each deployment of the release
 </code></pre></div>
 <p><code>openadkit.json</code> is the kit's one manifest. It pins the release (<code>extends</code>) and
 lists the kit's deployments, each with its <code>base</code>:</p>
@@ -1922,7 +1928,11 @@ lists the kit's deployments, each with its <code>base</code>:</p>
 <span class="w">  </span><span class="nt">"kind"</span><span class="p">:</span><span class="w"> </span><span class="s2">"kit"</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"extends"</span><span class="p">:</span><span class="w"> </span><span class="s2">"v2.0.0"</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"deployments"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="nt">"my-kit-planning-simulation"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"base"</span><span class="p">:</span><span class="w"> </span><span class="s2">"planning-simulation"</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="nt">"my-kit-planning-simulation"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"base"</span><span class="p">:</span><span class="w"> </span><span class="s2">"planning-simulation"</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"my-kit-logging-simulation"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"base"</span><span class="p">:</span><span class="w"> </span><span class="s2">"logging-simulation"</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"my-kit-scenario-simulation"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"base"</span><span class="p">:</span><span class="w"> </span><span class="s2">"scenario-simulation"</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"my-kit-carla-simulation"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"base"</span><span class="p">:</span><span class="w"> </span><span class="s2">"carla-simulation"</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"my-kit-safety-island-simulation"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"base"</span><span class="p">:</span><span class="w"> </span><span class="s2">"safety-island-simulation"</span><span class="w"> </span><span class="p">}</span>
 <span class="w">  </span><span class="p">},</span>
 <span class="w">  </span><span class="nt">"externalImages"</span><span class="p">:</span><span class="w"> </span><span class="p">{}</span>
 <span class="p">}</span>
@@ -1937,31 +1947,30 @@ lists the kit's deployments, each with its <code>base</code>:</p>
   downloads and verify step; <code>requirements</code> in its manifest entry may narrow
   the first three. Without a <code>compose.yaml</code> it runs its base's services.</li>
 </ul>
-<p><code>new</code> names the first deployment after the kit and its base. The name is yours
+<p><code>new</code> names each deployment after the kit and its base. The name is yours
 to change: it is the key in <code>openadkit.json</code>, and its directory follows it. It
 cannot be the name of a deployment of the release, such as
 <code>planning-simulation</code>.</p>
-<h3 id="another-deployment-of-the-same-kit">Another Deployment of the Same Kit<a class="headerlink" href="#another-deployment-of-the-same-kit" title="Permanent link">#</a></h3>
-<p>To run the same vehicle on another base, add one entry:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">"deployments"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="nt">"my-kit-planning-simulation"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"base"</span><span class="p">:</span><span class="w"> </span><span class="s2">"planning-simulation"</span><span class="w"> </span><span class="p">},</span>
-<span class="w">  </span><span class="nt">"my-kit-logging-simulation"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"base"</span><span class="p">:</span><span class="w"> </span><span class="s2">"logging-simulation"</span><span class="w"> </span><span class="p">}</span>
-<span class="p">}</span>
-</code></pre></div>
-<p>It gets the kit's settings, config overrides and packages. Make
-<code>deployments/my-kit-logging-simulation/</code> only when it needs files of its own.
-What you wrote at the kit root now applies to both, so move what only one of
-them needs into its directory.</p>
+<h3 id="add-or-remove-a-deployment">Add or Remove a Deployment<a class="headerlink" href="#add-or-remove-a-deployment" title="Permanent link">#</a></h3>
+<p>To drop a deployment you do not use, remove its entry and its directory. To
+add one, such as the deployment of a later release, add an entry with its
+<code>base</code>. It gets the kit's settings, config overrides and packages; make its
+directory only when it needs files of its own. What you write at the kit root
+applies to every deployment, so what only one of them needs goes into its
+directory.</p>
 <h2 id="run-and-stop">Run and Stop<a class="headerlink" href="#run-and-stop" title="Permanent link">#</a></h2>
 <div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>my-kit
-openadkit<span class="w"> </span>run<span class="w"> </span>--verify<span class="w">          </span><span class="c1"># start, wait until ready, run the base's verify step</span>
+openadkit<span class="w"> </span>run<span class="w"> </span>my-kit-planning-simulation<span class="w"> </span>--verify<span class="w">   </span><span class="c1"># start, wait until ready, run the base's verify step</span>
 openadkit<span class="w"> </span>stop
 </code></pre></div>
-<p>Inside a kit with one deployment the commands need no name; from elsewhere,
-name the kit by its directory: <code>openadkit run ./my-kit</code>. With several
-deployments, <code>run</code> takes the name of one, while <code>validate</code> and <code>fetch</code> without
-a name act on each of them. From elsewhere, one of them is
-<code>./my-kit/deployments/&lt;name&gt;</code>, also while it has no directory of its own. A kit on a source checkout
+<p><code>run</code> takes the name of a deployment, or its directory:
+<code>openadkit run deployments/my-kit-planning-simulation</code>, and
+<code>./my-kit/deployments/&lt;name&gt;</code> from elsewhere, also while it has no directory of
+its own. <code>validate</code> and <code>fetch</code> without a name act on each deployment, so
+<code>fetch</code> downloads the data of all of them: name the ones you use.
+<code>validate</code> names and skips one that does not run on this host, on the ROS
+distro or in the GPU mode you asked for. A kit with one deployment needs no
+name, and from elsewhere its directory names it: <code>openadkit run ./my-kit</code>. A kit on a source checkout
 runs that checkout's local build, or the CI build <code>OPENADKIT_BUILD</code> names; see
 <a href="../kit-guide/#3-overlay-workspace">Overlay Workspace</a>.</p>
 <p>For Jazzy, add <code>--ros-distro jazzy</code> to <code>run</code> and <code>validate</code>.
@@ -1975,7 +1984,8 @@ extension point on Humble and Jazzy.</p>
 <p>Put your ROS packages in <code>overlay_ws/src</code>, then build them and restart the
 services, or only the one that runs them. The build runs in the release's devel
 image, so the host needs no ROS, and the next build compiles only what changed.
-For Jazzy, add <code>--ros-distro jazzy</code> to <code>build</code> too:</p>
+For Jazzy, add <code>--ros-distro jazzy</code> to <code>build</code> too; for a package that needs
+CUDA or TensorRT, add <code>--gpu</code>:</p>
 <div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>build<span class="w">                 </span><span class="c1"># overlay_ws, in the release's devel image</span>
 openadkit<span class="w"> </span>restart<span class="w">               </span><span class="c1"># or: openadkit restart &lt;service&gt;</span>
 </code></pre></div>
@@ -1997,8 +2007,8 @@ openadkit<span class="w"> </span>restart<span class="w">               </span><s
 rather than mounting over <code>/opt/autoware</code> or replacing a base service's
 command.</p>
 <ul>
-<li><a href="../new-vehicle/">A New Vehicle</a>: your vehicle and sensor packages, and your
-  map.</li>
+<li><a href="../new-vehicle/">A New Vehicle</a>: the kit's vehicle and sensor packages, and
+  your map.</li>
 <li><a href="../kit-guide/">Kit Guide</a>: the settings order, config overrides, the overlay
   workspace, extra services and image replacement.</li>
 <li><a href="../reference/">Manifest and Output Reference</a>: every field of

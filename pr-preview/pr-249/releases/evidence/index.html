@@ -1856,7 +1856,7 @@ distro, architecture and topology:</p>
 <td><code>example-kit-planning-simulation</code></td>
 <td>Humble, Jazzy</td>
 <td>amd64, arm64</td>
-<td>Single host: a kit made with <code>openadkit new</code> on Planning Simulation, plus a fixture that uses every extension point and its own vehicle and sensor kit packages</td>
+<td>Single host: the Planning Simulation deployment of a kit made with <code>openadkit new</code>, plus a fixture that uses every extension point and selects the kit's own vehicle and sensor kit packages</td>
 </tr>
 </tbody>
 </table>
@@ -1866,12 +1866,13 @@ distro, architecture and topology:</p>
 units instead:</p>
 <ul>
 <li><strong>L0:</strong> manifests and Compose configuration validate; the example kit's cell
-  validates each of the kit's deployments, of which it runs the first. One cell
-  per distro
-  also checks that the images' launch files read every launch argument the
-  deployments pass, the exempt deployments included: <code>ros2 launch</code> ignores an
-  argument it does not know, so a renamed Autoware argument would otherwise do
-  nothing without any error.</li>
+  validates each of the kit's deployments that runs on the cell's architecture
+  and distro, of which it runs the first. One cell per distro also checks that
+  the images' launch files read every launch argument the deployments pass, the
+  exempt deployments included: <code>ros2 launch</code> ignores an argument it does not
+  know, so a renamed Autoware argument would otherwise do nothing without any
+  error. The same cell checks that the vehicle and sensor kit of <code>openadkit new</code>
+  still match the images' sample ones.</li>
 <li><strong>L1:</strong> <code>openadkit run</code> returns: the deployment's healthchecks pass, so its
   ROS interfaces are present and its topics publish. After the other checks,
   no service has turned unhealthy, so no node died during them. The cell then

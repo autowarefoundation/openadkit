@@ -1164,10 +1164,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#carla-simulation-keeps-its-sensor-kit" class="md-nav__link">
+  <a href="#limits-of-carla-and-safety-island-simulation" class="md-nav__link">
     <span class="md-ellipsis">
       
-        CARLA Simulation Keeps Its Sensor Kit
+        Limits of CARLA and Safety Island Simulation
       
     </span>
   </a>
@@ -1711,10 +1711,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#carla-simulation-keeps-its-sensor-kit" class="md-nav__link">
+  <a href="#limits-of-carla-and-safety-island-simulation" class="md-nav__link">
     <span class="md-ellipsis">
       
-        CARLA Simulation Keeps Its Sensor Kit
+        Limits of CARLA and Safety Island Simulation
       
     </span>
   </a>
@@ -1790,17 +1790,18 @@ makes the four packages it reads in the kit's <code>overlay_ws/src</code>. With
 <p>The <code>kit_</code> prefix keeps them apart from the packages of the images. To name
 them after your vehicle, rename the four packages and the two settings
 together.</p>
-<p>They start as the sample vehicle. Its dimensions, simulator model and sensor
-poses are copies in the two <code>config</code> directories, yours to change. Its body,
-its sensors' URDF and its sensor launch files stay in Autoware's <code>sample_*</code>
-packages, which yours include: replace an include with your own files when
-your vehicle differs there. A new kit runs the sample vehicle until its
-settings select these packages.</p>
+<p>They start as the sample vehicle. Its dimensions, simulator model, sensor poses
+and lidar crop boxes are copies in the <code>config</code> directories, yours to change.
+Its body, its sensors' URDF and its sensor launch files stay in Autoware's
+<code>sample_*</code> packages, which yours include: replace an include with your own
+files when your vehicle differs there. A new kit runs the sample vehicle until
+its settings select these packages.</p>
 <ol>
 <li>Change the packages to your vehicle, starting with the parameters in the
    table below.</li>
 <li>Remove the <code>#</code> from <code>VEHICLE_MODEL</code> and <code>SENSOR_MODEL</code> in the kit's
-   <code>settings.env</code>, so every deployment of the kit runs your vehicle.</li>
+   <code>settings.env</code>, so every deployment of the kit runs your vehicle, with
+   <a href="#limits-of-carla-and-safety-island-simulation">two limits</a>.</li>
 <li>Point <code>MAP_PATH</code> at your map and name its files. In the kit's
    <code>settings.env</code> this applies to every deployment of the kit:<div class="highlight"><pre><span></span><code><span class="nv">MAP_PATH</span><span class="o">=</span><span class="si">${</span><span class="nv">OPENADKIT_KIT</span><span class="si">}</span>/map
 <span class="nv">LANELET2_MAP_FILE</span><span class="o">=</span>my_town.osm
@@ -1821,16 +1822,26 @@ vehicle and system services look up the two <code>_launch</code> packages on eve
 <code>validate</code> does not check for them. When one is missing, <code>run</code> reports the
 service that failed, and <code>openadkit logs &lt;service&gt;</code> names the package. Every
 release tests this path: the example kit drives with four such packages.</p>
-<h2 id="carla-simulation-keeps-its-sensor-kit">CARLA Simulation Keeps Its Sensor Kit<a class="headerlink" href="#carla-simulation-keeps-its-sensor-kit" title="Permanent link">#</a></h2>
-<p>The kit's settings apply to every deployment, but CARLA simulates the sensors
-of its own sensor kit. So <code>openadkit new</code> keeps that sensor kit in the CARLA
-deployment's own <code>deployments/&lt;name&gt;/settings.env</code>, which wins over the kit's.
-A CARLA deployment you add yourself needs the same line:</p>
+<h2 id="limits-of-carla-and-safety-island-simulation">Limits of CARLA and Safety Island Simulation<a class="headerlink" href="#limits-of-carla-and-safety-island-simulation" title="Permanent link">#</a></h2>
+<p>The kit's settings apply to every deployment, but two of them simulate or
+control a vehicle that the kit's packages do not describe:</p>
+<ul>
+<li><strong>CARLA Simulation</strong> drives CARLA's Toyota Prius, while Autoware plans and
+  controls with your vehicle's dimensions.</li>
+<li><strong>Safety Island Simulation</strong> controls with the dimensions built into the
+  Safety Island's binary, which are close to the sample vehicle's. The rest of
+  Autoware and the simulator use yours, so the further your wheel base is from
+  the sample's, the less its driving says about your vehicle.</li>
+</ul>
+<p>CARLA also simulates the sensors of its own sensor kit. So <code>openadkit new</code>
+keeps that sensor kit in the CARLA deployment's own
+<code>deployments/&lt;name&gt;/settings.env</code>, which wins over the kit's. A CARLA
+deployment you add yourself needs the same line:</p>
 <div class="highlight"><pre><span></span><code><span class="nv">SENSOR_MODEL</span><span class="o">=</span>carla_sensor_kit
 </code></pre></div>
 <h2 id="parameters-to-review">Parameters to Review<a class="headerlink" href="#parameters-to-review" title="Permanent link">#</a></h2>
 <p>Autoware's defaults describe a passenger car. Review these for your vehicle.
-The first two are in your packages. The others belong to Autoware packages, so
+The first three are in your packages. The others belong to Autoware packages, so
 change them with <a href="../kit-guide/#2-config-overrides">config overrides</a>; their package and
 path depend on the release's Autoware version, so look them up in its images and
 check <code>run</code>'s override warnings.</p>
@@ -1852,6 +1863,11 @@ check <code>run</code>'s override warnings.</p>
 <td>Sensor poses</td>
 <td>your sensor kit's <code>sensor_kit_calibration.yaml</code> and <code>sensors_calibration.yaml</code></td>
 <td>A wrong sign or offset shows up as a localization error of the same size.</td>
+</tr>
+<tr>
+<td>The vehicle's own body and mirrors, as boxes around <code>base_link</code></td>
+<td>your sensor kit launch package's <code>crop_box_filter_self.param.yaml</code> and <code>crop_box_filter_mirror.param.yaml</code></td>
+<td>The lidar points inside them are dropped. They do not follow the dimensions: around a larger vehicle, its own body shows up as an obstacle.</td>
 </tr>
 <tr>
 <td><code>nominal_latency</code>, <code>assumed_limit_acc</code></td>

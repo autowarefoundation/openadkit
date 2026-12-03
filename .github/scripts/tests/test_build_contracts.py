@@ -17,6 +17,7 @@ sys.path[:0] = [str(ROOT / "cli"), str(ROOT / ".github/scripts")]
 import build as matrices  # noqa: E402
 import catalog  # noqa: E402
 import compose  # noqa: E402
+import launch_args  # noqa: E402
 import settings  # noqa: E402
 
 INVENTORY = json.loads((ROOT / ".github/image-inventory.json").read_text())
@@ -185,6 +186,33 @@ def compose_context(tmp_path, monkeypatch):
     return catalog.load_catalog(ROOT)
 
 
+@pytest.mark.parametrize("name", sorted(path.parent.name for path in (ROOT / "deployments").glob("*/deployment.json")))
+def test_every_ros2_launch_service_takes_its_launch_args_setting(compose_context, name):
+    # <SERVICE>_LAUNCH_ARGS passes the launch arguments no setting passes; a
+    # launch without it leaves them out of reach.
+    deployment = catalog.get_deployment(ROOT, compose_context, name)
+    selection = settings.resolve(deployment, compose_context, "humble", False)
+    model = json.loads(compose.run_compose(deployment, selection, ["config", "--format", "json"]).stdout)["services"]
+    launched = {service for service, value in model.items() if (value.get("command") or [])[:2] == ["ros2", "launch"]}
+    services = launch_args.launch_services(deployment, selection)
+    assert launched and set(services) == launched
+    # The CLI does not check what the release's own files pass, so this does: no argument twice.
+    passed = settings.launch_arguments(deployment, selection.gpu)
+    assert not [(name, argument) for name, service in services.items() for argument in passed.get(service.setting, {}) if argument in service.fixed]
+    if name == "carla-simulation":
+        # A healthcheck duration reads this setting too, so it resolves as its value, not as a marker.
+        assert services["carla-interface"].fixed["timeout"] == "CARLA_LOAD_TIMEOUT"
+
+
+def test_a_gpu_settings_file_replaces_a_launch_argument_and_keeps_the_others(compose_context):
+    # Compose alone would replace PLANNING_LAUNCH_ARGS whole with what settings.gpu.env gives it.
+    deployment = catalog.get_deployment(ROOT, compose_context, "planning-simulation")
+    selection = settings.resolve(deployment, compose_context, "humble", True)
+    model = json.loads(compose.run_compose(deployment, selection, ["config", "--format", "json"]).stdout)["services"]
+    arguments = dict(word.split(":=", 1) for word in model["planning"]["command"] if ":=" in word)
+    assert arguments["planning_setting"] == "diffusion_planner" and arguments["module_preset"] == "default"
+
+
 def test_third_party_services_stay_in_the_deployments_that_use_them():
     # deployments/shared holds what runs on Open AD Kit's own images. A
     # simulator, or the bridge between split-host roles, is the deployment's.
@@ -292,7 +320,7 @@ def test_real_kit_validates_against_its_source_base(tmp_path, compose_context):
     import validation_matrix
     [kit] = validation_matrix.make_example_kits(ROOT, tmp_path)
     assert json.loads((kit / "openadkit.json").read_text())["extends"] == str(ROOT)
-    # Documented host settings, used by the shared services and runtime.env.
+    # Documented settings, used by the shared services and runtime.env.
     (kit / "settings.env").write_text(
         "VEHICLE_ID=custom\nCYCLONEDDS_NETWORK_INTERFACE=eth0\nWEBSOCKIFY_BIND=0.0.0.0\nRVIZ_GPU=off\n"
         "SENSOR_MODEL=kit_sensor_kit\n"
@@ -303,7 +331,7 @@ def test_real_kit_validates_against_its_source_base(tmp_path, compose_context):
                                 cwd=kit, env=dict(os.environ), text=True, capture_output=True, timeout=30)
         assert result.returncode == 0, result.stderr
         assert json.loads(result.stdout)["base"] == base
-    result = subprocess.run([str(ROOT / "openadkit"), "config", "example-kit-logging-simulation"],
+    result = subprocess.run([str(ROOT / "openadkit"), "compose", "example-kit-logging-simulation"],
                             cwd=kit, env=dict(os.environ), text=True, capture_output=True, timeout=30)
     assert result.returncode == 0, result.stderr
     services = json.loads(result.stdout)["services"]
@@ -362,10 +390,9 @@ def test_kit_files_shared_by_deployments_and_host_reads_are_the_kits(tmp_path, c
     assert result.returncode == 0, result.stderr
 
 
-def test_centerpoint_models_mount_where_the_cli_installs_them(compose_context, tmp_path):
+def test_centerpoint_models_mount_where_the_cli_installs_them(compose_context, tmp_path, monkeypatch):
     import data
-    (tmp_path / "oak/settings").mkdir(parents=True, exist_ok=True)
-    (tmp_path / "oak/settings/logging-simulation.env").write_text("DATA_PATH=/srv/autoware_data\n")
+    monkeypatch.setenv("DATA_PATH", "/srv/autoware_data")
     deployment = catalog.get_deployment(ROOT, compose_context, "logging-simulation")
     selection = settings.resolve(deployment, compose_context, "humble", True)
     resource = next(item for item in deployment.data if item["destinationEnv"] == "CENTERPOINT_DATA_PATH")

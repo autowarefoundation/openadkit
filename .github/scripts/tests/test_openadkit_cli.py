@@ -23,8 +23,10 @@ sys.path.insert(0, str(ROOT / "cli"))
 import catalog as cli_catalog  # noqa: E402
 import compose as cli_compose  # noqa: E402
 import data as cli_data  # noqa: E402
+import launch_args as cli_launch_args  # noqa: E402
 import live as cli_live  # noqa: E402
 import manifest as cli_manifest  # noqa: E402
+import nodes as cli_nodes  # noqa: E402
 import settings as cli_settings  # noqa: E402
 
 ENTRYPOINT = ROOT / "openadkit"
@@ -237,12 +239,6 @@ elif "up --detach" in text:
 
 def recorded(calls):
     return [json.loads(line) for line in calls.read_text().splitlines()] if calls.exists() else []
-
-
-def host_settings(root, text, name="example"):
-    path = root.parent / f"home/.config/openadkit/{name}.env"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
 
 
 def extending_kit(tmp_path, root, *, extends=None, external_images=None):
@@ -584,15 +580,14 @@ def test_install_defaults_to_the_root_kits_resolve_extends_from(tmp_path):
     assert (tmp_path / "oak/releases/openadkit-v1.3.0/openadkit").is_file()
 
 
-def test_openadkit_home_holds_settings_state_output_and_data(tmp_path, monkeypatch):
+def test_openadkit_home_holds_state_output_and_data(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.delenv("OPENADKIT_HOME", raising=False)
     assert cli_catalog.data_root() == tmp_path / "home/autoware_data"
     assert cli_catalog.output_root() == tmp_path / "home/openadkit-output"
     monkeypatch.setenv("OPENADKIT_HOME", str(tmp_path / "oak"))
-    assert [cli_catalog.settings_root(), cli_catalog.state_root(), cli_catalog.output_root(),
-            cli_catalog.data_root(), cli_catalog.install_root()] == [
-        tmp_path / "oak" / part for part in ("settings", "state", "output", "data", "releases")]
+    assert [cli_catalog.state_root(), cli_catalog.output_root(), cli_catalog.data_root(), cli_catalog.install_root()] == [
+        tmp_path / "oak" / part for part in ("state", "output", "data", "releases")]
     monkeypatch.setenv("OPENADKIT_HOME", "relative")
     with pytest.raises(cli_manifest.OpenADKitError, match="must be an absolute path"):
         cli_catalog.data_root()
@@ -679,17 +674,17 @@ def test_uninstall_refuses_unsafe_state(tmp_path, unsafe):
 def test_image_and_env_priority_reaches_compose(tmp_path, release):
     root, directory = runtime_tree(tmp_path, release=release, document=manifest(gpu=True),
                                    config="VEHICLE_SYSTEM_IMAGE=base\nVALUE=base\n")
-    host_settings(root, f"VEHICLE_SYSTEM_IMAGE={OTHER_PIN}\nVALUE=site\n")
     calls = fake_docker(tmp_path)
     result = run_cli(root, "validate", "example", "--gpu", VEHICLE_SYSTEM_IMAGE="shell", VALUE="shell")
     assert result.returncode == 0, result.stderr
     first = recorded(calls)[0]
-    assert first["env"].get("VALUE") is None  # Compose, not the shell, loads file-defined values.
-    # A release pins its images; a source checkout's env files may set their own.
-    assert first["env"].get("VEHICLE_SYSTEM_IMAGE") == (PIN if release else None)
+    # The shell wins over the env files, and says so.
+    assert first["env"].get("VALUE") == "shell"
+    assert "note: taken from the shell: VALUE" in result.stderr
+    # A release pins its images; a source checkout's env files or shell may set their own.
+    assert first["env"].get("VEHICLE_SYSTEM_IMAGE") == (PIN if release else "shell")
     env_files = [first["args"][index + 1] for index, arg in enumerate(first["args"]) if arg == "--env-file"]
-    assert env_files == [str(directory / "settings.env"), str(directory / "settings.gpu.env"),
-                         str(tmp_path / "home/.config/openadkit/example.env")]
+    assert env_files == [str(directory / "settings.env"), str(directory / "settings.gpu.env")]
 
 
 @pytest.mark.parametrize("problem", ["mutable", "missing"])
@@ -733,18 +728,15 @@ def test_run_preflight_does_not_touch_data_or_start_containers(tmp_path, options
 
 @pytest.mark.parametrize("role", [None, "secondary"])
 def test_a_split_role_keeps_dds_on_loopback(tmp_path, role):
-    # A LAN interface in the host settings would put DDS on the network and
+    # A LAN interface given in the shell would put DDS on the network and
     # around the Zenoh allowlist; only a single-host run may opt in to that.
     root, _ = runtime_tree(tmp_path, document=manifest(roles=role is not None))
-    site = root.parent / "home/.config/openadkit/example.env"
-    site.parent.mkdir(parents=True, exist_ok=True)
-    site.write_text("CYCLONEDDS_NETWORK_INTERFACE=eth0\n")
     calls = fake_docker(tmp_path)
     args = ["--role", role] if role else []
-    result = run_cli(root, "run", "example", *args, ROLE_TOKEN="token")
+    result = run_cli(root, "run", "example", *args, ROLE_TOKEN="token", CYCLONEDDS_NETWORK_INTERFACE="eth0")
     assert result.returncode == 0, result.stderr
     up = next(row for row in recorded(calls) if "up" in row["args"])
-    assert up["env"].get("CYCLONEDDS_NETWORK_INTERFACE") == ("lo" if role else None)
+    assert up["env"].get("CYCLONEDDS_NETWORK_INTERFACE") == ("lo" if role else "eth0")
 
 
 def test_split_role_run_discovery_and_safe_stop(tmp_path):
@@ -896,10 +888,9 @@ def test_run_can_leave_out_the_visualizer(tmp_path, headless):
 
 
 def test_run_prints_https_only_for_a_site_certificate(tmp_path):
-    root, _ = runtime_tree(tmp_path)
+    root, _ = runtime_tree(tmp_path, config="NOVNC_CERT=\nNOVNC_KEY=\n")
     fake_docker(tmp_path, services=("app", "visualizer"))
-    host_settings(root, "NOVNC_CERT=/certs/novnc.crt\nNOVNC_KEY=/certs/novnc.key\n")
-    result = run_cli(root, "run", "example")
+    result = run_cli(root, "run", "example", NOVNC_CERT="/certs/novnc.crt", NOVNC_KEY="/certs/novnc.key")
     assert result.returncode == 0, result.stderr
     assert "visualizer: https://localhost:6080/vnc.html?resize=remote&autoconnect=true" in result.stdout
 
@@ -965,8 +956,7 @@ def test_a_required_setting_may_be_built_on_a_shell_variable(tmp_path, monkeypat
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("MY_TOKEN", "secret")
     monkeypatch.delenv("ROLE_TOKEN", raising=False)
-    root, _ = runtime_tree(tmp_path, document=manifest(roles=True))
-    host_settings(root, "ROLE_TOKEN=${MY_TOKEN}\n")
+    root, _ = runtime_tree(tmp_path, document=manifest(roles=True), config="ROLE_TOKEN=${MY_TOKEN}\n")
     kit = cli_catalog.load_catalog(root)
     deployment = cli_catalog.get_deployment(root, kit, "example")
     selection = cli_settings.resolve(deployment, kit, "humble", role="secondary")
@@ -1479,6 +1469,23 @@ def test_status_names_what_an_unhealthy_service_reported(tmp_path):
     assert "planning is" not in result.stdout and "carla is" not in result.stdout
 
 
+def test_restart_gives_the_settings_the_shell_gave_run(tmp_path):
+    root, _ = runtime_tree(tmp_path, config="MAP_PATH=$HOME/data/map\nVALUE=base\n")
+    containers = [{"Id": "a", "Config": {"Labels": {"com.docker.compose.service": "planning"}},
+                   "Mounts": [{"Destination": "/openadkit/config/base"}]}]
+    calls = fake_docker(tmp_path, projects=["openadkit-example"], containers=containers, services=("planning",))
+    assert run_cli(root, "run", "example", "--no-visualizer", VALUE="mine").returncode == 0
+
+    def value(**env):
+        calls.write_text("")
+        result = run_cli(root, "restart", **env)
+        assert result.returncode == 0, result.stderr
+        return next(row for row in recorded(calls) if "up" in row["args"])["env"].get("VALUE")
+
+    # A shell without it gets what run was given; one that gives it again wins.
+    assert value() == "mine" and value(VALUE="other") == "other"
+
+
 def test_restart_recreates_what_run_started_with_the_current_settings(tmp_path):
     root, directory = runtime_tree(tmp_path)
     containers = [
@@ -1634,6 +1641,9 @@ class SettingsDeployment:
 
     def env_files(self, gpu=False):
         return self.files + (self.gpu_files if gpu else [])
+
+    def compose_files(self, gpu, role=None):
+        return []
 
 
 @NEEDS_COMPOSE
@@ -1920,7 +1930,8 @@ def test_kit_inherits_pins_gpu_env_and_layers(tmp_path, monkeypatch, release):
     (directory / "settings.gpu.env").write_text("VALUE=kit-gpu\n")
     for path in (base / "config", directory / "config", kit / "overlay_ws"):
         path.mkdir()
-    host_settings(root, "VALUE=site\n", name="custom")
+    # A setting the shell gives wins over every env file.
+    monkeypatch.setenv("VALUE", "site")
     context = cli_catalog.load_catalog(kit)
     deployment = cli_catalog.get_deployment(kit, context, "custom")
     assert deployment.requirements["gpu"] == "optional" and deployment.data[0]["name"] == "dataset"
@@ -2069,9 +2080,10 @@ def test_a_kit_with_one_deployment_needs_no_name(tmp_path):
     # What holds for the kit is said once, not for each deployment.
     (kit / "overlay_ws/src/package").mkdir(parents=True)
     (kit / "overlay_ws/src/package/package.xml").write_text("<package/>")
-    assert run_cli(root, "validate", directory=kit).stderr.count("holds packages that are not built") == 1
+    stderr = run_cli(root, "validate", directory=kit, VALUE="mine").stderr
+    assert stderr.count("holds packages that are not built") == 1 and stderr.count("taken from the shell: VALUE") == 1
     shutil.rmtree(kit / "overlay_ws")
-    for arguments in (["run"], ["config"], ["validate", "--json"]):
+    for arguments in (["run"], ["config"], ["compose"], ["validate", "--json"]):
         result = run_cli(root, *arguments, directory=kit)
         assert result.returncode != 0 and "deployment name required" in result.stderr, arguments
     # One that does not run as asked is named and skipped, unless none is left.
@@ -2097,7 +2109,7 @@ def test_usage_errors_exit_2_and_help_keeps_its_capitals(tmp_path):
         result = run_cli(root, *args)
         assert result.returncode == 2 and result.stderr.startswith("error: "), args
     assert "in a running service with ROS sourced." in " ".join(run_cli(root, "shell", "--help").stdout.split())
-    assert "resolved Compose model as JSON." in " ".join(run_cli(root, "config", "--help").stdout.split())
+    assert "resolved Compose model as JSON." in " ".join(run_cli(root, "compose", "--help").stdout.split())
     # A kit on a source checkout names it once; one on a release names the version too.
     kit = extending_kit(tmp_path, root)
     assert f"extends: Open AD Kit at {root}" in run_cli(root, "version", directory=kit).stdout.splitlines()
@@ -2927,3 +2939,413 @@ def test_a_kit_deployment_cannot_take_a_release_deployments_name(tmp_path):
     (kit / "deployments/custom").rename(kit / "deployments/example")
     result = run_cli(root, "validate", directory=kit)
     assert result.returncode != 0 and "kit deployment example has the name of a deployment of" in result.stderr
+
+
+def test_show_args_gives_each_arguments_default_and_description():
+    text = """Arguments (pass arguments as '<name>:=<value>'):
+
+    'module_preset':
+        no description given
+        (default: 'default')
+
+    'planning_setting':
+        planning setting diffusion_planner / rule_based
+        (default: 'rule_based')
+
+    'param_path':
+        no description given
+        (default: LaunchConfig('config_dir') + '/x.param.yaml')
+
+    'vehicle_model':
+        vehicle model
+"""
+    assert cli_launch_args.parse_show_args(text) == {
+        "module_preset": ("default", ""),
+        "planning_setting": ("rule_based", "planning setting diffusion_planner / rule_based"),
+        "param_path": ("LaunchConfig('config_dir') + '/x.param.yaml'", ""),
+        "vehicle_model": (None, "vehicle model"),
+    }
+
+
+def test_settings_file_edits_keep_the_other_lines(tmp_path):
+    path = tmp_path / "example.env"
+    path.write_text("# mine\nA=1\nB=2\nA=3\n")
+    cli_settings.edit_settings_file(path, {"A": "new", "C": "x y"}, ["B"])
+    # A setting stays where it was set first, once; a value with spaces is quoted.
+    assert path.read_text() == "# mine\nA=new\nC='x y'\n"
+    with pytest.raises(cli_manifest.OpenADKitError, match="does not set B"):
+        cli_settings.edit_settings_file(path, {}, ["B"])
+    # The quotes that leave the value as it is.
+    cli_settings.edit_settings_file(path, {"A": "it's"}, [])
+    assert path.read_text() == "# mine\nA=\"it's\"\nC='x y'\n"
+    with pytest.raises(cli_manifest.OpenADKitError, match="yourself"):
+        cli_settings.edit_settings_file(path, {"A": "it's $HOME"}, [])
+
+
+def test_the_releases_deployment_is_changed_in_a_kit_or_by_the_shell(tmp_path):
+    root, _ = runtime_tree(tmp_path, config="MAP_PATH=$HOME/data/map\nVALUE=base\n")
+    fake_docker(tmp_path)
+    result = run_cli(root, "config", "example", "--set", "VALUE=1")
+    assert result.returncode == 2 and "change it in a kit of your own (openadkit new)" in result.stderr
+    result = run_cli(root, "config", "example", VALUE="mine")
+    assert result.returncode == 0, result.stderr
+    assert "note: taken from the shell: VALUE" in result.stderr and "change one in a kit of your own" in result.stdout
+
+
+def launch_model(launch_args):
+    """A Compose model as the CLI resolves it, and as it resolves it with each setting a marker."""
+    def services(preset, planning_args, map_args):
+        return {
+            "planning": {"image": "planning-image", "command": [
+                "ros2", "launch", "autoware_launch", "component_planning.launch.xml",
+                f"module_preset:={preset}", "data_path:=/data", *planning_args]},
+            "map": {"image": "map-image", "command": [
+                "ros2", "launch", cli_launch_args.WRAPPER, "component:=component_map", *map_args]},
+            # A kit's own launch without the setting, and a service without a command.
+            "probe": {"image": "probe-image", "command": ["ros2", "launch", "acme", "probe.launch.xml"]},
+            "visualizer": {"image": "visualizer-image"},
+        }
+    return (services("default", launch_args.split(), []),
+            services("/@PLANNING_MODULE_PRESET@", ["/@PLANNING_LAUNCH_ARGS@"], ["/@MAP_LAUNCH_ARGS@"]))
+
+
+def launch_selection(tmp_path, monkeypatch, launch_args="", environment=None):
+    model, probe = launch_model(launch_args)
+    compose_file = tmp_path / "planning.yaml"
+    compose_file.write_text("command: >\n  module_preset:=${PLANNING_MODULE_PRESET}\n  ${PLANNING_LAUNCH_ARGS:-}\n")
+    monkeypatch.setattr(cli_launch_args, "_services",
+                        lambda deployment, selection: probe if selection.injections else model)
+    monkeypatch.setattr(cli_launch_args, "configuration_environment",
+                        lambda deployment, gpu: {"PLANNING_MODULE_PRESET": "default"})
+    monkeypatch.setattr(cli_settings, "setting_files", lambda deployment: [compose_file])
+    monkeypatch.setattr(cli_launch_args, "declared",
+                        lambda service: {"planning_input_objects_topic_name": (None, "")})
+    monkeypatch.setattr(cli_launch_args, "image_present", lambda image: True)
+    monkeypatch.setattr(cli_launch_args, "run_compose", lambda *args, **options: None)
+    deployment = types.SimpleNamespace(name="example", base=None, env_layers=(), env_files=lambda gpu: [])
+    environment = {"PLANNING_LAUNCH_ARGS": launch_args} if environment is None else environment
+    # The shell passes them: what the release's own files pass is not looked up.
+    monkeypatch.setenv("PLANNING_LAUNCH_ARGS", launch_args)
+    return deployment, cli_settings.Selection("humble", False, None, {}, environment)
+
+
+def test_launch_services_show_which_setting_passes_which_argument(tmp_path, monkeypatch):
+    services = cli_launch_args.launch_services(*launch_selection(tmp_path, monkeypatch))
+    assert set(services) == {"planning", "map"}
+    planning = services["planning"]
+    assert planning.setting == "PLANNING_LAUNCH_ARGS"
+    assert planning.fixed == {"module_preset": "PLANNING_MODULE_PRESET", "data_path": None}
+    assert planning.launch == ["autoware_launch", "component_planning.launch.xml"]
+    # The wrapper includes its component, so --show-args reads the component.
+    assert services["map"].launch == ["autoware_launch", "component_map.launch.xml"]
+
+
+@pytest.mark.parametrize("value, error, warning", [
+    ("planning_input_objects_topic_name:=/my/objects", None, None),
+    ("module_preset:=x", "planning already passes module_preset; set PLANNING_MODULE_PRESET instead", None),
+    ("data_path:=/x", "planning already passes data_path; Open AD Kit sets it", None),
+    ("oops", "'oops' is not name:=value", None),
+    ("unbalanced:='x", "No closing quotation", None),
+    # --show-args misses an argument a launch file reads without declaring it.
+    ("no_such_argument:=1", None, "the launch files of planning declare no no_such_argument"),
+])
+def test_launch_args_pass_only_arguments_no_setting_passes(tmp_path, monkeypatch, capsys, value, error, warning):
+    deployment, selection = launch_selection(tmp_path, monkeypatch, value)
+    if error:
+        with pytest.raises(cli_manifest.OpenADKitError, match=re.escape(error)):
+            cli_launch_args.check(deployment, selection, pull=True)
+    else:
+        cli_launch_args.check(deployment, selection, pull=True)
+    stderr = capsys.readouterr().err
+    assert warning in stderr if warning else "warning" not in stderr
+
+
+def test_a_launch_argument_the_command_passes_is_not_set_as_a_launch_argument(tmp_path, monkeypatch):
+    planning = cli_launch_args.launch_services(*launch_selection(tmp_path, monkeypatch, "a:=1 b:=2"))["planning"]
+    assert planning.passed == {"module_preset": "default", "data_path": "/data", "a": "1", "b": "2"}
+    require_free = cli_launch_args.require_free
+    require_free(planning, "b")
+    require_free(planning, "not_passed_yet")
+    require_free(planning, "perception/use_base_link_z")
+    for argument, message in (
+        ("data_path", "Open AD Kit sets data_path of planning"),
+        # Other services can read the setting too, so it is changed by its own name.
+        ("module_preset", "PLANNING_MODULE_PRESET sets module_preset of planning: set PLANNING_MODULE_PRESET instead"),
+        ("c:", "'c:' is not a launch argument's name"),
+    ):
+        with pytest.raises(cli_manifest.OpenADKitError, match=message):
+            require_free(planning, argument)
+
+
+def test_a_later_settings_file_adds_launch_arguments_and_replaces_those_of_the_same_name(tmp_path, monkeypatch, capsys):
+    import main as cli_main
+    services = cli_launch_args.launch_services(*launch_selection(tmp_path, monkeypatch))
+    base, kit, own = (tmp_path / name for name in (
+        "base/settings.env", "kit/settings.env", "kit/deployments/custom/settings.env"))
+    base.parent.mkdir()
+    base.write_text("PLANNING_LAUNCH_ARGS=a:=1 b:=2\nMAP_LAUNCH_ARGS=m:=1\n")
+    deployment = types.SimpleNamespace(
+        name="custom", base=object(), root=kit.parent, directory=own.parent, requirements={"gpu": "none"},
+        env_files=lambda gpu: [path for path in (base, kit, own) if path.is_file()])
+
+    def file_settings(files):
+        lines = [line for path in files for line in path.read_text().splitlines()]
+        return {name: value.strip("'") for name, _, value in (line.partition("=") for line in lines)}
+
+    monkeypatch.delenv("PLANNING_LAUNCH_ARGS")
+    file_settings.cache_clear = lambda: None
+    monkeypatch.setattr(cli_settings, "_env_file_settings", file_settings)
+    monkeypatch.setattr(cli_settings, "known_settings", lambda *arguments: dict.fromkeys(
+        ("PLANNING_LAUNCH_ARGS", "PLANNING_MODULE_PRESET")))
+    selection = types.SimpleNamespace(gpu=False)
+    monkeypatch.setattr(cli_main, "select", lambda *arguments: selection)
+    monkeypatch.setattr(cli_settings, "resolve", lambda *arguments, **options: selection)
+    monkeypatch.setattr(cli_launch_args, "launch_services", lambda deployment, selection: services)
+    monkeypatch.setattr(cli_launch_args, "check", lambda *arguments, **options: None)
+
+    def edit(*changes, kit_wide=True):
+        arguments = types.SimpleNamespace(kit_wide=kit_wide, gpu=False, ros_distro=None, role=None)
+        cli_main.edit_settings(kit.parent, types.SimpleNamespace(pinned=False), deployment, arguments, list(changes))
+        return capsys.readouterr()
+
+    def passed():
+        return cli_settings.launch_arguments(deployment, False)
+
+    assert passed() == {
+        "PLANNING_LAUNCH_ARGS": {"a": ("a:=1", base), "b": ("b:=2", base)}, "MAP_LAUNCH_ARGS": {"m": ("m:=1", base)}}
+    # The kit's file holds only its own arguments; the base's stay where they are.
+    assert "updated settings.env" in edit(("planning:b", "3"), ("planning:c", "4")).out
+    assert kit.read_text() == "PLANNING_LAUNCH_ARGS='b:=3 c:=4'\n"
+    assert passed()["PLANNING_LAUNCH_ARGS"] == {"a": ("a:=1", base), "b": ("b:=3", kit), "c": ("c:=4", kit)}
+    # A file read later wins by argument.
+    edit(("planning:b", "5"), kit_wide=False)
+    # What Compose is given holds only the settings that several files set,
+    # resolved with what the CLI sets: Compose resolves the others itself.
+    deployment.working_directory = tmp_path
+    with monkeypatch.context() as patch:
+        patch.setattr(cli_settings, "compose_environment", lambda files, environment, cwd: {
+            "PLANNING_LAUNCH_ARGS": f"files:={len(files)} distro:={environment['ROS_DISTRO']}"})
+        assert cli_settings.launch_arguments(deployment, False, {"ROS_DISTRO": "humble"}) == {
+            "PLANNING_LAUNCH_ARGS": {"files": ("files:=3", own), "distro": ("distro:=humble", own)}}
+    assert "deployments/custom/settings.env also passes b:=5 in PLANNING_LAUNCH_ARGS, and wins" in edit(("planning:b", "6")).err
+    assert passed()["PLANNING_LAUNCH_ARGS"]["b"] == ("b:=5", own)
+    # The shell comes last, and adds its arguments too.
+    monkeypatch.setenv("PLANNING_LAUNCH_ARGS", "b:=7 s:=1")
+    assert passed()["PLANNING_LAUNCH_ARGS"] == {
+        "a": ("a:=1", base), "b": ("b:=7", cli_settings.SHELL), "c": ("c:=4", kit), "s": ("s:=1", cli_settings.SHELL)}
+    monkeypatch.delenv("PLANNING_LAUNCH_ARGS")
+    # Its last argument takes the setting out of the file.
+    edit(("planning:b", None), ("planning:c", None))
+    assert kit.read_text() == ""
+    with pytest.raises(cli_manifest.OpenADKitError, match="settings.env does not pass a to planning"):
+        edit(("planning:a", None))
+    with pytest.raises(cli_manifest.OpenADKitError, match="set PLANNING_MODULE_PRESET instead"):
+        edit(("planning:module_preset", "x"))
+    with pytest.raises(cli_manifest.OpenADKitError, match="whole or by argument, not both"):
+        edit(("PLANNING_LAUNCH_ARGS", "x:=1"), ("planning:y", "2"))
+    # Written again, a value that Compose fills in would hold what it is now.
+    kit.write_text("PLANNING_LAUNCH_ARGS=model:=${VEHICLE_MODEL}\n")
+    with pytest.raises(cli_manifest.OpenADKitError, match="is built on other settings in settings.env"):
+        edit(("planning:y", "2"))
+
+
+def probed_node(service, name="/planning/planner", **parameters):
+    return cli_nodes.Node(service, name, {
+        key: cli_nodes.Parameter(value, file, layer) for key, (value, file, layer) in parameters.items()})
+
+
+def test_find_lists_the_settings_arguments_and_parameters_a_word_names(tmp_path, monkeypatch, capsys):
+    import main as cli_main
+    services = cli_launch_args.launch_services(*launch_selection(tmp_path, monkeypatch, "extra:=1"))
+    share = "/opt/autoware/planning_config/share/planning_config/config/planner.param.yaml"
+    node = probed_node(
+        services["planning"], preset_margin=(1.5, share, "kit"), frame=("map", None, None), other=(True, "/tmp/x.yaml", None))
+    monkeypatch.setattr(cli_nodes, "probe_all", lambda found: {
+        "planning": ({"module_preset": "default", "extra": None, "other_preset": "x"}, [node])})
+    settings_rows = [("PLANNING_MODULE_PRESET", "settings.env", "default"), ("VEHICLE_MODEL", "default", "sample")]
+    files = {("PLANNING_LAUNCH_ARGS", "extra"): "kit/settings.env"}
+    # What sets each: a setting, the settings file that passes it, the launch files' default, or a file.
+    assert cli_main.find_rows(services, settings_rows, files, "PRESET") == [
+        ("setting", "PLANNING_MODULE_PRESET", "default", "settings.env"),
+        ("argument", "planning:module_preset", "default", "PLANNING_MODULE_PRESET"),
+        ("argument", "planning:other_preset", "x", "default"),
+        ("parameter", "/planning/planner:preset_margin", "1.5", "planning_config/config/planner.param.yaml (kit)"),
+    ]
+    assert cli_main.find_rows(services, settings_rows, files, "extra") == [
+        ("argument", "planning:extra", "1", "kit/settings.env")]
+    # A parameter the launch files pass, and one of a file outside a package.
+    assert [row[2:] for row in cli_main.find_rows(services, settings_rows, files, "planner:")][:2] == [
+        ("map", "the launch files"), ("true", "/tmp/x.yaml")]
+    # Without its image, a service still shows what its command passes.
+    assert cli_main.find_rows(services, settings_rows, files, "component") == [
+        ("argument", "map:component", "component_map", "Open AD Kit")]
+
+
+def test_a_probe_names_each_node_and_the_file_each_parameter_comes_from(tmp_path, monkeypatch, capsys):
+    service = cli_launch_args.launch_services(*launch_selection(tmp_path, monkeypatch))["planning"]
+    share = "/tmp/openadkit/planning_config/share/planning_config/config"
+    monkeypatch.setattr(cli_nodes, "run_in_image", lambda service, script, arguments: {
+        "arguments": {"module_preset": ["default", "no description given"]},
+        "nodes": [
+            {"name": "/planning/planner", "namespace": "/planning", "executable": "planner/Planner", "container": True, "sources": [
+                {"file": f"{share}/common.param.yaml", "values": {"margin": 1.0, "rate": 10.0}, "layers": {}},
+                {"file": f"{share}/planner.param.yaml", "values": {"margin": 2.0}, "layers": {"margin": "kit"}},
+                {"file": None, "values": {"frame": "map"}, "layers": {}}]},
+            {"name": None, "namespace": "/localization", "executable": "ekf/ekf_node", "container": False, "sources": []},
+        ]})
+    arguments, found = cli_nodes.probe(service)
+    assert arguments == {"module_preset": "default"}
+    # A node the launch files give no name goes by its namespace and its executable.
+    assert [node.name for node in found] == ["/planning/planner", "/localization/@ekf_node"]
+    # A later source wins, as the node reads them.
+    margin, rate, frame = (found[0].parameters[name] for name in ("margin", "rate", "frame"))
+    assert (margin.value, margin.override, margin.source) == (
+        2.0, "autoware/planning_config/config/planner.param.yaml", "planning_config/config/planner.param.yaml (kit)")
+    assert rate.source == "planning_config/config/common.param.yaml"
+    assert (frame.override, frame.source) == (None, "the launch files")
+    # A service whose image is not here is left out, and named.
+    monkeypatch.setattr(cli_launch_args, "image_present", lambda image: False)
+    monkeypatch.setattr(cli_nodes, "image_present", lambda image: False)
+    assert cli_nodes.probe_all([service]) == {}
+    assert "the launch files of planning are not read: planning-image is not pulled yet" in capsys.readouterr().err
+
+
+def test_a_running_node_shows_where_its_values_differ(tmp_path, monkeypatch):
+    import main as cli_main
+    service = cli_launch_args.launch_services(*launch_selection(tmp_path, monkeypatch))["planning"]
+    node = probed_node(service, margin=(5.0, "/x.yaml", None), rate=(10, "/x.yaml", None), unused=(1, "/x.yaml", None),
+                       plugins=(["a" * 40, "b" * 40], "/x.yaml", None))
+    assert cli_main.parameter_rows(node, None)[0] == ("margin", "5.0", "/x.yaml")
+    # The same value, another one, and a parameter of the file that the node does not declare.
+    rows = cli_main.parameter_rows(node, {"margin": 4.0, "rate": 10.0, "plugins": ["a" * 40, "b" * 40], "use_sim_time": True})
+    assert [row[2] for row in rows] == ["4.0", "", "", "not read"]
+    assert rows[1][1].endswith("...") and len(rows[1][1]) == 60
+
+
+def test_an_override_of_a_copy_no_node_reads_is_named(tmp_path, monkeypatch):
+    service = cli_launch_args.launch_services(*launch_selection(tmp_path, monkeypatch))["planning"]
+    read = "/opt/autoware/control_config/share/control_config/config/validator/validator.param.yaml"
+    found = [probed_node(service, rate=(1.0, read, None))]
+    kit = tmp_path / "kit/config"
+    for path in ("autoware/control_config/config/validator/validator.param.yaml",   # the file the node reads
+                 "autoware/validator/config/validator.param.yaml",                  # the package's own copy
+                 "autoware/autoware_launch/config/system/graph.yaml"):              # no parameter file of a node
+        (kit / path).parent.mkdir(parents=True, exist_ok=True)
+        (kit / path).write_text("/**:\n  ros__parameters: {}\n")
+    assert cli_nodes.unread_overrides([kit, tmp_path / "missing"], found) == [
+        (kit / "autoware/validator/config/validator.param.yaml", "autoware/control_config/config/validator/validator.param.yaml")]
+
+
+def edit_override_text(text, changes):
+    """The override edit as it runs in an image, here with this Python."""
+    pytest.importorskip("yaml")
+    result = subprocess.run([sys.executable, "-", json.dumps([text, changes])],
+                            input=cli_nodes.EDIT, capture_output=True, text=True, check=True)
+    return json.loads(result.stdout.removeprefix("RESULT "))
+
+
+def test_an_override_edit_holds_only_the_changed_parameters():
+    one = edit_override_text("", {"stop.margin": ["3", 5.0], "enable": ["false", True]})
+    # A whole number for a parameter that is a float stays a float.
+    assert one == {"problems": [], "text": "/**:\n  ros__parameters:\n    stop:\n      margin: 3.0\n    enable: false\n"}
+    two = edit_override_text(one["text"], {"stop.margin": [None, 3.0]})
+    assert two == {"problems": [], "text": "/**:\n  ros__parameters:\n    enable: false\n"}
+    # Nothing left: the file goes.
+    assert edit_override_text(two["text"], {"enable": [None, False]}) == {"problems": [], "text": ""}
+    assert edit_override_text("", {"stop.margin": ["fast", 5.0], "gone": [None, 1]})["problems"] == [
+        "stop.margin is 5.0, so 'fast' is not a value for it", "it does not set gone"]
+    # A list keeps the type of its elements, and a float may be written with an exponent.
+    kept = edit_override_text("", {"cov": ["[1, 0]", [1.0, 0.0]], "rate": ["1e-1", 5.0], "names": ["[a, b]", ["x"]]})
+    assert kept == {"problems": [], "text": "/**:\n  ros__parameters:\n    cov:\n    - 1.0\n    - 0.0\n    rate: 0.1\n    names:\n    - a\n    - b\n"}
+    assert edit_override_text("", {"cov": ["[a, 1]", [1.0]], "names": ["[1]", ["x"]]})["problems"] == [
+        "cov is [1.0], so '[a, 1]' is not a value for it", "names is ['x'], so '[1]' is not a value for it"]
+    # A file with nothing under its section yet, as with every line commented out.
+    assert edit_override_text("/**:\n  ros__parameters:\n", {"rate": ["2", 1.0]})["text"].endswith("rate: 2.0\n")
+
+
+def test_set_writes_a_node_parameter_as_a_config_override_of_its_file(tmp_path, monkeypatch, capsys):
+    import main as cli_main
+    pytest.importorskip("yaml")
+    services = cli_launch_args.launch_services(*launch_selection(tmp_path, monkeypatch))
+    share = "/opt/autoware/planning_config/share/planning_config/config"
+    found = [
+        probed_node(services["planning"], margin=(5.0, f"{share}/planner.param.yaml", None),
+                    wheel_base=(2.7, f"{share}/vehicle.param.yaml", None), frame=("map", None, None)),
+        probed_node(services["planning"], "/control/gate", wheel_base=(2.7, f"{share}/vehicle.param.yaml", None)),
+    ]
+    monkeypatch.setattr(cli_main, "select", lambda *arguments: None)
+    monkeypatch.setattr(cli_launch_args, "launch_services", lambda deployment, selection: services)
+    monkeypatch.setattr(cli_nodes, "probe_all", lambda services: {"planning": ({}, found)})
+    monkeypatch.setattr(cli_nodes, "run_in_image", lambda service, script, arguments: json.loads(subprocess.run(
+        [sys.executable, "-", *arguments], input=script, capture_output=True, text=True, check=True,
+    ).stdout.removeprefix("RESULT ")))
+    kit = tmp_path / "kit"
+    deployment = types.SimpleNamespace(
+        name="custom", base=object(), root=kit, directory=kit / "deployments/custom")
+
+    def edit(*changes, kit_wide=True):
+        cli_main.edit_parameters(kit, None, deployment, types.SimpleNamespace(kit_wide=kit_wide), list(changes))
+        return capsys.readouterr()
+
+    edit(("/planning/planner:margin", "3"))
+    override = kit / "config/autoware/planning_config/config/planner.param.yaml"
+    assert override.read_text() == "/**:\n  ros__parameters:\n    margin: 3.0\n"
+    # The file changes for every node that reads the parameter from it.
+    output = edit(("/planning/planner:wheel_base", "2.9"), kit_wide=False)
+    assert (kit / "deployments/custom/config/autoware/planning_config/config/vehicle.param.yaml").is_file()
+    assert "wheel_base of planning_config/config/vehicle.param.yaml is also read by /control/gate" in output.err
+    assert "removed config/autoware/planning_config/config/planner.param.yaml" in edit(("/planning/planner:margin", None)).out
+    # Its directories go with it, up to the layer's own.
+    assert not (kit / "config/autoware").exists() and (kit / "config").is_dir()
+    for change, message in (
+        (("/planning/planner:frame", "odom"), "the launch files pass it and its source was not found"),
+        (("/planning/planner:nope", "1"), "/planning/planner is given no parameter nope"),
+        (("/planner:margin", "1"), "custom has no node /planner; did you mean /planning/planner"),
+        (("/planning/planner:margin", "fast"), "margin is 5.0, so 'fast' is not a value for it"),
+    ):
+        with pytest.raises(cli_manifest.OpenADKitError, match=re.escape(message)):
+            edit(change)
+
+
+def test_set_edits_the_kit_for_all_of_its_deployments_or_for_one(tmp_path):
+    root, _ = runtime_tree(tmp_path, config="MAP_PATH=$HOME/data/map\nVALUE=base\n")
+    kit = extending_kit(tmp_path, root)
+    fake_docker(tmp_path)
+    # Without a deployment the kit's file, for all of its deployments; with one, that deployment's.
+    for arguments, path in (([], kit / "settings.env"), (["custom"], kit / "deployments/custom/settings.env")):
+        result = run_cli(root, "config", *arguments, "--set", "VALUE=mine", directory=kit)
+        assert result.returncode == 0, result.stderr
+        assert "VALUE=mine\n" in path.read_text(), arguments
+        # A file read later still sets it: the deployment's own.
+        assert ("also sets VALUE, and wins" in result.stderr) == (path == kit / "settings.env"), arguments
+    result = run_cli(root, "config", "custom", "--set", "VALUS=1", directory=kit)
+    assert result.returncode == 1 and "custom has no setting VALUS" in result.stderr
+    result = run_cli(root, "config", "custom", "--set", "VALUE=1", "--find", "x", directory=kit)
+    assert result.returncode == 2 and "do not combine with --set or --unset" in result.stderr
+    result = run_cli(root, "config", "custom", "--set", "VALUE=1", "--set", "/node:rate=1", directory=kit)
+    assert result.returncode == 2 and "in a command of their own" in result.stderr
+
+
+def test_launch_args_exported_in_the_shell_are_checked_too(tmp_path, monkeypatch):
+    deployment, selection = launch_selection(tmp_path, monkeypatch, environment={})
+    monkeypatch.setenv("PLANNING_LAUNCH_ARGS", "module_preset:=x")
+    with pytest.raises(cli_manifest.OpenADKitError, match="already passes module_preset"):
+        cli_launch_args.check(deployment, selection, pull=True)
+
+
+def test_known_settings_follow_the_files_a_deployment_includes(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    root, directory = runtime_tree(tmp_path)
+    (directory / "compose.yaml").write_text(
+        "services:\n  app:\n    image: busybox:1.36.1\n    command: echo ${BASE_SETTING:-base} $${CONTAINER_ONLY}\n")
+    kit_root = extending_kit(tmp_path, root)
+    (kit_root / "services").mkdir()
+    (kit_root / "services/ota.yaml").write_text(
+        "services:\n  ota:\n    image: busybox:1.36.1\n    command: echo ${OTA_SETTING}\n")
+    (kit_root / "unused.yaml").write_text("services:\n  other:\n    command: echo ${OTHER_SETTING}\n")
+    (kit_root / "deployments/custom/compose.yaml").write_text(
+        "include:\n  - ${OPENADKIT_BASE_DEPLOYMENT}/compose.yaml\n  - ../../services/ota.yaml\n")
+    deployment = cli_catalog.get_deployment(kit_root, cli_catalog.load_catalog(kit_root), "custom")
+    known = cli_settings.known_settings(deployment)
+    assert known["BASE_SETTING"] == "base" and known["VALUE"] is None and "OTA_SETTING" in known
+    assert not {"CONTAINER_ONLY", "OTHER_SETTING"} & known.keys()

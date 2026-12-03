@@ -47,7 +47,7 @@ What a kit made with `openadkit new` builds on:
 - The kit's layout: `settings.env`, `config/autoware/` and `overlay_ws/` at its
   root for every deployment, and `deployments/<name>/` for the `settings.env`,
   `config/autoware/` and `compose.yaml` of one. They apply in the order base,
-  kit, deployment, host settings file.
+  kit, deployment.
 - `deployments/shared/services/autoware.yaml`, the service a kit's own services
   extend: the host network, the DDS settings, the config overrides, the overlay
   workspace and the healthcheck that fails when a process of the service's
@@ -69,10 +69,11 @@ See [Create a Kit](../kits/create-a-kit.md) and the
 ### Settings and Paths
 
 - `OPENADKIT_HOME` and the directories under it.
-- The host settings file `~/.config/openadkit/<deployment>.env`, and the
-  `results` and `recordings` directories under the output directory.
-- These settings of a deployment's `settings.env` and of the host settings
-  file: the data destination variables, `VEHICLE_MODEL`, `SENSOR_MODEL`,
+- A setting given in the shell wins over the settings files, and `restart`
+  gives it again.
+- The `results` and `recordings` directories under the output directory.
+- These settings of a deployment's `settings.env`, of a kit's and of the
+  shell: the data destination variables, `VEHICLE_MODEL`, `SENSOR_MODEL`,
   `VEHICLE_ID`, `CYCLONEDDS_NETWORK_INTERFACE`, and the visualizer's
   `REMOTE_DISPLAY`, `REMOTE_PASSWORD`, `RVIZ_CONFIG`, `RVIZ_GPU`,
   `WEBSOCKIFY_BIND`, `NOVNC_CERT` and `NOVNC_KEY`.
@@ -123,7 +124,7 @@ release:
   does not depend on them: what it builds on stays [covered](#kits). In v2.0.0
   this page covered the options too.
 - Human-readable output: messages, tables and their wording.
-- The output of `openadkit config`, which is Docker Compose's resolved model.
+- The output of `openadkit compose`, which is Docker Compose's resolved model.
 - A release's own manifests, `openadkit.json` and `deployment.json`, which its
   packaging writes and its own CLI reads.
 - Services that are not Autoware's, such as a simulator's, and Autoware

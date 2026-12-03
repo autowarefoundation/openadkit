@@ -35,8 +35,7 @@ its settings select these packages.
 
     ```bash
     MAP_PATH=${OPENADKIT_KIT}/map
-    LANELET2_MAP_FILE=my_town.osm
-    POINTCLOUD_MAP_FILE=my_town.pcd
+    MAP_LAUNCH_ARGS=lanelet2_map_file:=my_town.osm pointcloud_map_file:=my_town.pcd
     ```
 
     The kit's own `settings.env` would give the map to every deployment, but
@@ -44,7 +43,7 @@ its settings select these packages.
     of its recording and Scenario Simulation that of its scenarios.
 
     A map too large for the kit's repository stays outside it: give its
-    absolute path in the host settings file instead. The CLI uses a map
+    absolute path in the shell instead, as `MAP_PATH`. The CLI uses a map
     directory of yours as it is
     ([Downloaded Data](../getting-started/cli.md#downloaded-data)).
 4. Build and run: `openadkit build`, then `openadkit run <deployment> --verify`.

@@ -25,7 +25,7 @@ cd ../..
 The deployment uses the release's files as they are. The bridge carries the
 topics of `bridge-config.yaml`, and `cyclonedds-domain2.xml` keeps its domain-2
 datagrams within what the Safety Island receives. Both containers use the DDS
-interface of the rest of the stack (`lo` unless the host settings file sets
+interface of the rest of the stack (`lo` unless the shell sets
 `CYCLONEDDS_NETWORK_INTERFACE`).
 
 ## Upgrade

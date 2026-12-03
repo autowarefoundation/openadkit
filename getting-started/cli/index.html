@@ -2288,11 +2288,12 @@ too: Docker and its apt source, your <code>docker</code> group membership and
 <h2 id="names-directories-and-output">Names, Directories and Output<a class="headerlink" href="#names-directories-and-output" title="Permanent link">#</a></h2>
 <ul>
 <li><strong>A directory instead of a name:</strong> <code>validate</code>, <code>config</code>, <code>fetch</code>, <code>run</code> and
-  <code>clean</code> also take a deployment's directory, such as <code>openadkit run ./my-kit</code>.
-  An argument with a <code>/</code> or a leading <code>.</code> is a directory, and the kit around it
-  is used wherever you run the command. A kit's own directory stands for the
-  kit, as when you run the command inside it; from outside, one of several
-  deployments is named as <code>./my-kit/deployments/&lt;name&gt;</code>.</li>
+  <code>clean</code> also take a deployment's directory, such as
+  <code>openadkit run ./my-kit/deployments/&lt;name&gt;</code>. An argument with a <code>/</code> or a
+  leading <code>.</code> is a directory, and the kit around it is used wherever you run
+  the command. A kit's own directory stands for the kit, as when you run the
+  command inside it: <code>openadkit validate ./my-kit</code> checks each of its
+  deployments.</li>
 <li><strong>Version:</strong> <code>openadkit version</code> prints the installed release and the
   Autoware release it pins; in a source checkout, the commit.</li>
 <li><strong>Scripting:</strong> <code>list</code>, <code>version</code> and <code>validate</code> accept <code>--json</code>.

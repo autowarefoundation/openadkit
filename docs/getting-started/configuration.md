@@ -49,14 +49,16 @@ declare. A node without a name in the launch files has no such column.
 ## Change
 
 A change is kept in a kit, so make one first: `openadkit new my-kit`. In it,
-`<deployment>` is one of the kit's and can be left out when it has one.
+a command without a deployment changes the kit, for all of its deployments,
+and one with a deployment changes that deployment only.
 
 ```bash
-openadkit config <deployment> --set VEHICLE_MODEL=my_vehicle
-openadkit config <deployment> --set control:lateral_controller_mode=pure_pursuit
-openadkit config <deployment> --set <node>:obstacle_stop.stop_planning.stop_margin=3.0
-openadkit config <deployment> --unset control:lateral_controller_mode
-openadkit restart                                        # apply a change to the running deployment
+openadkit config --set VEHICLE_MODEL=my_vehicle                            # every deployment of the kit
+openadkit config --set control:lateral_controller_mode=pure_pursuit
+openadkit config --set <node>:obstacle_stop.stop_planning.stop_margin=3.0
+openadkit config <deployment> --set planning:module_preset=mine           # this deployment only
+openadkit config --unset control:lateral_controller_mode
+openadkit restart                                                          # apply a change to the running deployment
 ```
 
 - **A setting** is what is not a launch argument of one service: a host path,
@@ -85,8 +87,8 @@ changed: `--set` outside a kit says to make one with `openadkit new`.
 | Files | Where | `--set` writes there |
 | --- | --- | --- |
 | The release's deployment | `deployments/<name>/` in the release | Never |
-| The kit | `settings.env` and `config/autoware/` at the kit's root | By default: for all of the kit's deployments |
-| One deployment of the kit | The same two under the kit's `deployments/<name>/` | With `--layer deployment` |
+| The kit | `settings.env` and `config/autoware/` at the kit's root | Without a deployment: `openadkit config --set ...` |
+| One deployment of the kit | The same two under the kit's `deployments/<name>/` | With one: `openadkit config <deployment> --set ...` |
 
 They are read in this order, and a later one wins. When a later file sets the
 same setting or launch argument, the command says so.

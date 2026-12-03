@@ -37,9 +37,6 @@ _openadkit() {
             return ;;
         --role | --find | --service | --node | --set | --unset)
             return ;;
-        --layer)
-            mapfile -t COMPREPLY < <(compgen -W "kit deployment" -- "${cur}")
-            return ;;
         --version)
             [[ ${command} == install ]] && return ;;
     esac
@@ -52,7 +49,7 @@ _openadkit() {
         uninstall) options="--all --help" ;;
         list | version) options="--json --verbose --help" ;;
         validate) options="--ros-distro --gpu --role --ws --data --json --verbose --help" ;;
-        config) options="--ros-distro --gpu --role --ws --find --service --node --set --unset --layer --verbose --help" ;;
+        config) options="--ros-distro --gpu --role --ws --find --service --node --set --unset --verbose --help" ;;
         compose) options="--ros-distro --gpu --role --ws --verbose --help" ;;
         fetch) options="--force --verbose --help" ;;
         run) options="--ros-distro --gpu --role --ws --no-visualizer --verify --verbose --help" ;;
@@ -86,7 +83,7 @@ _openadkit() {
     for ((index = 2; index < COMP_CWORD; index++)); do
         word=${COMP_WORDS[index]}
         case ${word} in
-            --ros-distro | --role | --output | --ws | --find | --service | --node | --set | --unset | --layer) ((index++)) ;;
+            --ros-distro | --role | --output | --ws | --find | --service | --node | --set | --unset) ((index++)) ;;
             -*) ;;
             *) return ;;
         esac

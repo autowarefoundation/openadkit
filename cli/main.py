@@ -539,15 +539,14 @@ def config_arguments(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--set", action="append", default=[], metavar="NAME=VALUE",
-        help="set a setting, a launch argument named SERVICE:ARGUMENT, or a node parameter named NODE:PARAMETER",
+        help="set a setting, a launch argument named SERVICE:ARGUMENT, or a node parameter named NODE:PARAMETER: "
+        "for the deployment, or without one for all of the kit's",
     )
     parser.add_argument(
         "--unset", action="append", default=[], metavar="NAME", help="remove a setting, a launch argument or a node parameter's override"
     )
-    parser.add_argument(
-        "--layer", choices=("kit", "deployment"),
-        help="where --set and --unset write in a kit: all of its deployments (default), or this one",
-    )
+    # Without a deployment, --set and --unset write to the kit, for all of its deployments.
+    parser.set_defaults(kit_wide=False)
 
 
 def fetch_arguments(parser: argparse.ArgumentParser) -> None:
@@ -864,7 +863,10 @@ def node_named(deployment: Deployment, found: list[nodes.Node], name: str) -> no
 def change_hint(catalog: Catalog, deployment: Deployment, name: str) -> str:
     """How to change what a listing shows: in a kit, with --set."""
     if catalog.kind == "kit":
-        return f"change one: openadkit config {deployment.name} --set {name}=VALUE, then openadkit restart"
+        return (
+            f"change one: openadkit config {deployment.name} --set {name}=VALUE, then openadkit restart "
+            "(without the deployment: for all of the kit's)"
+        )
     return (
         f"change one in a kit of your own (openadkit new), or give a setting for one run in the shell, "
         f"as in NAME=VALUE openadkit run {deployment.name}"
@@ -947,9 +949,9 @@ def edit_parameters(
     root: Path, catalog: Catalog, deployment: Deployment, args: argparse.Namespace, changes: list[tuple[str, str | None]]
 ) -> None:
     """--set and --unset for a node parameter, named NODE:PARAMETER: edit the
-    config override of the file the node reads it from, in the layer that
-    --layer names."""
-    directory = (deployment.directory if args.layer == "deployment" else deployment.root) / "config"
+    config override of the file the node reads it from, of the deployment or
+    of the kit."""
+    directory = (deployment.root if args.kit_wide else deployment.directory) / "config"
     services = launch_args.launch_services(deployment, select(root, catalog, deployment, args))
     found = nodes.read(services.values())
     edits: dict[str, dict[str, tuple[str | None, Any]]] = {}
@@ -998,7 +1000,7 @@ def edit_settings(
     the deployment does not use. A launch argument, named SERVICE:ARGUMENT, is
     a word of the service's launch arguments setting, where the file holds
     only its own arguments."""
-    path = (deployment.directory if args.layer == "deployment" else deployment.root) / "settings.env"
+    path = (deployment.root if args.kit_wide else deployment.directory) / "settings.env"
     assignments: dict[str, str] = {}
     removals = []
     selection = None
@@ -1516,6 +1518,18 @@ def dispatch(parser: OpenADKitParser, args: argparse.Namespace) -> int:
     if args.deployment and catalog.kind == "kit" and is_path(args.deployment) and start == root.resolve():
         # A kit named by its directory is the kit, as when the command runs inside it.
         kit_argument, args.deployment = args.deployment, None
+    if not args.deployment and catalog.kind == "kit" and args.command == "config" and (args.set or args.unset):
+        # Without a deployment the change is the kit's, for all of its deployments: one that has the name vouches for it.
+        args.kit_wide = True
+        errors = []
+        for name in catalog.deployments:
+            try:
+                return handler(root, catalog, get_deployment(root, catalog, name), args)
+            except UsageError:
+                raise
+            except OpenADKitError as error:
+                errors.append(error)
+        raise errors[0]
     if not args.deployment and catalog.kind == "kit" and len(catalog.deployments) == 1:
         # A kit made by `openadkit new` is one deployment; naming it again adds nothing.
         args.deployment = next(iter(catalog.deployments))

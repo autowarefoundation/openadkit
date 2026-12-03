@@ -2983,8 +2983,8 @@ def test_a_later_settings_file_adds_launch_arguments_and_replaces_those_of_the_s
     monkeypatch.setattr(cli_launch_args, "launch_services", lambda deployment, selection: services)
     monkeypatch.setattr(cli_launch_args, "check", lambda *arguments, **options: None)
 
-    def edit(*changes, layer=None):
-        arguments = types.SimpleNamespace(layer=layer, gpu=False, ros_distro=None, role=None)
+    def edit(*changes, kit_wide=True):
+        arguments = types.SimpleNamespace(kit_wide=kit_wide, gpu=False, ros_distro=None, role=None)
         cli_main.edit_settings(kit.parent, types.SimpleNamespace(pinned=False), deployment, arguments, list(changes))
         return capsys.readouterr()
 
@@ -2998,7 +2998,7 @@ def test_a_later_settings_file_adds_launch_arguments_and_replaces_those_of_the_s
     assert kit.read_text() == "PLANNING_LAUNCH_ARGS='b:=3 c:=4'\n"
     assert passed()["PLANNING_LAUNCH_ARGS"] == {"a": ("a:=1", base), "b": ("b:=3", kit), "c": ("c:=4", kit)}
     # A file read later wins by argument.
-    edit(("planning:b", "5"), layer="deployment")
+    edit(("planning:b", "5"), kit_wide=False)
     # What Compose is given holds only the settings that several files set,
     # resolved with what the CLI sets: Compose resolves the others itself.
     deployment.working_directory = tmp_path
@@ -3163,15 +3163,15 @@ def test_set_writes_a_node_parameter_as_a_config_override_of_its_file(tmp_path, 
     deployment = types.SimpleNamespace(
         name="custom", base=object(), root=kit, directory=kit / "deployments/custom")
 
-    def edit(*changes, layer=None):
-        cli_main.edit_parameters(kit, None, deployment, types.SimpleNamespace(layer=layer), list(changes))
+    def edit(*changes, kit_wide=True):
+        cli_main.edit_parameters(kit, None, deployment, types.SimpleNamespace(kit_wide=kit_wide), list(changes))
         return capsys.readouterr()
 
     edit(("/planning/planner:margin", "3"))
     override = kit / "config/autoware/planning_config/config/planner.param.yaml"
     assert override.read_text() == "/**:\n  ros__parameters:\n    margin: 3.0\n"
     # The file changes for every node that reads the parameter from it.
-    output = edit(("/planning/planner:wheel_base", "2.9"), layer="deployment")
+    output = edit(("/planning/planner:wheel_base", "2.9"), kit_wide=False)
     assert (kit / "deployments/custom/config/autoware/planning_config/config/vehicle.param.yaml").is_file()
     assert "wheel_base of planning_config/config/vehicle.param.yaml is also read by /control/gate" in output.err
     assert "removed config/autoware/planning_config/config/planner.param.yaml" in edit(("/planning/planner:margin", None)).out
@@ -3191,8 +3191,9 @@ def test_set_edits_the_kit_for_all_of_its_deployments_or_for_one(tmp_path):
     root, _ = runtime_tree(tmp_path, config="MAP_PATH=$HOME/data/map\nVALUE=base\n")
     kit = extending_kit(tmp_path, root)
     fake_docker(tmp_path)
-    for arguments, path in (([], kit / "settings.env"), (["--layer", "deployment"], kit / "deployments/custom/settings.env")):
-        result = run_cli(root, "config", "custom", *arguments, "--set", "VALUE=mine", directory=kit)
+    # Without a deployment the kit's file, for all of its deployments; with one, that deployment's.
+    for arguments, path in (([], kit / "settings.env"), (["custom"], kit / "deployments/custom/settings.env")):
+        result = run_cli(root, "config", *arguments, "--set", "VALUE=mine", directory=kit)
         assert result.returncode == 0, result.stderr
         assert "VALUE=mine\n" in path.read_text(), arguments
         # A file read later still sets it: the deployment's own.

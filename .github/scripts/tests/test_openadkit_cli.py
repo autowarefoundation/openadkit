@@ -156,7 +156,9 @@ if not ("config --environment" in text and "OPENADKIT_UID" not in os.environ):
     with open({str(calls)!r}, "a") as output:
         env = {{name: value for name, value in os.environ.items()
                if name.startswith("OPENADKIT_") or name in ("VEHICLE_SYSTEM_IMAGE", "VALUE", "ROS_DISTRO", "CYCLONEDDS_NETWORK_INTERFACE")}}
-        output.write(json.dumps({{"args": args, "env": env}}) + "\\n")
+        # An instance's namespace file lasts only as long as the CLI command that wrote it.
+        generated = [Path(argument).read_text() for argument in args if argument.endswith(".compose.json")]
+        output.write(json.dumps({{"args": args, "env": env, "generated": generated}}) + "\\n")
 live = Path({str(live)!r})
 if "config --environment" in text:
     values = dict(os.environ)
@@ -1025,8 +1027,9 @@ def test_an_instance_runs_in_a_network_of_its_own_with_its_own_names_and_results
     assert "openadkit-example_7" in up["args"]
     # The namespace has no LAN interface, and its DDS meets no other project's in any domain.
     assert up["env"]["CYCLONEDDS_NETWORK_INTERFACE"] == "lo" and "OPENADKIT_ROS_DOMAIN_ID" not in up["env"]
-    files = [up["args"][index + 1] for index, argument in enumerate(up["args"]) if argument == "--file"]
-    override = json.loads(Path(files[-1]).read_text())
+    override = json.loads(up["generated"][0])
+    # Written for the command and removed with it: stop finds nothing to clean up.
+    assert not Path(up["args"][up["args"].index("up") - 1]).parent.exists()
     services = override["services"]
     # Its network goes by the project's name, and a container that joins it reaches each service by its name.
     # It holds the instance's /dev/shm, as large as the host's that the services shared before.
@@ -1183,7 +1186,7 @@ def test_restart_recreates_an_instance_in_its_own_namespace(tmp_path):
     assert result.returncode == 0, result.stderr
     up = next(row["args"] for row in recorded(calls) if "up" in row["args"])
     assert up[:3] == ["compose", "--project-name", "openadkit-example_7"]
-    assert any(argument.endswith("namespaces/openadkit-example_7.compose.json") for argument in up)
+    assert any(argument.endswith("/openadkit-example_7.compose.json") for argument in up)
     assert up[up.index("--force-recreate") + 1:] == ["app"]
 
 
@@ -1911,6 +1914,8 @@ def test_two_runs_that_install_the_same_data_take_turns(tmp_path, monkeypatch, c
     assert len(downloads) == 1 and cli_data.is_managed(tmp_path / "installed")
     output = capsys.readouterr().out
     assert output.count("waiting for another run to install data") == 1 and "data already present" in output
+    # No lock is left for a later run, which another user may start.
+    assert sorted(path.name for path in tmp_path.iterdir() if path.name.startswith(".")) == []
 
 
 class SettingsDeployment:

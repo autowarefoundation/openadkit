@@ -40,15 +40,26 @@ def resource_stage(parent: Path, name: str) -> Iterator[Path]:
 
 @contextmanager
 def destination_lock(target: Path) -> Iterator[None]:
-    """Held while the CLI installs data at target, so two runs never publish there at once."""
-    with open(target.parent / f".{target.name}.lock", "a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            # A download can take minutes: say why nothing happens meanwhile.
-            print(f"waiting for another run to install data: {target}", flush=True)
-            fcntl.flock(lock, fcntl.LOCK_EX)
-        yield
+    """Held while the CLI installs data at target, so two runs never publish there at once.
+
+    The lock is a file beside target, removed when the install ends: none is
+    left for a later run, which another user may start, to stumble on."""
+    path = target.parent / f".{target.name}.lock"
+    while True:
+        with open(path, "a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                # A download can take minutes: say why nothing happens meanwhile.
+                print(f"waiting for another run to install data: {target}", flush=True)
+                fcntl.flock(lock, fcntl.LOCK_EX)
+            # The run this one waited for removed its file: the lock to hold is the one at the path now.
+            if os.fstat(lock.fileno()).st_nlink:
+                try:
+                    yield
+                finally:
+                    path.unlink()
+                return
 
 
 def is_managed(target: Path) -> bool:

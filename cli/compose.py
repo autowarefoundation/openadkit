@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import atexit
 import functools
 import hashlib
 import json
@@ -10,6 +11,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Iterable, Sequence
 from pathlib import Path
@@ -153,8 +155,9 @@ def namespace_file(deployment: Deployment, selection: Selection, command: list[s
     for name, service in services.items():
         override["services"][name] = {"network_mode": joined, "ipc": joined} | (
             {"container_name": f"{service['container_name']}-{selection.instance}"} if service.get("container_name") else {})
-    path = state_root() / "namespaces" / f"{project}.compose.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
+    # Written for this command and removed with it: every command writes its own, so none is left to stop.
+    path = Path(tempfile.mkdtemp(prefix="openadkit-")) / f"{project}.compose.json"
+    atexit.register(shutil.rmtree, path.parent)
     path.write_text(json.dumps(override, indent=2) + "\n", encoding="utf-8")
     _namespace_files[project] = path
     return path

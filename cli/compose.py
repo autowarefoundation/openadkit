@@ -113,6 +113,8 @@ NAMESPACE_SERVICE = "namespace"
 def host_shm_size() -> int:
     stat = os.statvfs("/dev/shm")
     return stat.f_blocks * stat.f_frsize
+
+
 _namespace_files: dict[str, Path] = {}
 
 

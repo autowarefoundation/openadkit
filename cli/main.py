@@ -595,7 +595,7 @@ def restart_arguments(parser: argparse.ArgumentParser) -> None:
 
 def shell_arguments(parser: argparse.ArgumentParser) -> None:
     # argparse prints a REMAINDER argument as a bare "..." in the usage line.
-    parser.usage = "%(prog)s [-h] [--role ROLE] [--verbose] [SERVICE [COMMAND ...]]"
+    parser.usage = "%(prog)s [-h] [--role ROLE] [--instance N] [--verbose] [SERVICE [COMMAND ...]]"
     parser.add_argument("service", nargs="?", default="api", metavar="SERVICE", help="service (default: api)")
     parser.add_argument("command_args", nargs=argparse.REMAINDER, metavar="COMMAND", help="command to run")
 

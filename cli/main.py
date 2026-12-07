@@ -382,6 +382,17 @@ def show_version(root, catalog, *, json_output: bool = False) -> int:
     return 0
 
 
+def unread_config(directory: Path, relative: str) -> list[str]:
+    """The entries of a config layer the images' entrypoint skips: it reads
+    only autoware/<package>/... (components/shared/entrypoint/overlay.py)."""
+    if not directory.is_dir():
+        return []
+    return [
+        f"{relative}/{entry.name}: overrides go in {relative}/autoware/<package>/..."
+        for entry in sorted(directory.iterdir()) if entry.is_dir() and entry.name != "autoware"
+    ]
+
+
 @functools.cache
 def warn_unread_kit_files(root: Path, deployments: tuple[str, ...]) -> None:
     """Name the files a kit holds where the CLI does not read them; they
@@ -389,6 +400,7 @@ def warn_unread_kit_files(root: Path, deployments: tuple[str, ...]) -> None:
     unread = []
     if (root / "compose.yaml").exists():
         unread.append("compose.yaml at its root: a deployment's services go in deployments/<name>/compose.yaml")
+    unread += unread_config(root / "config", "config")
     directory = root / KIT_DEPLOYMENTS_DIRECTORY
     for candidate in sorted(directory.iterdir()) if directory.is_dir() else []:
         relative = f"{KIT_DEPLOYMENTS_DIRECTORY}/{candidate.name}"
@@ -399,7 +411,10 @@ def warn_unread_kit_files(root: Path, deployments: tuple[str, ...]) -> None:
                 unread.append(f"{relative}/compose.yml: the file is named compose.yaml")
             if (candidate / "overlay_ws").exists():
                 unread.append(f"{relative}/overlay_ws: the kit's packages go in overlay_ws at its root")
-        elif any((candidate / name).exists() for name in ("settings.env", "compose.yaml", "config")):
+            if (candidate / "deployment.json").exists():
+                unread.append(f"{relative}/deployment.json: a kit deployment's entry is in openadkit.json")
+            unread += unread_config(candidate / "config", f"{relative}/config")
+        elif any((candidate / name).exists() for name in ("settings.env", "compose.yaml", "config", "deployment.json")):
             unread.append(f"{relative}/: openadkit.json has no deployment of that name")
     for item in unread:
         print(f"warning: this kit does not read {item}", file=sys.stderr)
@@ -637,6 +652,9 @@ def build_command(root: Path, catalog: Catalog, args: argparse.Namespace) -> int
         )
     if args.workspace:
         workspace = Path(args.workspace).expanduser().resolve()
+        if catalog.kind == "kit" and workspace == root.resolve():
+            # A kit named by its directory is the kit, as for run and validate: its workspace is overlay_ws.
+            workspace = root / "overlay_ws"
     elif catalog.kind == "kit":
         workspace = root / "overlay_ws"
     else:
@@ -830,21 +848,25 @@ def run_command(root: Path, catalog: Catalog, deployment: Deployment, args: argp
 
 
 def sharing_deployments(root: Path, catalog: Catalog, deployment: Deployment) -> dict[str, list[str]]:
-    """The catalog deployments that declare the same data, by resource name.
+    """The deployments that declare the same data, by resource name: the
+    catalog's others and, in a kit, the release's too.
 
     They install it to the same place unless a host's settings move one, so
     deleting it for one deletes it for all of them.
     """
-    owner, owner_root = (catalog, root) if catalog.extended is None else (catalog.extended, catalog.extended_root)
-    assert owner_root is not None
+    owners = [(catalog, root)]
+    if catalog.extended is not None:
+        assert catalog.extended_root is not None
+        owners.append((catalog.extended, catalog.extended_root))
     digests = {resource["name"]: data.source_digest(resource) for resource in deployment.data}
     sharing: dict[str, list[str]] = {}
-    for name in sorted(owner.deployments):
-        if owner is catalog and name == deployment.name:
-            continue
-        for resource in get_deployment(owner_root, owner, name).data:
-            if digests.get(resource["name"]) == data.source_digest(resource):
-                sharing.setdefault(resource["name"], []).append(name)
+    for owner, owner_root in owners:
+        for name in sorted(owner.deployments):
+            if owner is catalog and name == deployment.name:
+                continue
+            for resource in get_deployment(owner_root, owner, name).data:
+                if digests.get(resource["name"]) == data.source_digest(resource):
+                    sharing.setdefault(resource["name"], []).append(name)
     return sharing
 
 

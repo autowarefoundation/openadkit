@@ -2050,6 +2050,22 @@ def test_clean_lists_what_it_deletes_and_needs_yes_without_a_terminal(tmp_path):
     assert "no data of custom is installed" in run_cli(root, "clean", "custom", directory=kit).stdout
 
 
+def test_clean_names_the_kit_deployments_that_share_its_data(tmp_path):
+    root, _ = runtime_tree(tmp_path, document=manifest(data=[files_resource(tmp_path)]))
+    kit = extending_kit(tmp_path, root)
+    # A second deployment of the kit on the same base declares the same data.
+    document = json.loads((kit / "openadkit.json").read_text())
+    document["deployments"]["second"] = {"description": "Kit deployment", "base": "example"}
+    (kit / "openadkit.json").write_text(json.dumps(document))
+    shutil.copytree(kit / "deployments/custom", kit / "deployments/second")
+    target = tmp_path / "home/data/map"
+    target.mkdir(parents=True)
+    (target / cli_data.MARKER).write_text("{}")
+    fake_docker(tmp_path)
+    result = run_cli(root, "clean", "custom", directory=kit)
+    assert f"{target} (also used by second, example)" in result.stdout, result.stderr
+
+
 @pytest.mark.parametrize("unsafe", ["file", "running"])
 def test_clean_checks_all_targets_before_deleting_anything(tmp_path, unsafe):
     resources = [files_resource(tmp_path), files_resource(tmp_path, env="SECOND_PATH", name="second")]
@@ -2484,6 +2500,17 @@ def test_build_builds_one_workspace_in_the_pinned_devel_image(tmp_path):
     assert result.returncode != 0 and "openadkit build PATH" in result.stderr
     result = run_cli(root, "build", str(elsewhere), directory=elsewhere)
     assert result.returncode != 0 and "has no src/" in result.stderr
+
+
+def test_build_takes_a_kit_named_by_its_directory_for_its_overlay_workspace(tmp_path):
+    root, _ = runtime_tree(tmp_path, release=True)
+    kit = extending_kit(tmp_path, root)
+    (kit / "overlay_ws/src").mkdir(parents=True)
+    fake_docker(tmp_path)
+    # As run and validate do, build takes a kit's directory for the kit, whose workspace is overlay_ws.
+    result = run_cli(root, "build", str(kit), directory=tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert f"nothing to build: {kit / 'overlay_ws/src'} holds no packages" in result.stdout
 
 
 def test_build_hands_the_arguments_after_dashes_to_colcon(tmp_path):
@@ -2977,6 +3004,35 @@ def test_a_kit_names_the_files_it_does_not_read(tmp_path):
     assert [line.removeprefix("warning: this kit does not read ").split(":")[0] for line in warnings] == [
         "compose.yaml at its root", "deployments/custmo/", "deployments/custom/compose.gpu.yaml",
         "deployments/custom/compose.yml", "deployments/custom/overlay_ws",
+    ]
+
+
+def test_a_kit_names_misplaced_config_and_copied_deployment_files(tmp_path):
+    root, _ = runtime_tree(tmp_path)
+    kit = extending_kit(tmp_path, root)
+    # A second deployment: a kit-wide validate checks both and names each file once.
+    document = json.loads((kit / "openadkit.json").read_text())
+    document["deployments"]["second"] = {"description": "Kit deployment", "base": "example"}
+    (kit / "openadkit.json").write_text(json.dumps(document))
+    shutil.copytree(kit / "deployments/custom", kit / "deployments/second")
+    fake_docker(tmp_path)
+    # Overrides go in config/autoware/<package>/...; the images read nothing else in a config layer.
+    (kit / "config/autoware/my_pkg").mkdir(parents=True)
+    (kit / "config/my_pkg").mkdir()
+    (kit / "deployments/custom/config/autoware").mkdir(parents=True)
+    (kit / "deployments/custom/config/other_pkg").mkdir()
+    # A kit deployment's entry is in openadkit.json, not in a deployment.json copied from a release.
+    (kit / "deployments/custom/deployment.json").write_text("{}")
+    (kit / "deployments/planning").mkdir()
+    (kit / "deployments/planning/deployment.json").write_text("{}")
+    result = run_cli(root, "validate", directory=kit)
+    assert result.returncode == 0, result.stderr
+    prefix = "warning: this kit does not read "
+    assert [line.removeprefix(prefix) for line in result.stderr.splitlines() if line.startswith(prefix)] == [
+        "config/my_pkg: overrides go in config/autoware/<package>/...",
+        "deployments/custom/deployment.json: a kit deployment's entry is in openadkit.json",
+        "deployments/custom/config/other_pkg: overrides go in deployments/custom/config/autoware/<package>/...",
+        "deployments/planning/: openadkit.json has no deployment of that name",
     ]
 
 

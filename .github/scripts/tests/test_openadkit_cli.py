@@ -56,13 +56,14 @@ def executable(path, content):
     path.chmod(0o755)
 
 
-def command(program, *args, home, bin_dir, cwd=None, **extra_env):
+def command(program, *args, home, bin_dir, cwd=None, one_pipe=False, **extra_env):
+    """Run program; one_pipe sends stderr into the stdout pipe, as `2>&1 | less` does."""
     home.mkdir(parents=True, exist_ok=True)
     env = {key: value for key, value in os.environ.items() if key not in ISOLATED_ENV}
     env.update(HOME=str(home), PATH=f"{bin_dir}:{os.environ['PATH']}")
     return subprocess.run(
-        [str(program), *map(str, args)], cwd=cwd, env=env | extra_env,
-        text=True, capture_output=True, timeout=30, stdin=subprocess.DEVNULL,
+        [str(program), *map(str, args)], cwd=cwd, env=env | extra_env, text=True, timeout=30,
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT if one_pipe else subprocess.PIPE,
     )
 
 
@@ -448,6 +449,21 @@ def test_the_install_root_comes_only_from_the_environment(tmp_path):
     assert result.returncode == 2 and "unknown install option: --destination" in result.stderr
     result = command(ENTRYPOINT, "install", home=home, bin_dir=tmp_path / "bin", OPENADKIT_HOME="relative")
     assert result.returncode != 0 and "OPENADKIT_HOME must be an absolute path" in result.stderr
+    # Without OPENADKIT_HOME, the relative root is XDG_DATA_HOME's, and the error names it.
+    result = command(ENTRYPOINT, "install", home=home, bin_dir=tmp_path / "bin", XDG_DATA_HOME="relative")
+    assert result.returncode != 0 and "XDG_DATA_HOME must be an absolute path" in result.stderr
+
+
+@pytest.mark.parametrize("value", ["~/oak", "$HOME/oak", "${HOME}/oak"])
+def test_the_launcher_expands_home_in_openadkit_home_as_the_cli_does(tmp_path, monkeypatch, value):
+    home = tmp_path / "home"
+    result = command(ENTRYPOINT, "install", home=home, bin_dir=release_bin(tmp_path), OPENADKIT_HOME=value)
+    assert result.returncode == 0, result.stderr
+    assert (home / "oak/releases/openadkit-v1.2.3/openadkit").is_file()
+    # The CLI looks for releases in the same place.
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("OPENADKIT_HOME", value)
+    assert cli_catalog.install_root() == home / "oak/releases"
 
 def complete(root, words, directory=None):
     """COMPREPLY for words (the last one being completed), as bash-completion asks."""
@@ -486,6 +502,14 @@ def test_version_pairs_the_release_with_its_autoware_also_in_a_kit(tmp_path):
     edit_manifest(root, lambda doc: doc["autoware"].update(backports=[
         {"repository": "universe/autoware_universe", "subject": "fix", "upstream": "https://example.com/pull/1"}]))
     assert f"autoware: 1.8.0 ({'a' * 40}, 1 backported fix)" in run_cli(root, "version").stdout.splitlines()
+
+
+def test_version_option_is_the_version_command(tmp_path):
+    root, _ = runtime_tree(tmp_path, release=True)
+    expected = run_cli(root, "version")
+    result = run_cli(root, "--version")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == expected.stdout
 
 
 @pytest.mark.parametrize("verbose", [[], ["--verbose"]])
@@ -553,6 +577,17 @@ def test_list_shows_name_gpu_and_description(tmp_path):
     lines = run_cli(root, "list").stdout.splitlines()
     assert lines[0].split() == ["NAME", "GPU", "DESCRIPTION"]
     assert lines[1].split()[:2] == ["example", "optional"]
+
+
+def test_help_lists_the_commands_once_with_status_and_logs_examples(tmp_path):
+    root, _ = runtime_tree(tmp_path)
+    result = run_cli(root, "--help")
+    assert result.returncode == 0, result.stderr
+    # argparse's {install,upgrade,...} would list every command again, in the usage line and above the list.
+    assert "{" not in result.stdout
+    assert result.stdout.startswith("usage: openadkit [-h] COMMAND ...\n")
+    for name in ("status", "logs"):
+        assert f"  openadkit {name}\n" in result.stdout
 
 
 def test_completion_lists_every_command_and_option():
@@ -1825,6 +1860,42 @@ def test_download_retries_cut_off_bodies_but_not_wrong_content(tmp_path, monkeyp
     with pytest.raises(cli_manifest.OpenADKitError, match="checksum mismatch"):
         cli_data.download("https://example/data", destination, "0" * 64)
     assert len(bodies) == 1 and not destination.exists()
+
+
+@pytest.mark.parametrize(("size", "text"), [
+    (0, "0 B"), (1023, "1023 B"), (1536, "1.5 KiB"), (5 * 1024 ** 3, "5.0 GiB"), (3 * 1024 ** 5, "3072.0 TiB"),
+])
+def test_data_sizes_read_in_units(size, text):
+    assert cli_data.human_size(size) == text
+
+
+def test_download_names_its_size_in_units(tmp_path, monkeypatch, capsys):
+    payload = b"x" * 1536
+
+    class Response(io.BytesIO):
+        headers = {"Content-Length": str(len(payload))}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return None
+
+    monkeypatch.setattr(cli_data.urllib.request, "urlopen", lambda request, timeout: Response(payload))
+    cli_data.download("https://example/data", tmp_path / "download", hashlib.sha256(payload).hexdigest())
+    assert "downloading https://example/data (1.5 KiB)" in capsys.readouterr().out
+
+
+def test_validate_data_reports_before_its_errors_in_one_pipe(tmp_path):
+    root, _ = runtime_tree(tmp_path, document=manifest(data=[files_resource(tmp_path)]))
+    fake_docker(tmp_path, services=("app",))
+    # A pipe buffers stdout unless PYTHONUNBUFFERED is set; an empty value counts as unset.
+    result = run_cli(root, "validate", "example", "--data", one_pipe=True, PYTHONUNBUFFERED="")
+    assert result.returncode == 1
+    lines = result.stdout.splitlines()
+    report = next(index for index, line in enumerate(lines) if line.startswith("  data dataset: missing"))
+    error = next(index for index, line in enumerate(lines) if line.startswith("error: installed data is missing"))
+    assert report < error
 
 
 @pytest.mark.parametrize("race", ["appeared", "replaced", "unmarked"])

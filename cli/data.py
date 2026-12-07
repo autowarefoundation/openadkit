@@ -122,6 +122,16 @@ def refuse_unmanaged(target: Path, action: str) -> None:
         )
 
 
+def human_size(size: int) -> str:
+    """A byte count as people read it, such as 1.5 GiB."""
+    value, unit = float(size), "B"
+    for larger in ("KiB", "MiB", "GiB", "TiB"):
+        if value < 1024:
+            break
+        value, unit = value / 1024, larger
+    return f"{size} B" if unit == "B" else f"{value:.1f} {unit}"
+
+
 def download(url: str, destination: Path, checksum: str) -> None:
     request = urllib.request.Request(url, headers={"User-Agent": "OpenADKit/1"})
     last_error: Exception | None = None
@@ -133,7 +143,7 @@ def download(url: str, destination: Path, checksum: str) -> None:
                 size = response.headers.get("Content-Length")
                 expected = int(size) if size and size.isdigit() else None
                 if expected is not None:
-                    print(f"downloading {url} ({expected} bytes)", flush=True)
+                    print(f"downloading {url} ({human_size(expected)})", flush=True)
                 else:
                     print(f"downloading {url}", flush=True)
                 shutil.copyfileobj(response, output)

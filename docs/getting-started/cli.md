@@ -316,8 +316,9 @@ too: Docker and its apt source, your `docker` group membership and
   the command. A kit's own directory stands for the kit, as when you run the
   command inside it: `openadkit validate ./my-kit` checks each of its
   deployments.
-- **Version:** `openadkit version` prints the installed release and the
-  Autoware release it pins; in a source checkout, the commit.
+- **Version:** `openadkit version` (or `openadkit --version`) prints the
+  installed release and the Autoware release it pins; in a source checkout,
+  the commit.
 - **Scripting:** `list`, `version` and `validate` accept `--json`.
   `validate --json` prints one JSON document also when the deployment is
   invalid (`"valid": false` with the `"error"`), and covers one deployment: in

@@ -428,6 +428,9 @@ def report_data_gaps(deployment_name: str, results: list[dict[str, object]]) -> 
     gaps = [item for item in results if item["status"] not in DATA_USABLE]
     if not gaps:
         return
+    # The report went to stdout, which a pipe buffers: without this, the errors
+    # below come first when both streams go to one pipe.
+    sys.stdout.flush()
     for item in gaps:
         if item["recovery"] != "remove":
             continue
@@ -1071,10 +1074,14 @@ def build_parser() -> OpenADKitParser:
             "  openadkit list\n"
             "  openadkit run planning-simulation\n"
             "  openadkit run logging-simulation --gpu\n"
+            "  openadkit status\n"
+            "  openadkit logs\n"
             "  openadkit stop"
         ),
     )
-    subparsers = parser.add_subparsers(dest="command", parser_class=OpenADKitParser)
+    # The metavar keeps argparse from printing every command name in the usage
+    # line and again above the list of commands.
+    subparsers = parser.add_subparsers(dest="command", metavar="COMMAND", parser_class=OpenADKitParser)
     parser.commands = subparsers.choices
     for name, command in COMMANDS.items():
         # Not capitalize(): it would lower the case of ROS, Compose and JSON.
@@ -1144,6 +1151,10 @@ def hand_over_before_parsing(parser: OpenADKitParser, arguments: list[str]) -> N
 
 
 def main() -> int:
+    # `openadkit --version` is `openadkit version`, also for the CLI a kit hands
+    # the command to, which reads sys.argv.
+    if sys.argv[1:2] == ["--version"]:
+        sys.argv[1] = "version"
     arguments = sys.argv[1:]
     # `build ... -- ARGS` hands ARGS to colcon build as they are.
     colcon: list[str] = []

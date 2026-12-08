@@ -1071,10 +1071,14 @@ def build_parser() -> OpenADKitParser:
             "  openadkit list\n"
             "  openadkit run planning-simulation\n"
             "  openadkit run logging-simulation --gpu\n"
+            "  openadkit status\n"
+            "  openadkit logs\n"
             "  openadkit stop"
         ),
     )
-    subparsers = parser.add_subparsers(dest="command", parser_class=OpenADKitParser)
+    # The metavar keeps argparse from printing every command name in the usage
+    # line and again above the list of commands.
+    subparsers = parser.add_subparsers(dest="command", metavar="COMMAND", parser_class=OpenADKitParser)
     parser.commands = subparsers.choices
     for name, command in COMMANDS.items():
         # Not capitalize(): it would lower the case of ROS, Compose and JSON.
@@ -1144,6 +1148,13 @@ def hand_over_before_parsing(parser: OpenADKitParser, arguments: list[str]) -> N
 
 
 def main() -> int:
+    # A pipe would buffer stdout and let later errors on stderr come first when
+    # both streams go to one pipe (`2>&1 | less`).
+    sys.stdout.reconfigure(line_buffering=True)  # type: ignore[union-attr]
+    # `openadkit --version` is `openadkit version`, also for the CLI a kit hands
+    # the command to, which reads sys.argv.
+    if sys.argv[1:2] == ["--version"]:
+        sys.argv[1] = "version"
     arguments = sys.argv[1:]
     # `build ... -- ARGS` hands ARGS to colcon build as they are.
     colcon: list[str] = []

@@ -54,7 +54,9 @@ the [reference](reference.md#deployment-entry) lists their fields.
 
 The CLI warns about a `compose.yaml` at the kit root and about a directory
 under `deployments/` that holds a deployment's files but matches no name in
-`openadkit.json`.
+`openadkit.json`. It also warns about a directory in a `config/` other than
+`autoware/`, which the images do not read, and about a `deployment.json` in
+`deployments/<name>/`: a kit deployment's entry is in `openadkit.json`.
 
 The kit root is your vehicle's layer. A setting or a parameter that a
 deployment does not use does no harm there. A Compose file is different: a
@@ -128,6 +130,7 @@ package of yours can depend on any of them:
 openadkit build [--ros-distro humble]   # in the kit: its overlay_ws
 openadkit build --gpu                   # in universe-devel-cuda, for packages that need CUDA or TensorRT
 openadkit build PATH                    # any workspace, with the pins of the kit around it
+openadkit build ./my-kit                # a kit's own directory: its overlay_ws
 openadkit build -- --packages-select my_pkg                # arguments after -- go to colcon build
 openadkit build -- --cmake-args -DCMAKE_BUILD_TYPE=Debug   # Release unless you set another
 ```

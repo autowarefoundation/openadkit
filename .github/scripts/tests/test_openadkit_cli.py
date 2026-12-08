@@ -2056,6 +2056,8 @@ def test_clean_names_the_kit_deployments_that_share_its_data(tmp_path):
     # A second deployment of the kit on the same base declares the same data.
     document = json.loads((kit / "openadkit.json").read_text())
     document["deployments"]["second"] = {"description": "Kit deployment", "base": "example"}
+    # One that does not load names nothing and does not stop the clean.
+    document["deployments"]["broken"] = {"description": "Kit deployment", "base": "missing"}
     (kit / "openadkit.json").write_text(json.dumps(document))
     shutil.copytree(kit / "deployments/custom", kit / "deployments/second")
     target = tmp_path / "home/data/map"
@@ -3029,9 +3031,9 @@ def test_a_kit_names_misplaced_config_and_copied_deployment_files(tmp_path):
     assert result.returncode == 0, result.stderr
     prefix = "warning: this kit does not read "
     assert [line.removeprefix(prefix) for line in result.stderr.splitlines() if line.startswith(prefix)] == [
-        "config/my_pkg: overrides go in config/autoware/<package>/...",
+        "config/my_pkg as overrides: they go in config/autoware/<package>/...",
         "deployments/custom/deployment.json: a kit deployment's entry is in openadkit.json",
-        "deployments/custom/config/other_pkg: overrides go in deployments/custom/config/autoware/<package>/...",
+        "deployments/custom/config/other_pkg as overrides: they go in deployments/custom/config/autoware/<package>/...",
         "deployments/planning/: openadkit.json has no deployment of that name",
     ]
 

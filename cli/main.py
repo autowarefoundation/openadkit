@@ -388,7 +388,8 @@ def unread_config(directory: Path, relative: str) -> list[str]:
     if not directory.is_dir():
         return []
     return [
-        f"{relative}/{entry.name}: overrides go in {relative}/autoware/<package>/..."
+        # A Compose file may still mount it; it is only not an override.
+        f"{relative}/{entry.name} as overrides: they go in {relative}/autoware/<package>/..."
         for entry in sorted(directory.iterdir()) if entry.is_dir() and entry.name != "autoware"
     ]
 
@@ -864,7 +865,12 @@ def sharing_deployments(root: Path, catalog: Catalog, deployment: Deployment) ->
         for name in sorted(owner.deployments):
             if owner is catalog and name == deployment.name:
                 continue
-            for resource in get_deployment(owner_root, owner, name).data:
+            try:
+                other = get_deployment(owner_root, owner, name)
+            except OpenADKitError:
+                # A deployment that does not load runs nothing; validate names its error.
+                continue
+            for resource in other.data:
                 if digests.get(resource["name"]) == data.source_digest(resource):
                     sharing.setdefault(resource["name"], []).append(name)
     return sharing

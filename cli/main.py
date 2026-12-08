@@ -428,9 +428,6 @@ def report_data_gaps(deployment_name: str, results: list[dict[str, object]]) -> 
     gaps = [item for item in results if item["status"] not in DATA_USABLE]
     if not gaps:
         return
-    # The report went to stdout, which a pipe buffers: without this, the errors
-    # below come first when both streams go to one pipe.
-    sys.stdout.flush()
     for item in gaps:
         if item["recovery"] != "remove":
             continue
@@ -1151,6 +1148,9 @@ def hand_over_before_parsing(parser: OpenADKitParser, arguments: list[str]) -> N
 
 
 def main() -> int:
+    # A pipe would buffer stdout and let later errors on stderr come first when
+    # both streams go to one pipe (`2>&1 | less`).
+    sys.stdout.reconfigure(line_buffering=True)  # type: ignore[union-attr]
     # `openadkit --version` is `openadkit version`, also for the CLI a kit hands
     # the command to, which reads sys.argv.
     if sys.argv[1:2] == ["--version"]:

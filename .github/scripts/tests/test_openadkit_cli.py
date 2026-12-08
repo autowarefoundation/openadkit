@@ -1898,6 +1898,20 @@ def test_validate_data_reports_before_its_errors_in_one_pipe(tmp_path):
     assert report < error
 
 
+def test_a_kit_check_keeps_each_deployment_in_order_in_one_pipe(tmp_path):
+    root, _ = runtime_tree(tmp_path)
+    kit = extending_kit(tmp_path, root)
+    fake_docker(tmp_path)
+    edit_manifest(kit, lambda document: document["deployments"].update(second={"base": "example"}))
+    edit_kit_deployment(kit, "second", requirements={"rosDistros": ["jazzy"]})
+    result = run_cli(root, "validate", "--ros-distro", "humble", directory=kit, one_pipe=True, PYTHONUNBUFFERED="")
+    assert result.returncode == 0
+    lines = result.stdout.splitlines()
+    assert lines.index("custom is valid (ROS 2 Humble, without GPU)") < lines.index(
+        "skipped: second does not support ROS distro humble; expected jazzy"
+    )
+
+
 @pytest.mark.parametrize("race", ["appeared", "replaced", "unmarked"])
 def test_forced_fetch_preserves_targets_changed_during_publication(tmp_path, monkeypatch, race):
     resource = files_resource(tmp_path)

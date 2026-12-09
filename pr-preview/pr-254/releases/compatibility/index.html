@@ -1920,7 +1920,8 @@ This page lists what that promise covers. Within one major version:</p>
 <h2 id="covered">Covered<a class="headerlink" href="#covered" title="Permanent link">#</a></h2>
 <h3 id="cli">CLI<a class="headerlink" href="#cli" title="Permanent link">#</a></h3>
 <ul>
-<li>The commands and options in <code>openadkit --help</code> and <code>openadkit &lt;command&gt; --help</code>.</li>
+<li>The commands and options in <code>openadkit --help</code> and <code>openadkit &lt;command&gt; --help</code>,
+  except the <a href="#not-covered">options of <code>openadkit new</code></a>.</li>
 <li>Exit status:<table>
 <thead>
 <tr>
@@ -2026,6 +2027,9 @@ release:</p>
 <li><strong>Split-host roles:</strong> <code>--role</code>, <code>roles</code> in <code>deployment.json</code>, the Compose
   files a role lists and the Zenoh bridge. See
   <a href="../../deployments/split-host/">Split-host Simulation</a>.</li>
+<li><strong>Instances of a deployment:</strong> <code>--instance</code> and the name of an instance's
+  network, <code>openadkit-&lt;deployment&gt;_&lt;N&gt;</code>. See
+  <a href="../../getting-started/cli/#run-a-deployment">CLI &amp; Maintenance</a>.</li>
 <li><strong>AutoSD with Podman and Quadlet:</strong> <code>platforms/autosd/</code> and the units it
   generates. See <a href="../../platforms/autosd/">AutoSD</a>.</li>
 <li><strong>The Diffusion Planner:</strong> <code>planning-simulation --gpu</code>. See
@@ -2033,6 +2037,9 @@ release:</p>
 </ul>
 <h2 id="not-covered">Not Covered<a class="headerlink" href="#not-covered" title="Permanent link">#</a></h2>
 <ul>
+<li>The options of <code>openadkit new</code> and the files it writes. A kit you have made
+  does not depend on them: what it builds on stays <a href="#kits">covered</a>. In v2.0.0
+  this page covered the options too.</li>
 <li>Human-readable output: messages, tables and their wording.</li>
 <li>The output of <code>openadkit config</code>, which is Docker Compose's resolved model.</li>
 <li>A release's own manifests, <code>openadkit.json</code> and <code>deployment.json</code>, which its

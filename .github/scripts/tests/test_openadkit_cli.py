@@ -202,6 +202,7 @@ elif args[0] == "inspect" and "--format" in args:
             "{{{{.State.ExitCode}}}}": "0", '{{{{with index .State "Health"}}}}{{{{.Status}}}}{{{{else}}}}none{{{{end}}}}': "none",
             '{{{{index .Config.Labels "com.docker.compose.service"}}}}': labels.get("com.docker.compose.service", row["Id"]),
             '{{{{index .Config.Labels "com.docker.compose.config-hash"}}}}': labels.get("com.docker.compose.config-hash", "same"),
+            "{{{{.Image}}}}": row.get("Image", ""),
         }}
         line = template
         for field, value in fields.items():
@@ -850,6 +851,25 @@ def test_every_run_records_what_it_started(tmp_path):
     assert changed["configSha256"]["deployment"] != record["configSha256"]["deployment"]
     assert changed["configSha256"]["base"] == record["configSha256"]["base"]
     assert changed["overlaySha256"] == record["overlaySha256"]
+
+
+def test_run_builds_the_images_a_kit_builds_and_records_their_ids(tmp_path):
+    root, _ = runtime_tree(tmp_path)
+    containers = [
+        {"Id": "a", "Image": "sha256:built", "Config": {"Labels": {"com.docker.compose.service": "app"}}},
+        {"Id": "b", "Image": "sha256:pulled", "Config": {"Labels": {"com.docker.compose.service": "acme"}}},
+    ]
+    calls = fake_docker(tmp_path, containers=containers)
+    result = run_cli(root, "run", "example", FAKE_IMAGE="registry/image@sha256:1",
+                     FAKE_SERVICE_FIELDS=json.dumps({"app": {"build": {"context": "."}}}))
+    assert result.returncode == 0, result.stderr
+    rows = [row["args"] for row in recorded(calls)]
+    # Every start builds, so a changed Dockerfile is never run from its old image; nothing pulls what is built.
+    assert "--build" in next(args for args in rows if "up" in args)
+    assert "--ignore-buildable" in next(args for args in rows if "pull" in args)
+    record = json.loads((root.parent / "home/openadkit-output/example/results/run.json").read_text())
+    # A built image is recorded by its ID even when it has a name; a pulled one by its reference.
+    assert record["images"] == {"acme": "registry/image@sha256:1", "app": "sha256:built"}
 
 
 def test_run_verify_needs_a_verify_step(tmp_path):
@@ -1796,6 +1816,9 @@ def test_restart_recreates_what_run_started_with_the_current_settings(tmp_path):
     # The restart recorded what it started carla with, so the same settings change nothing again.
     services, output = recreated(FAKE_CHANGED="carla")
     assert services == ["acme", "bridge", "planning", "relay"] and "kept running: carla" in output
+    # A service whose image the kit builds is recreated with the same settings: its Dockerfile may have changed.
+    services, _ = recreated(FAKE_CHANGED="carla", FAKE_SERVICE_FIELDS=json.dumps({"carla": {"build": {"context": "."}}}))
+    assert services == ["acme", "bridge", "carla", "planning", "relay"]
     calls.write_text("")
     assert run_cli(root, "restart", "acme", directory=tmp_path).returncode == 0
     up = next(row["args"] for row in recorded(calls) if "up" in row["args"])

@@ -452,6 +452,11 @@ def run_report(
     """
     ready_seconds = round(time.monotonic() - started, 1)
     services = json.loads(model).get("services") or {}
+    images = {name: service.get("image") for name, service in sorted(services.items())}
+    built = built_services(model)
+    if built:
+        # A name says nothing about an image built here; its ID does.
+        images |= {name: image for name, image in container_images(deployment, selection).items() if name in built}
     mounted = selection.injections
     return {
         "schemaVersion": 1,
@@ -463,7 +468,7 @@ def run_report(
         "gpu": selection.gpu,
         "version": catalog.version or (catalog.extended.version if catalog.extended else None),
         "extends": catalog.extends,
-        "images": {name: service.get("image") for name, service in sorted(services.items())},
+        "images": images,
         "modelSha256": hashlib.sha256(model.encode("utf-8")).hexdigest(),
         "configSha256": {
             layer: deployment_checksum(Path(mounted[f"OPENADKIT_CONFIG_{layer.upper()}"]))
@@ -473,6 +478,23 @@ def run_report(
         "overlaySha256": deployment_checksum(Path(mounted["OPENADKIT_OVERLAY_WS"]), exclude_dirs=("build", "log")),
         "readySeconds": ready_seconds,
     }
+
+
+def built_services(model: str) -> set[str]:
+    """Services whose image Compose builds from the kit's files, rather than pulls."""
+    return {name for name, service in (json.loads(model).get("services") or {}).items() if "build" in service}
+
+
+def container_images(deployment: Deployment, selection: Selection) -> dict[str, str]:
+    """The ID of the image each service's container runs."""
+    ids = run_compose(deployment, selection, ["ps", "--all", "--quiet"]).stdout.split()
+    if not ids:
+        return {}
+    result = docker(
+        ["docker", "inspect", "--format", '{{index .Config.Labels "com.docker.compose.service"}} {{.Image}}', *ids],
+        trace=False,
+    )
+    return dict(line.split(maxsplit=1) for line in result.stdout.splitlines() if len(line.split()) == 2)
 
 
 def write_run_report(selection: Selection, report: dict[str, Any]) -> Path:
@@ -590,10 +612,10 @@ def start(
     services: set[str],
     skipped: set[str] | None = None,
 ) -> None:
-    """Start `services` of the rendered set, pulling the images they miss;
-    `skipped` ones get no container."""
+    """Start `services` of the rendered set, pulling the images they miss and
+    building those the kit builds; `skipped` ones get no container."""
     skipped = skipped or set()
-    pull = ["pull", "--policy", "missing"]
+    pull = ["pull", "--ignore-buildable", "--policy", "missing"]
     run_compose(deployment, selection, pull + (sorted(services - skipped) if skipped else []), show=True)
 
     for service in sorted(one_shot_services(deployment, selection) & services):
@@ -657,14 +679,15 @@ def up(deployment: Deployment, selection: Selection, arguments: list[str]) -> No
     """`compose up`, held to one readiness policy for run and restart:
     healthchecks pass within the deployment's waitTimeout, then no service
     crashes, restarts or exits while the stack settles. One-shot services
-    may finish, but not fail."""
+    may finish, but not fail. A service with `build:` is built first, so it
+    runs what its Dockerfile and build context hold now."""
     baseline = restart_counts(deployment, selection)
     try:
         run_compose(
             deployment,
             selection,
             ["up", "--detach", "--wait", "--wait-timeout", str(deployment.compose["waitTimeout"]),
-             "--pull", "never", *arguments],
+             "--pull", "never", "--build", *arguments],
             show=True,
         )
     except OpenADKitError as error:

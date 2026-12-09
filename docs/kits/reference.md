@@ -178,7 +178,7 @@ run on this host, on the ROS distro or in the GPU mode asked for.
 | `deployment`, `role`, `rosDistro`, `gpu` | What ran; `gpu` is `true` for the GPU mode |
 | `instance` | The number of a copy run with `--instance`; else `null` |
 | `version`, `extends` | The release, and what a kit pins |
-| `images` | The image of each service |
+| `images` | The image of each service: its reference, or for one the kit builds with `build:`, the ID of the image that was built (`sha256:…`) |
 | `modelSha256` | The digest of the resolved Compose model |
 | `configSha256` | The content digest of each config override layer: `base`, `kit` and `deployment` |
 | `overlaySha256` | The content digest of the overlay workspace, without its `build` and `log` directories |

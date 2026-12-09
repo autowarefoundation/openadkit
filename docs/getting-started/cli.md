@@ -45,7 +45,27 @@ returns once the deployment is ready.
   even one with the same name. `run` refuses while another is running, or
   while another has left stopped containers; remove either with
   `openadkit stop`. The roles of one
-  [split-host](../deployments/split-host.md) deployment can run together.
+  [split-host](../deployments/split-host.md) deployment can run together, and
+  so can copies started with `--instance`.
+- **`--instance N`** (experimental) runs a copy of a deployment beside other
+  deployments, for example parallel test runs on one host. Instance `N` runs in
+  a network and IPC namespace of its own, so its ports, DDS traffic and shared
+  memory never meet another deployment's, and has its own Compose project,
+  container names (suffix `-N`) and `results-N/`. A path your host settings
+  fix, such as Scenario Simulation's `OUTPUT_HOST_PATH`, is one for every
+  instance: leave it at its default, or parallel scenario runs count each
+  other's results. It starts without the
+  visualizer. Its Docker network is named `openadkit-<deployment>_<N>`, as
+  `run` prints: a container started there, such as a test harness
+  (`docker run --network openadkit-planning-simulation_7 ...`), reaches each of
+  the instance's services by its service name. ROS traffic stays on the
+  instance's loopback, so a tool that needs its topics joins the instance's
+  namespace instead
+  (`docker run --network container:openadkit-planning-simulation_7-namespace-1 ...`).
+  The live commands take the same option to pick an instance:
+  `openadkit stop --instance 7`; without it they act on the deployment on the
+  host network, so `openadkit stop` leaves instances running, and
+  `openadkit stop --all` stops everything.
 
 Every run writes `results/run.json` in the deployment's output directory: what
 it started, how long it took to be ready and, with `--verify`, the step's
@@ -71,6 +91,9 @@ openadkit stop
 These act on the deployment running on this host, from any directory, so they
 take no deployment name. With several roles of a split-host deployment on one
 host, see [Lifecycle Notes](../deployments/split-host.md#lifecycle-notes).
+
+With instances here, they act on the deployment on the host network, and
+`--instance N` picks instance `N`; `status` lists them all.
 
 `status` and `stop` also see a deployment whose containers have all stopped,
 after a failed start or a restart of Docker. Its containers stay, with their
@@ -160,7 +183,7 @@ selection as `run`: `openadkit validate logging-simulation --gpu --data`
 includes the CenterPoint models.
 
 `config` prints a deployment's resolved Compose model as JSON, with `validate`'s
-`--ros-distro`, `--gpu`, `--role` and `--ws`;
+`--ros-distro`, `--gpu`, `--role`, `--instance` and `--ws`;
 [AutoSD](../platforms/autosd.md) builds on it.
 
 ## Settings
@@ -268,10 +291,10 @@ instead.
 ## Uninstall
 
 Stop running deployments first; `uninstall` refuses while any is running,
-because it removes the launcher that `openadkit stop` needs.
+instances included, because it removes the launcher that `openadkit stop` needs.
 
 ```bash
-openadkit stop
+openadkit stop --all
 openadkit uninstall          # keep previously installed versions
 openadkit uninstall --all    # remove kept versions too
 ```
@@ -289,13 +312,15 @@ too: Docker and its apt source, your `docker` group membership and
 ## Names, Directories and Output
 
 - **A directory instead of a name:** `validate`, `config`, `fetch`, `run` and
-  `clean` also take a deployment's directory, such as `openadkit run ./my-kit`.
-  An argument with a `/` or a leading `.` is a directory, and the kit around it
-  is used wherever you run the command. A kit's own directory stands for the
-  kit, as when you run the command inside it; from outside, one of several
-  deployments is named as `./my-kit/deployments/<name>`.
-- **Version:** `openadkit version` prints the installed release and the
-  Autoware release it pins; in a source checkout, the commit.
+  `clean` also take a deployment's directory, such as
+  `openadkit run ./my-kit/deployments/<name>`. An argument with a `/` or a
+  leading `.` is a directory, and the kit around it is used wherever you run
+  the command. A kit's own directory stands for the kit, as when you run the
+  command inside it: `openadkit validate ./my-kit` checks each of its
+  deployments.
+- **Version:** `openadkit version` (or `openadkit --version`) prints the
+  installed release and the Autoware release it pins; in a source checkout,
+  the commit.
 - **Scripting:** `list`, `version` and `validate` accept `--json`.
   `validate --json` prints one JSON document also when the deployment is
   invalid (`"valid": false` with the `"error"`), and covers one deployment: in

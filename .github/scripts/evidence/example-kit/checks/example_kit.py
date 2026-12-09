@@ -8,7 +8,7 @@ passes, so `openadkit run` returns only once the kit is ready.
 import subprocess
 
 # (node, parameter, value): the override in config/autoware, a parameter the
-# override leaves alone, and a dimension only acme_vehicle_description has.
+# override leaves alone, and a dimension only the kit's kit_vehicle_description has.
 EXPECTED = [
     ("/control/trajectory_follower/lane_departure_checker_node", "update_rate", "Double value is: 20.0"),
     ("/control/trajectory_follower/lane_departure_checker_node", "boundary_departure_checker", "Boolean value is: True"),

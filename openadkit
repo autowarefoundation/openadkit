@@ -24,6 +24,18 @@ fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
 usage_fail() { printf 'error: %s\n' "$*" >&2; exit 2; }
 log() { printf '[openadkit] %s\n' "$*"; }
 
+# A leading ~ or $HOME, expanded as the CLI expands it in OPENADKIT_HOME
+# (cli/catalog.py), so a kit's automatic install finds the same root.
+expand_home() {
+  # The patterns match ~ and $HOME as written; nothing expands them here.
+  # shellcheck disable=SC2016,SC2088
+  case $1 in
+    '~' | '$HOME' | '${HOME}') printf '%s\n' "$HOME" ;;
+    '~/'* | '$HOME/'* | '${HOME}/'*) printf '%s/%s\n' "$HOME" "${1#*/}" ;;
+    *) printf '%s\n' "$1" ;;
+  esac
+}
+
 cleanup_install() {
   if [[ -n $INSTALL_ASIDE && ! -e $INSTALL_FINAL ]]; then
     mv -T "$INSTALL_ASIDE" "$INSTALL_FINAL"
@@ -274,9 +286,10 @@ PY
 
 install_openadkit() {
   # Kits find the release they extend under the same root (cli/catalog.py).
-  local version=latest destination force=false
+  local version=latest destination force=false root_variable=XDG_DATA_HOME
   if [[ -n ${OPENADKIT_HOME:-} ]]; then
-    destination="${OPENADKIT_HOME}/releases"
+    destination="$(expand_home "$OPENADKIT_HOME")/releases"
+    root_variable=OPENADKIT_HOME
   else
     destination="${XDG_DATA_HOME:-${HOME}/.local/share}/openadkit"
   fi
@@ -305,7 +318,7 @@ install_openadkit() {
 
   [[ $version == latest || $version =~ $OPENADKIT_VERSION_RE ]] \
     || usage_fail "invalid release version: ${version}"
-  [[ $destination = /* ]] || fail 'OPENADKIT_HOME must be an absolute path'
+  [[ $destination = /* ]] || fail "${root_variable} must be an absolute path"
   if [[ $version != latest && $force != true && $resolve_only != true ]] \
     && release_is_installed "${destination}/openadkit-${version}"; then
     use_installed_release "$version" "${destination}/openadkit-${version}" "$announce_next" "$activate"

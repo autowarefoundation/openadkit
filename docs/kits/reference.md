@@ -56,7 +56,8 @@ An entry with data and a verify step of its own:
 A catalog deployment may also hold `roles`, the hosts of a
 [split-host](../deployments/split-host.md) deployment (experimental). Each
 role lists the Compose files it starts (`files`), its ROS domain
-(`rosDomainId`) and the settings it needs (`requiredEnv`). A catalog
+(`rosDomainId`) and the settings it needs (`requiredEnv`). A role's name is
+not a number, which names a copy run with `--instance`. A catalog
 deployment may also hold `evidence.exempt`, the reason it has no hosted
 [evidence cell](../releases/evidence.md#ci-exemptions).
 
@@ -115,6 +116,12 @@ A name that matches a component image variable, such as `PLANNING_IMAGE`,
 replaces that component; see
 [Image Replacement](kit-guide.md#5-image-replacement).
 
+`DEVEL_IMAGE` and `DEVEL_GPU_IMAGE` are the images `openadkit build` and
+`openadkit build --gpu` build the
+[overlay workspace](kit-guide.md#3-overlay-workspace) in. A release pins
+Autoware's `universe-devel` and `universe-devel-cuda` there; a kit that pins
+its own builds in that image instead.
+
 ## Release Manifest
 
 A release's own `openadkit.json` is written by its packaging; a kit reads it
@@ -152,7 +159,8 @@ Each document carries `schemaVersion: 1`.
 ### `validate --json`
 
 One document covers one deployment, so a kit with several needs a name here;
-plain `validate` checks each of them.
+plain `validate` checks each of them, and names and skips one that does not
+run on this host, on the ROS distro or in the GPU mode asked for.
 
 | Field | Meaning |
 | --- | --- |
@@ -168,6 +176,7 @@ plain `validate` checks each of them.
 | Field | Meaning |
 | --- | --- |
 | `deployment`, `role`, `rosDistro`, `gpu` | What ran; `gpu` is `true` for the GPU mode |
+| `instance` | The number of a copy run with `--instance`; else `null` |
 | `version`, `extends` | The release, and what a kit pins |
 | `images` | The image of each service: its reference, or for one the kit builds with `build:`, the ID of the image that was built (`sha256:…`) |
 | `modelSha256` | The digest of the resolved Compose model |

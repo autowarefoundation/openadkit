@@ -56,8 +56,9 @@ A deployment is a ready-to-run Autoware stack for one task. `openadkit list` pri
 | [`logging-simulation`](https://autowarefoundation.github.io/openadkit/deployments/logging-simulation/) | Replay recorded sensor data, sensing to localization |
 | [`carla-simulation`](https://autowarefoundation.github.io/openadkit/deployments/carla-simulation/) | Closed-loop driving in the CARLA simulator |
 | [`safety-island-simulation`](https://autowarefoundation.github.io/openadkit/deployments/safety-island-simulation/) | Planning Simulation controlled by the Safety Island |
+| [`safety-island-hil-simulation`](https://autowarefoundation.github.io/openadkit/deployments/safety-island-hil-simulation/) | The same, with the Safety Island on Arm Virtual Hardware, an FVP or a board |
 
-None of them needs a GPU except CARLA Simulation, which needs an NVIDIA GPU on amd64 with Humble.
+None of them needs a GPU except CARLA Simulation, which needs an NVIDIA GPU on amd64 with Humble. Safety Island HIL Simulation needs a running Safety Island.
 
 With `--gpu`, Planning Simulation plans with the Diffusion Planner (experimental) and Logging Simulation runs CenterPoint on CUDA. With `--role`, Scenario and CARLA Simulation [split across two hosts](https://autowarefoundation.github.io/openadkit/deployments/split-host/) (experimental).
 

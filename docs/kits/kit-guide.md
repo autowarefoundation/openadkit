@@ -16,7 +16,7 @@ release tag or, for development, the path of a source checkout. The kit's
   `OPENADKIT_HOME` when set) and hands the command to its launcher. A missing version is
   downloaded and verified on first use, as a build tool's wrapper does; your
   active `openadkit` stays as it is.
-- **Only the commands that act on a kit download it:** `validate`, `config`,
+- **Only the commands that act on a kit download it:** `validate`, `config`, `compose`,
   `fetch`, `run`, `build` and `clean`. `list`, `version` and Tab completion
   run with the pinned release when it is installed; while it is missing, they
   stop and name it. `--help` is always that of the CLI you called. A directory
@@ -61,9 +61,8 @@ under `deployments/` that holds a deployment's files but matches no name in
 The kit root is your vehicle's layer. A setting or a parameter that a
 deployment does not use does no harm there. A Compose file is different: a
 service depends on other services, and not every base has them, so each
-deployment has its own. A deployment's name is also its Compose project, its
-host settings file and its output directory, so keep it unique among the kits
-on one host.
+deployment has its own. A deployment's name is also its Compose project and
+its output directory, so keep it unique among the kits on one host.
 
 ## Extension Points
 
@@ -77,9 +76,17 @@ mode is selected:
 1. The base's `settings.env`
 2. The kit's `settings.env`, if present
 3. The deployment's `settings.env`, if present
-4. The host settings file, `~/.config/openadkit/<deployment>.env`, if present
 
-Shell exports do not override values set in these files. The CLI adds the ROS
+A setting given in the shell wins over all of them, for that run. Give a
+host's own path or a password that way, and keep them out of the kit's
+repository ([Settings](../getting-started/cli.md#settings)).
+
+A service's launch arguments are in its `<SERVICE>_LAUNCH_ARGS` setting. There
+a later file wins by argument: give only the arguments the kit changes, and the
+base's others stay. `openadkit config <deployment> --set <service>:<argument>=<value>`
+writes them ([Configuration](../getting-started/configuration.md)).
+
+The CLI adds the ROS
 distro, the host UID and GID, the config override and overlay workspace mounts,
 `OPENADKIT_ROOT` (the release's root), `OPENADKIT_BASE_DEPLOYMENT` (the
 directory of the `base` deployment) and `OPENADKIT_KIT` (the kit's root); a
@@ -106,6 +113,9 @@ or in `deployments/<name>/` for one deployment. For example,
   ros__parameters:
     update_rate: 20.0
 ```
+
+`openadkit config --set <node>:<parameter>=<value>` finds the file and writes
+the override for you; see [Configuration](../getting-started/configuration.md).
 
 On each start the images' entrypoint merges the overrides over the package's
 own files: the base deployment's layer, then the kit's, then the deployment's.
@@ -302,7 +312,7 @@ runtime evidence.
 
 Update `extends` (the next command downloads that release), rebuild your
 workspace against its devel digest, then validate and run your acceptance
-checks. Your repository, host settings, downloaded data and output directories
+checks. Your repository, downloaded data and output directories
 are outside the release, and `openadkit upgrade` does not change a kit's
 `extends`. See [Settings](../getting-started/cli.md#settings) and
 [Downloaded Data](../getting-started/cli.md#downloaded-data).

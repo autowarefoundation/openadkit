@@ -10,8 +10,8 @@ services:
     command: >
       ros2 launch autoware_launch component_sensing.launch.xml
       launch_pointcloud_container:=true
-      launch_sensing_driver:=${LAUNCH_SENSING_DRIVER}
       pointcloud_container_name:=${POINTCLOUD_CONTAINER_NAME}
       sensor_model:=${SENSOR_MODEL}
       use_sim_time:=${USE_SIM_TIME}
       vehicle_model:=${VEHICLE_MODEL}
+      ${SENSING_LAUNCH_ARGS:-}

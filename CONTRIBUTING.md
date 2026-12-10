@@ -128,8 +128,8 @@ containers via `env_file:` and is not passed on the command line.
 ./openadkit run planning-simulation
 ```
 
-Put local overrides in the host settings file,
-`~/.config/openadkit/<deployment>.env`.
+Give a local override in the shell, as in
+`MAP_PATH=... ./openadkit run <deployment>`.
 
 To test a split-host (`--role`) topology, follow [Split-host Simulation](https://autowarefoundation.github.io/openadkit/deployments/split-host/).
 

@@ -1,10 +1,14 @@
-"""A deployment's settings: its env files, the host and what the CLI sets."""
+"""A deployment's settings: its env files, the shell and what the CLI sets."""
 
 from __future__ import annotations
 
+import dataclasses
 import functools
 import os
+import re
+import shlex
 import subprocess
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,6 +33,101 @@ COMPOSE_CONTROL_ENV = {
 
 # What Compose adds to `config --environment` on its own.
 COMPOSE_OWN_SETTINGS = {"COMPOSE_PROJECT_NAME", "PWD"}
+
+SETTING_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+# An assignment in an env file.
+SETTING_LINE = re.compile(r"\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=")
+# A name Compose interpolates, ${NAME}, with the default of ${NAME:-default}
+# or ${NAME-default}. $${NAME} is the container's own variable.
+REFERENCE = re.compile(r"(?<!\$)\$\{([A-Za-z_][A-Za-z0-9_]*)(?::?-([^}]*)\})?")
+# A file a Compose or env file names: what it includes, extends, loads or mounts.
+FILE_REFERENCE = re.compile(r"[\w${}./-]+\.(?:ya?ml|env)\b")
+# Where a launch argument comes from when the shell passes it, in place of a settings file.
+SHELL = Path("the shell")
+# A value a settings file holds without quotes.
+PLAIN_VALUE = re.compile(r"[A-Za-z0-9_./:@%+,=-]*")
+
+
+def defined_names(path: Path) -> list[str]:
+    """The settings an env file assigns, in order."""
+    return [match.group(1) for line in path.read_text().splitlines() if (match := SETTING_LINE.match(line))]
+
+
+def setting_sources(deployment: Deployment, gpu: bool) -> dict[str, Path]:
+    """The env file that sets each setting: the last one, as Compose reads them."""
+    return {name: path for path in deployment.env_files(gpu) for name in defined_names(path)}
+
+
+def setting_files(deployment: Deployment) -> set[Path]:
+    """The deployment's env files and Compose files, for every role and GPU
+    mode, and every file they include, extend, load or mount."""
+    todo = deployment.env_files(True)
+    todo += {
+        path for role in (None, *deployment.roles) for gpu in (False, True)
+        for path in deployment.compose_files(gpu, role)
+    }
+    found: set[Path] = set()
+    while todo:
+        path = todo.pop()
+        if path in found or not path.is_file():
+            continue
+        found.add(path)
+        for reference in FILE_REFERENCE.findall(path.read_text(errors="ignore")):
+            # A kit includes its base's Compose file through the base's directory.
+            for name, value in deployment.kit_environment.items():
+                reference = reference.replace(f"${{{name}}}", value)
+            todo.append((path.parent / reference).resolve())
+    return found
+
+
+def known_settings(deployment: Deployment, pinned: bool = False) -> dict[str, str | None]:
+    """Every setting the deployment's env files set or its Compose files
+    read, with the default a Compose file gives it, if one does. Not those
+    the CLI sets itself, nor, in a release, the images it pins."""
+    known: dict[str, str | None] = {name: None for path in deployment.env_files(True) for name in defined_names(path)}
+    for path in setting_files(deployment):
+        for match in REFERENCE.finditer(path.read_text(errors="ignore")):
+            if known.get(match.group(1)) is None:
+                known[match.group(1)] = match.group(2)
+    return {
+        name: default for name, default in known.items()
+        if name != "ROS_DISTRO" and not name.startswith("OPENADKIT_") and not (pinned and name.endswith("_IMAGE"))
+    }
+
+
+def builds_on_others(path: Path, name: str) -> bool:
+    """Whether the file gives the setting a value that Compose fills in, such
+    as one with ${VEHICLE_MODEL}: written again, it would hold what that is now."""
+    lines = path.read_text().splitlines() if path.is_file() else []
+    return any("$" in line for line in lines if (match := SETTING_LINE.match(line)) and match.group(1) == name)
+
+
+def edit_settings_file(path: Path, assignments: dict[str, str], removals: list[str]) -> None:
+    """Set and remove settings in a settings file, keeping its other lines."""
+    lines = path.read_text().splitlines() if path.is_file() else []
+
+    def assigns(line: str, name: str) -> bool:
+        match = SETTING_LINE.match(line)
+        return match is not None and match.group(1) == name
+
+    for name in removals:
+        if not any(assigns(line, name) for line in lines):
+            raise OpenADKitError(f"{path} does not set {name}")
+        lines = [line for line in lines if not assigns(line, name)]
+    for name, value in assignments.items():
+        # Compose reads a value as it is inside single quotes, or inside
+        # double quotes when it holds nothing those give a meaning to.
+        quote = "" if PLAIN_VALUE.fullmatch(value) else next(
+            (quote for quote, special in (("'", r"['\\\n]"), ('"', r'["$\\\n]')) if not re.search(special, value)), None)
+        if quote is None:
+            raise OpenADKitError(f"{name}: put a value with both kinds of quote, a backslash or a line break in {path} yourself")
+        entry = f"{name}={quote}{value}{quote}"
+        index = next((index for index, line in enumerate(lines) if assigns(line, name)), len(lines))
+        lines = [line for line in lines if not assigns(line, name)]
+        lines.insert(index, entry)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(f"{line}\n" for line in lines))
+    _env_file_settings.cache_clear()
 
 
 def compose_environment(files: Iterable[Path], environment: dict[str, str], cwd: Path) -> dict[str, str]:
@@ -67,6 +166,63 @@ def _env_file_settings(files: tuple[Path, ...]) -> dict[str, str]:
     }
 
 
+def launch_argument_layers(
+    deployment: Deployment, gpu: bool, environment: dict[str, str] | None = None
+) -> dict[str, dict[Path, list[str]]]:
+    """The words each env file gives each <SERVICE>_LAUNCH_ARGS setting, in
+    the order Compose reads the files.
+
+    With an environment, as Compose resolves them in it, a value built on the
+    shell or on what the CLI sets included, and only the settings that more
+    than one of them sets: Compose resolves the others itself.
+
+    The shell comes last, as SHELL: there, too, a setting adds arguments.
+    """
+    files = deployment.env_files(gpu)
+    setters = {path: {name for name in defined_names(path) if name.endswith("_LAUNCH_ARGS")} for path in files}
+    shell = {name: value for name, value in os.environ.items() if name.endswith("_LAUNCH_ARGS")}
+    if environment is not None:
+        counts = Counter(name for names in (*setters.values(), shell) for name in names)
+        setters = {path: {name for name in names if counts[name] > 1} for path, names in setters.items()}
+        shell = {name: value for name, value in shell.items() if counts[name] > 1}
+        # The shell's value of a setting would stand in for every file's.
+        environment = {name: value for name, value in environment.items() if not name.endswith("_LAUNCH_ARGS")}
+    layers: dict[str, dict[Path, list[str]]] = {}
+    for index, path in enumerate(files):
+        names = setters[path]
+        # A value can build on a setting of an earlier file.
+        prefix = files[: index + 1]
+        values = {} if not names else (
+            _env_file_settings(tuple(prefix)) if environment is None
+            else compose_environment(prefix, environment, deployment.working_directory)
+        )
+        for name in names:
+            layers.setdefault(name, {})[path] = split_launch_arguments(path, name, values.get(name, ""))
+    for name, value in shell.items():
+        layers.setdefault(name, {})[SHELL] = split_launch_arguments(SHELL, name, value)
+    return layers
+
+
+def split_launch_arguments(path: Path, name: str, value: str) -> list[str]:
+    try:
+        return shlex.split(value)
+    except ValueError as error:
+        raise OpenADKitError(f"{path}: {name}: {error}") from error
+
+
+def launch_arguments(
+    deployment: Deployment, gpu: bool, environment: dict[str, str] | None = None
+) -> dict[str, dict[str, tuple[str, Path]]]:
+    """The words of each <SERVICE>_LAUNCH_ARGS setting, name:=value by its
+    name, each with the env file that gives it. A later file adds arguments
+    and replaces those of the same name, where Compose alone would replace the
+    setting whole."""
+    return {
+        name: {word.partition(":=")[0]: (word, path) for path, words in files.items() for word in words}
+        for name, files in launch_argument_layers(deployment, gpu, environment).items()
+    }
+
+
 def host_user_environment() -> dict[str, str]:
     """Host user ids, so files written to host mounts belong to the user.
 
@@ -83,13 +239,17 @@ class Selection:
     ros_distro: str
     gpu: bool
     role: str | None
-    # What the CLI sets: distro, host user, mounts, images, role network.
+    # What the CLI sets: distro, host user, mounts, images, role network, and
+    # a launch arguments setting of several env files as they give it together.
     injections: dict[str, str]
     # Every env-file setting and injection, as Compose interpolates them.
     environment: dict[str, str]
     # Data-only selections: the settings a GPU run sees, so GPU-only data
     # goes where a GPU run mounts it. None when no GPU-only data is selected.
     gpu_environment: dict[str, str] | None = None
+    # The deployment's settings that the shell gives. They win over the env
+    # files, and `restart` gives them again.
+    shell: dict[str, str] = dataclasses.field(default_factory=dict)
     # run --instance N: a copy of the deployment in a network of its own (compose.namespace_file).
     instance: int | None = None
 
@@ -102,12 +262,8 @@ class Selection:
 
 
 def configuration_environment(deployment: Deployment, gpu: bool = False) -> dict[str, str]:
-    """Deployment env files only. The shell must not override these.
-
-    Compose interpolation uses the same file order. A shell export of
-    MAP_PATH would otherwise install data somewhere other than the mount.
-    Host overrides belong in the host settings file, which is loaded last.
-    """
+    """What the deployment's env files set, in Compose's file order, without
+    the shell, which wins over them for a run."""
     return dict(_env_file_settings(tuple(deployment.env_files(gpu))))
 
 
@@ -119,24 +275,19 @@ def docker_environment() -> dict[str, str]:
     return environment
 
 
-def _compose_environment(deployment: Deployment, gpu: bool, injections: dict[str, str]) -> dict[str, str]:
+def _compose_environment(injections: dict[str, str]) -> dict[str, str]:
     """Environment Compose uses to interpolate the deployment.
 
-    Compose prefers the process environment over ``--env-file``, so a shell
-    export would otherwise hide ``settings.gpu.env`` and the host settings file.
-    Drop shell values for names the env files define and let Compose read
-    the files itself, so quoting and ``$VAR`` expansion follow Compose rules.
-    CLI injections (distro and component images) still win.
+    Compose prefers the process environment over ``--env-file``, so a setting
+    the shell gives wins over the env files, which Compose reads itself with
+    its own quoting and ``$VAR`` rules. What the CLI sets (distro, component
+    images) wins over both.
     """
-    environment = docker_environment()
-    for name in configuration_environment(deployment, gpu):
-        environment.pop(name, None)
-    environment.update(injections)
-    return environment
+    return {**docker_environment(), **injections}
 
 
 def compose_process_environment(deployment: Deployment, selection: Selection) -> dict[str, str]:
-    return _compose_environment(deployment, selection.gpu, selection.injections)
+    return _compose_environment(selection.injections)
 
 
 def _require_host_support(deployment: Deployment, distro: str, architecture: str, gpu: bool) -> bool:
@@ -190,9 +341,9 @@ def _injections(
         # two roles on one host stay apart.
         injections["OPENADKIT_ROS_DOMAIN_ID"] = str(deployment.roles[role]["rosDomainId"])
     if role is not None or instance is not None:
-        # DDS stays on loopback even when the host settings name a LAN
-        # interface: roles reach each other only through a service that their
-        # own Compose files start, and an instance's network has no LAN interface.
+        # DDS stays on loopback even when the shell names a LAN interface:
+        # roles reach each other only through a service that their own
+        # Compose files start, and an instance's network has no LAN interface.
         injections["CYCLONEDDS_NETWORK_INTERFACE"] = "lo"
     return injections
 
@@ -217,15 +368,15 @@ def _overlay_mounts(deployment: Deployment) -> dict[str, str]:
     return {name: layer(path) for name, path in deployment.overlay_paths.items()}
 
 
-def _resolved(deployment: Deployment, gpu: bool, injections: dict[str, str]) -> dict[str, str]:
-    """The env-file settings and injections as Compose interpolates them.
+def _resolved(deployment: Deployment, gpu: bool, injections: dict[str, str], shell: dict[str, str]) -> dict[str, str]:
+    """The env-file settings, the shell's and the injections as Compose interpolates them.
 
     Data paths must match the mounts, so Compose itself interpolates the env
     files (${VAR:-default}, values built on other settings, quoting).
     """
     files = deployment.env_files(gpu)
-    resolved = compose_environment(files, _compose_environment(deployment, gpu, injections), deployment.working_directory)
-    settings = {**configuration_environment(deployment, gpu), **injections}
+    resolved = compose_environment(files, _compose_environment(injections), deployment.working_directory)
+    settings = {**configuration_environment(deployment, gpu), **shell, **injections}
     return {name: resolved.get(name, value) for name, value in settings.items()}
 
 
@@ -276,13 +427,18 @@ def resolve(
     require_own_destinations(deployment)
     distro = ros_distro or default_ros_distro(catalog, deployment.requirements["rosDistros"])
     injections = _injections(deployment, distro, role, instance)
+    # The desktop session's own, which Compose takes as it is in each shell.
+    shell = {
+        name: os.environ[name] for name in known_settings(deployment, catalog.pinned)
+        if name in os.environ and name not in injections and name not in ("DISPLAY", "XAUTHORITY")
+    }
     if data_only:
-        environment = _resolved(deployment, False, injections)
+        environment = _resolved(deployment, False, injections, shell)
         gpu_environment = None
         if any(resource.get("gpu") for resource in deployment.data):
             same_files = deployment.env_files(True) == deployment.env_files(False)
-            gpu_environment = environment if same_files else _resolved(deployment, True, injections)
-        return Selection(distro, False, role, injections, environment, gpu_environment, instance)
+            gpu_environment = environment if same_files else _resolved(deployment, True, injections, shell)
+        return Selection(distro, False, role, injections, environment, gpu_environment, shell, instance)
 
     architecture = host_architecture()
     gpu = _require_host_support(deployment, distro, architecture, gpu)
@@ -290,21 +446,22 @@ def resolve(
     images.update(catalog.external_image_environment(distro))
     file_settings = configuration_environment(deployment, gpu)
     if not catalog.pinned:
-        # A source checkout may set its own images in the env files; Compose
-        # reads those itself, ${VAR} and all.
-        images = {name: image for name, image in images.items() if name not in file_settings}
+        # A source checkout may set its own images in the env files or in the
+        # shell; Compose reads those itself, ${VAR} and all.
+        images = {name: image for name, image in images.items() if name not in file_settings and not os.environ.get(name)}
     injections.update(images)
+    merged = launch_arguments(deployment, gpu, _compose_environment(injections))
+    injections.update({name: shlex.join(word for word, _ in words.values()) for name, words in merged.items()})
 
-    environment = _resolved(deployment, gpu, injections)
-    # Env files and injections stay authoritative for data paths and
-    # Compose interpolation. Shell values only fill requiredEnv gaps, such
-    # as an endpoint given for one command; they cannot hide MAP_PATH.
+    environment = _resolved(deployment, gpu, injections, shell)
+    # A role's required settings may also come from the shell alone, such as
+    # an endpoint no env file knows.
     present = {**os.environ, **environment}
     required = deployment.roles[role]["requiredEnv"] if role is not None else []
     missing = [name for name in required if not present.get(name)]
     if missing:
         raise OpenADKitError(
             f"required environment variable(s) are missing: {', '.join(missing)}\n"
-            f"set them in {deployment.host_settings}"
+            "export them in the shell, or set them in a kit's settings.env"
         )
-    return Selection(distro, gpu, role, injections, environment, instance=instance)
+    return Selection(distro, gpu, role, injections, environment, shell=shell, instance=instance)

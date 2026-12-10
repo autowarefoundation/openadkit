@@ -56,7 +56,8 @@ An entry with data and a verify step of its own:
 A catalog deployment may also hold `roles`, the hosts of a
 [split-host](../deployments/split-host.md) deployment (experimental). Each
 role lists the Compose files it starts (`files`), its ROS domain
-(`rosDomainId`) and the settings it needs (`requiredEnv`). A catalog
+(`rosDomainId`) and the settings it needs (`requiredEnv`). A role's name is
+not a number, which names a copy run with `--instance`. A catalog
 deployment may also hold `evidence.exempt`, the reason it has no hosted
 [evidence cell](../releases/evidence.md#ci-exemptions).
 
@@ -175,6 +176,7 @@ run on this host, on the ROS distro or in the GPU mode asked for.
 | Field | Meaning |
 | --- | --- |
 | `deployment`, `role`, `rosDistro`, `gpu` | What ran; `gpu` is `true` for the GPU mode |
+| `instance` | The number of a copy run with `--instance`; else `null` |
 | `version`, `extends` | The release, and what a kit pins |
 | `images` | The image of each service |
 | `modelSha256` | The digest of the resolved Compose model |

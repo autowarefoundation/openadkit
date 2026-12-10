@@ -250,6 +250,15 @@ class Selection:
     # The deployment's settings that the shell gives. They win over the env
     # files, and `restart` gives them again.
     shell: dict[str, str] = dataclasses.field(default_factory=dict)
+    # run --instance N: a copy of the deployment in a network of its own (compose.namespace_file).
+    instance: int | None = None
+
+    @property
+    def selector(self) -> str:
+        """The option the live commands pick this run's project with."""
+        if self.instance is not None:
+            return f" --instance {self.instance}"
+        return f" --role {self.role}" if self.role else ""
 
 
 def configuration_environment(deployment: Deployment, gpu: bool = False) -> dict[str, str]:
@@ -310,12 +319,17 @@ def _require_host_support(deployment: Deployment, distro: str, architecture: str
     return gpu
 
 
-def _injections(deployment: Deployment, distro: str, role: str | None) -> dict[str, str]:
+def _injections(
+    deployment: Deployment, distro: str, role: str | None, instance: int | None = None
+) -> dict[str, str]:
     """What the CLI sets for every command, images aside."""
     # settings.env defaults OUTPUT_HOST_PATH to this directory.
     injections = {
         "ROS_DISTRO": distro,
-        "OPENADKIT_RESULTS_DIR": str(deployment.output_directory / "results"),
+        # Where run.json goes too. An instance keeps its own beside it, not in
+        # it: Scenario Simulation's verdict reads every result below its own.
+        "OPENADKIT_RESULTS_DIR": str(deployment.output_directory / (
+            "results" if instance is None else f"results-{instance}")),
         # The deployments' data paths build on it (settings.env).
         "OPENADKIT_DATA_DIR": str(data_root()),
         **host_user_environment(),
@@ -326,9 +340,10 @@ def _injections(deployment: Deployment, distro: str, role: str | None) -> dict[s
         # runtime.env reads this, so each role joins its own DDS domain and
         # two roles on one host stay apart.
         injections["OPENADKIT_ROS_DOMAIN_ID"] = str(deployment.roles[role]["rosDomainId"])
-        # A role's DDS stays on loopback even when the shell names a
-        # LAN interface: roles reach each other only through a service that
-        # their own Compose files start.
+    if role is not None or instance is not None:
+        # DDS stays on loopback even when the shell names a LAN interface:
+        # roles reach each other only through a service that their own
+        # Compose files start, and an instance's network has no LAN interface.
         injections["CYCLONEDDS_NETWORK_INTERFACE"] = "lo"
     return injections
 
@@ -392,6 +407,7 @@ def resolve(
     gpu: bool = False,
     *,
     role: str | None = None,
+    instance: int | None = None,
     data_only: bool = False,
 ) -> Selection:
     """How to run the deployment on this host, with every setting resolved.
@@ -403,9 +419,14 @@ def resolve(
     if role is not None and role not in deployment.roles:
         valid = ", ".join(sorted(deployment.roles)) if deployment.roles else "none"
         raise OpenADKitError(f"{deployment.name} has no role {role}\navailable roles: {valid}")
+    if instance is not None:
+        if role is not None:
+            raise OpenADKitError("--instance is for single-host: a role reaches its other hosts over the host network")
+        if instance < 1:
+            raise OpenADKitError("--instance must be 1 or more")
     require_own_destinations(deployment)
     distro = ros_distro or default_ros_distro(catalog, deployment.requirements["rosDistros"])
-    injections = _injections(deployment, distro, role)
+    injections = _injections(deployment, distro, role, instance)
     # The desktop session's own, which Compose takes as it is in each shell.
     shell = {
         name: os.environ[name] for name in known_settings(deployment, catalog.pinned)
@@ -417,7 +438,7 @@ def resolve(
         if any(resource.get("gpu") for resource in deployment.data):
             same_files = deployment.env_files(True) == deployment.env_files(False)
             gpu_environment = environment if same_files else _resolved(deployment, True, injections, shell)
-        return Selection(distro, False, role, injections, environment, gpu_environment, shell)
+        return Selection(distro, False, role, injections, environment, gpu_environment, shell, instance)
 
     architecture = host_architecture()
     gpu = _require_host_support(deployment, distro, architecture, gpu)
@@ -443,4 +464,4 @@ def resolve(
             f"required environment variable(s) are missing: {', '.join(missing)}\n"
             "export them in the shell, or set them in a kit's settings.env"
         )
-    return Selection(distro, gpu, role, injections, environment, shell=shell)
+    return Selection(distro, gpu, role, injections, environment, shell=shell, instance=instance)

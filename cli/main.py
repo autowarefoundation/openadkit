@@ -385,6 +385,18 @@ def show_version(root, catalog, *, json_output: bool = False) -> int:
     return 0
 
 
+def unread_config(directory: Path, relative: str) -> list[str]:
+    """The entries of a config layer the images' entrypoint skips: it reads
+    only autoware/<package>/... (components/shared/entrypoint/overlay.py)."""
+    if not directory.is_dir():
+        return []
+    return [
+        # A Compose file may still mount it; it is only not an override.
+        f"{relative}/{entry.name} as overrides: they go in {relative}/autoware/<package>/..."
+        for entry in sorted(directory.iterdir()) if entry.is_dir() and entry.name != "autoware"
+    ]
+
+
 @functools.cache
 def warn_unread_kit_files(root: Path, deployments: tuple[str, ...]) -> None:
     """Name the files a kit holds where the CLI does not read them; they
@@ -392,6 +404,7 @@ def warn_unread_kit_files(root: Path, deployments: tuple[str, ...]) -> None:
     unread = []
     if (root / "compose.yaml").exists():
         unread.append("compose.yaml at its root: a deployment's services go in deployments/<name>/compose.yaml")
+    unread += unread_config(root / "config", "config")
     directory = root / KIT_DEPLOYMENTS_DIRECTORY
     for candidate in sorted(directory.iterdir()) if directory.is_dir() else []:
         relative = f"{KIT_DEPLOYMENTS_DIRECTORY}/{candidate.name}"
@@ -402,7 +415,10 @@ def warn_unread_kit_files(root: Path, deployments: tuple[str, ...]) -> None:
                 unread.append(f"{relative}/compose.yml: the file is named compose.yaml")
             if (candidate / "overlay_ws").exists():
                 unread.append(f"{relative}/overlay_ws: the kit's packages go in overlay_ws at its root")
-        elif any((candidate / name).exists() for name in ("settings.env", "compose.yaml", "config")):
+            if (candidate / "deployment.json").exists():
+                unread.append(f"{relative}/deployment.json: a kit deployment's entry is in openadkit.json")
+            unread += unread_config(candidate / "config", f"{relative}/config")
+        elif any((candidate / name).exists() for name in ("settings.env", "compose.yaml", "config", "deployment.json")):
             unread.append(f"{relative}/: openadkit.json has no deployment of that name")
     for item in unread:
         print(f"warning: this kit does not read {item}", file=sys.stderr)
@@ -489,23 +505,32 @@ def report_data_gaps(deployment_name: str, results: list[dict[str, object]]) -> 
         )
 
 
-def print_run_next_steps(
-    deployment, services: set[str], role: str | None, output: str | None, *, tls: bool = False
-) -> None:
-    target = deployment.name if role is None else f"{deployment.name} --role {role}"
+def print_run_next_steps(deployment, services: set[str], selection: Selection) -> None:
     # A kit deployment names what it runs, which its own name may not say.
     on_base = f" ({deployment.base.name} with the kit's files on top)" if deployment.base else ""
-    print(f"running: {target}{on_base}")
+    print(f"running: {deployment.name}{selection.selector}{on_base}")
     if "visualizer" in services:
-        print(live.visualizer_address(tls))
+        print(live.visualizer_address(bool(selection.environment.get("NOVNC_CERT"))))
         print("password: REMOTE_PASSWORD (default openadkit; set your own in the shell or in a kit)")
+    if selection.instance is not None:
+        network = deployment.project_name(None, selection.instance)
+        print(f"instance: {selection.instance}, in its own network {network}, without the visualizer")
+    output = selection.environment.get("OUTPUT_HOST_PATH")
     if output:
         print(f"output: {output}")
-    print(f"stop with: openadkit stop{f' --role {role}' if role else ''}")
+    print(f"stop with: openadkit stop{selection.selector}")
 
 
 ROLE_HELP = "role from this deployment's manifest (omit for single host; experimental)"
 LIVE_ROLE_HELP = "role to act on when several roles run on this host (experimental)"
+INSTANCE_HELP = (
+    "instance N: a copy of the deployment in a network of its own, without the visualizer, "
+    "beside other deployments (experimental)"
+)
+LIVE_INSTANCE_HELP = (
+    "instance to act on, by the number run started it with; without it, the deployment on the host network "
+    "(experimental)"
+)
 VERBOSE_HELP = "print the docker commands it runs, status queries aside (or set OPENADKIT_VERBOSE=1)"
 
 
@@ -532,6 +557,7 @@ def selection_arguments(parser: argparse.ArgumentParser) -> None:
         help="run in GPU mode, for a deployment with an optional one (one that requires a GPU always uses it)",
     )
     parser.add_argument("--role", metavar="ROLE", help=ROLE_HELP)
+    parser.add_argument("--instance", type=int, metavar="N", help=INSTANCE_HELP)
     parser.add_argument(
         "--ws", metavar="PATH",
         help="mount this built workspace as the overlay, for a deployment without its own",
@@ -620,6 +646,13 @@ def logs_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--follow", action="store_true", help="stream logs, from each service's last 100 lines")
 
 
+def stop_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--all", action="store_true", dest="all_projects",
+        help="stop every deployment here, instances included (experimental)",
+    )
+
+
 def restart_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "services", nargs="*", metavar="SERVICE",
@@ -633,7 +666,7 @@ def restart_arguments(parser: argparse.ArgumentParser) -> None:
 
 def shell_arguments(parser: argparse.ArgumentParser) -> None:
     # argparse prints a REMAINDER argument as a bare "..." in the usage line.
-    parser.usage = "%(prog)s [-h] [--role ROLE] [--verbose] [SERVICE [COMMAND ...]]"
+    parser.usage = "%(prog)s [-h] [--role ROLE] [--instance N] [--verbose] [SERVICE [COMMAND ...]]"
     parser.add_argument("service", nargs="?", default="api", metavar="SERVICE", help="service (default: api)")
     parser.add_argument("command_args", nargs=argparse.REMAINDER, metavar="COMMAND", help="command to run")
 
@@ -675,6 +708,9 @@ def build_command(root: Path, catalog: Catalog, args: argparse.Namespace) -> int
         )
     if args.workspace:
         workspace = Path(args.workspace).expanduser().resolve()
+        if catalog.kind == "kit" and workspace == root.resolve():
+            # A kit named by its directory is the kit, as for run and validate: its workspace is overlay_ws.
+            workspace = root / "overlay_ws"
     elif catalog.kind == "kit":
         workspace = root / "overlay_ws"
     else:
@@ -720,7 +756,8 @@ def select(root: Path, catalog: Catalog, deployment: Deployment, args: argparse.
     compose.ensure_runtime_user()
     return note_shell_settings(settings.resolve(
         deployment, catalog, getattr(args, "ros_distro", None), getattr(args, "gpu", False),
-        role=getattr(args, "role", None), data_only=args.command == "fetch",
+        role=getattr(args, "role", None), instance=getattr(args, "instance", None),
+        data_only=args.command == "fetch",
     ))
 
 
@@ -1130,71 +1167,98 @@ def run_command(root: Path, catalog: Catalog, deployment: Deployment, args: argp
     if args.verify and deployment.verify is None:
         raise OpenADKitError(f"{deployment.name} declares no verify step")
     compose.check_daemon(selection)
-    # Deployments share host networking, fixed container names and the
-    # default DDS domain, so only one runs at a time. Rerunning the same
-    # project updates it in place; other roles of it may share this host.
-    others = compose.other_projects(deployment)
-    if others:
-        raise OpenADKitError(
-            f"{', '.join(live.display_name(project) for project in others)} is already running; "
-            "stop it with openadkit stop before starting this deployment"
-        )
-    conflict = compose.live_state_conflict(deployment, selection)
-    if conflict:
-        raise OpenADKitError(conflict)
-    # A start that failed, or a Docker that restarted, leaves containers that
-    # no longer run but keep their names; they stay until stop, for their logs.
-    leftover = compose.stopped_other_projects(deployment, selection.role)
-    if leftover:
-        raise OpenADKitError(
-            f"{', '.join(live.display_name(project) for project in leftover)} left stopped containers on this host; "
-            "remove them with openadkit stop before starting this deployment"
-        )
+    # An instance's network is its own, and noVNC is reached on the host's.
+    skipped = services & ({"visualizer"} if args.no_visualizer or selection.instance is not None else set())
+    project_name = deployment.project_name(selection.role, selection.instance)
+    if selection.instance is not None:
+        # An instance has a network and container names of its own, so it runs
+        # beside any project but another of its number.
+        clashing = compose.instance_clashes(deployment, selection)
+        if clashing:
+            raise OpenADKitError(
+                f"{', '.join(live.display_name(project) for project in clashing)} already uses instance "
+                f"{selection.instance} on this host; choose another instance or stop it "
+                f"with: {compose.stop_commands(clashing)}"
+            )
+    else:
+        # Deployments share host networking, fixed container names and the
+        # default DDS domain, so only one runs at a time. Rerunning the same
+        # project updates it in place; other roles of it, and instances, may share this host.
+        others = compose.other_projects(deployment)
+        if others:
+            raise OpenADKitError(
+                f"{', '.join(live.display_name(project) for project in others)} is already running; "
+                f"stop it before starting this deployment: {compose.stop_commands(others)}"
+            )
+        conflict = compose.live_state_conflict(deployment, selection)
+        if conflict:
+            raise OpenADKitError(conflict)
+        # A start that failed, or a Docker that restarted, leaves containers that
+        # no longer run but keep their names; they stay until stop, for their logs.
+        leftover = compose.stopped_other_projects(deployment, selection.role)
+        if leftover:
+            raise OpenADKitError(
+                f"{', '.join(live.display_name(project) for project in leftover)} left stopped containers on this "
+                f"host; remove them before starting this deployment: {compose.stop_commands(leftover)}"
+            )
+    # The checks above let only this run's own project be live: up recreates what changed.
+    if project_name in compose.live_projects():
+        print(f"already running: {deployment.name}{selection.selector}; updating it in place")
     model = prepare_host(deployment, selection)
-    skipped = services &({"visualizer"} if args.no_visualizer else set())
     compose.require_local_images(catalog, selection, model, services - skipped)
     launch_args.check(deployment, selection, pull=True)
-    compose.write_run_state(deployment.project_name(selection.role), {
+    state = {
         "schemaVersion": 1,
         "cli": str(root_path()),
         "kit": str(root) if catalog.kind == "kit" else None,
         "deployment": deployment.name,
         "role": selection.role,
+        "instance": selection.instance,
         "rosDistro": selection.ros_distro,
         "gpu": selection.gpu,
         "workspace": str(Path(args.ws).expanduser().resolve()) if args.ws else None,
         "skipped": sorted(skipped),
         "shell": selection.shell,
-    })
+    }
+    compose.write_run_state(project_name, state)
+    hashes = compose.config_hashes(deployment, selection)
     started = time.monotonic()
     compose.start(deployment, selection, services, skipped)
+    # What restart compares settings with, once every service runs with them.
+    compose.write_run_state(project_name, state | {"hashes": hashes})
     run_report = compose.run_report(deployment, selection, catalog, model, started)
-    compose.write_run_report(deployment, run_report)
-    print_run_next_steps(
-        deployment, services - skipped, selection.role, selection.environment.get("OUTPUT_HOST_PATH"),
-        tls=bool(selection.environment.get("NOVNC_CERT")),
-    )
+    compose.write_run_report(selection, run_report)
+    print_run_next_steps(deployment, services - skipped, selection)
     if args.verify:
         return compose.verify(deployment, selection, services - skipped, run_report)
     return 0
 
 
 def sharing_deployments(root: Path, catalog: Catalog, deployment: Deployment) -> dict[str, list[str]]:
-    """The catalog deployments that declare the same data, by resource name.
+    """The deployments that declare the same data, by resource name: the
+    catalog's others and, in a kit, the release's too.
 
     They install it to the same place unless a host's settings move one, so
     deleting it for one deletes it for all of them.
     """
-    owner, owner_root = (catalog, root) if catalog.extended is None else (catalog.extended, catalog.extended_root)
-    assert owner_root is not None
+    owners = [(catalog, root)]
+    if catalog.extended is not None:
+        assert catalog.extended_root is not None
+        owners.append((catalog.extended, catalog.extended_root))
     digests = {resource["name"]: data.source_digest(resource) for resource in deployment.data}
     sharing: dict[str, list[str]] = {}
-    for name in sorted(owner.deployments):
-        if owner is catalog and name == deployment.name:
-            continue
-        for resource in get_deployment(owner_root, owner, name).data:
-            if digests.get(resource["name"]) == data.source_digest(resource):
-                sharing.setdefault(resource["name"], []).append(name)
+    for owner, owner_root in owners:
+        for name in sorted(owner.deployments):
+            if owner is catalog and name == deployment.name:
+                continue
+            try:
+                other = get_deployment(owner_root, owner, name)
+            except OpenADKitError:
+                # A deployment that does not load runs nothing; validate names its error.
+                continue
+            for resource in other.data:
+                if digests.get(resource["name"]) == data.source_digest(resource):
+                    sharing.setdefault(resource["name"], []).append(name)
     return sharing
 
 
@@ -1239,10 +1303,15 @@ def clean_command(root: Path, catalog: Catalog, deployment: Deployment, args: ar
 
 def status_command(args: argparse.Namespace) -> int:
     """status and stop: what runs here, and what a stopped stack left behind."""
-    projects = live.running_projects(args.role)
-    stopped = live.stopped_projects(args.role)
+    every = getattr(args, "all_projects", False)
+    if every and (args.role or args.instance is not None):
+        raise UsageError("stop --all stops every deployment here; it takes no --role or --instance")
+    # status lists instances too; stop leaves them running unless named, or with --all.
+    every = every or (args.command == "status" and args.instance is None)
+    projects = live.running_projects(args.role, args.instance, every=every)
+    stopped = live.stopped_projects(args.role, args.instance, every=every)
     if not projects and not stopped:
-        print("nothing is running" if args.role is None else f"role {args.role} is not running here")
+        print(live.not_running(args.role, args.instance, stop=args.command == "stop"))
         return 0
     several = len(projects) + len(stopped) > 1
     for project in projects:
@@ -1260,14 +1329,12 @@ def status_command(args: argparse.Namespace) -> int:
         else:
             live.stop(project)
     if stopped and args.command == "status":
-        # stop without a role also stops what still runs here.
-        role = stopped[0].partition("_")[2] if len(stopped) == 1 else ""
-        print(f"remove the stopped containers with: openadkit stop{f' --role {role}' if role else ''}")
+        print(f"remove the stopped containers with: {compose.stop_commands(stopped)}")
     return 0
 
 
 def logs_command(args: argparse.Namespace) -> int:
-    live.logs(live.running_project(args.role, stopped=True), args.follow, args.services)
+    live.logs(live.running_project(args.role, args.instance, stopped=True), args.follow, args.services)
     return 0
 
 
@@ -1276,7 +1343,7 @@ def restart_command(args: argparse.Namespace) -> int:
     with the current settings, config overrides and overlay workspace; from any directory."""
     if args.services and args.all_services:
         raise UsageError("name the services to restart, or pass --all")
-    project = live.running_project(args.role)
+    project = live.running_project(args.role, args.instance)
     state = compose.read_run_state(project)
     if state is None:
         raise OpenADKitError(
@@ -1291,13 +1358,18 @@ def restart_command(args: argparse.Namespace) -> int:
     # The settings the shell gave `run`, unless this shell gives them again: they stay until `stop`.
     for name, value in state.get("shell", {}).items():
         os.environ.setdefault(name, value)
-    selection = settings.resolve(deployment, catalog, state["rosDistro"], state["gpu"], role=state["role"])
+    selection = settings.resolve(
+        deployment, catalog, state["rosDistro"], state["gpu"], role=state["role"],
+        instance=state.get("instance"),
+    )
     if selection.shell:
         print(f"note: taken from this shell, or the one that ran it: {', '.join(sorted(selection.shell))}", file=sys.stderr)
-    compose.write_run_state(project, {**state, "shell": selection.shell})
+    state["shell"] = selection.shell
+    compose.write_run_state(project, state)
     compose.check_overlay_build(deployment, selection, catalog)
     launch_args.check(deployment, selection, pull=True)
     running = set(live.running_services(project))
+    hashes = compose.config_hashes(deployment, selection)
     if args.all_services:
         # A service run skipped stays out until it has a container, even a stopped one.
         skipped = set(state["skipped"]) - running
@@ -1309,14 +1381,19 @@ def restart_command(args: argparse.Namespace) -> int:
         known = compose.render(deployment, selection)
         services = set(live.resolve_services(project, args.services, known))
     else:
-        # What a restart is for: changed config or workspaces, and changed settings.
-        services = set(live.hooked_services(project)) | compose.changed_services(deployment, selection)
+        # What a restart is for: changed config or workspaces, and settings
+        # changed since run or the last restart started a service.
+        started = state.get("hashes") or {}
+        services = set(live.hooked_services(project)) | {
+            service for service in running if hashes.get(service) != started.get(service)}
     if not services:
         raise OpenADKitError(f"{live.display_name(project)} has no service that takes config overrides or an overlay workspace to restart")
     if not args.all_services:
-        services |= live.pid_followers(project, services)
+        services |= live.namespace_followers(project, services)
     prepare_host(deployment, selection)
     compose.recreate(deployment, selection, services)
+    state["hashes"] = (state.get("hashes") or {}) | {service: hashes[service] for service in services if service in hashes}
+    compose.write_run_state(project, state)
     print(f"restarted: {', '.join(sorted(services))}")
     kept = sorted(running - services)
     if kept:
@@ -1325,14 +1402,14 @@ def restart_command(args: argparse.Namespace) -> int:
 
 
 def shell_command(args: argparse.Namespace) -> int:
-    return live.shell(live.running_project(args.role), args.service, args.command_args)
+    return live.shell(live.running_project(args.role, args.instance), args.service, args.command_args)
 
 
 def record_command(args: argparse.Namespace) -> int:
     if bool(args.topics) == args.all_topics:
         raise UsageError("name the topics to record, or pass --all")
     output = Path(args.output).expanduser().resolve() if args.output else None
-    bag = live.record(live.running_project(args.role), args.topics, output)
+    bag = live.record(live.running_project(args.role, args.instance), args.topics, output)
     print(f"recorded: {bag}")
     return 0
 
@@ -1384,7 +1461,7 @@ COMMANDS = {
     "record": Command(
         "live", "record topics of the running deployment into a bag on the host", record_command, record_arguments
     ),
-    "stop": Command("live", "stop and remove the running deployment", status_command),
+    "stop": Command("live", "stop and remove the running deployment", status_command, stop_arguments),
 }
 
 # These act on a kit, so they run with the CLI of the release it pins and
@@ -1420,10 +1497,14 @@ def build_parser() -> OpenADKitParser:
             "  openadkit list\n"
             "  openadkit run planning-simulation\n"
             "  openadkit run logging-simulation --gpu\n"
+            "  openadkit status\n"
+            "  openadkit logs\n"
             "  openadkit stop"
         ),
     )
-    subparsers = parser.add_subparsers(dest="command", parser_class=OpenADKitParser)
+    # The metavar keeps argparse from printing every command name in the usage
+    # line and again above the list of commands.
+    subparsers = parser.add_subparsers(dest="command", metavar="COMMAND", parser_class=OpenADKitParser)
     parser.commands = subparsers.choices
     for name, command in COMMANDS.items():
         # Not capitalize(): it would lower the case of ROS, Compose and JSON.
@@ -1435,6 +1516,7 @@ def build_parser() -> OpenADKitParser:
             subparser.help_inventory = "catalog"
         if command.group == "live":
             subparser.add_argument("--role", metavar="ROLE", help=LIVE_ROLE_HELP)
+            subparser.add_argument("--instance", type=int, metavar="N", help=LIVE_INSTANCE_HELP)
         if command.group != "install":
             subparser.add_argument("--verbose", action="store_true", help=VERBOSE_HELP)
     return parser
@@ -1492,6 +1574,13 @@ def hand_over_before_parsing(parser: OpenADKitParser, arguments: list[str]) -> N
 
 
 def main() -> int:
+    # A pipe would buffer stdout and let later errors on stderr come first when
+    # both streams go to one pipe (`2>&1 | less`).
+    sys.stdout.reconfigure(line_buffering=True)  # type: ignore[union-attr]
+    # `openadkit --version` is `openadkit version`, also for the CLI a kit hands
+    # the command to, which reads sys.argv.
+    if sys.argv[1:2] == ["--version"]:
+        sys.argv[1] = "version"
     arguments = sys.argv[1:]
     # `build ... -- ARGS` hands ARGS to colcon build as they are.
     colcon: list[str] = []

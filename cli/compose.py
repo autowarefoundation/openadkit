@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import atexit
 import functools
 import hashlib
 import json
@@ -10,6 +11,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Iterable, Sequence
 from pathlib import Path
@@ -86,7 +88,7 @@ def compose_command(deployment: Deployment, selection: Selection) -> list[str]:
         "docker",
         "compose",
         "--project-name",
-        deployment.project_name(selection.role),
+        deployment.project_name(selection.role, selection.instance),
     ]
     for env_file in deployment.env_files(selection.gpu):
         command.extend(("--env-file", str(env_file)))
@@ -99,10 +101,69 @@ def run_compose(
     deployment: Deployment, selection: Selection, arguments: list[str], **options: Any
 ) -> subprocess.CompletedProcess[str]:
     """A Compose command on the deployment, with its files and settings; options as docker()."""
-    return docker(
-        compose_command(deployment, selection) + arguments,
-        cwd=deployment.working_directory, env=compose_process_environment(deployment, selection), **options,
-    )
+    command = compose_command(deployment, selection)
+    environment = compose_process_environment(deployment, selection)
+    if selection.instance is not None:
+        command += ["--file", str(namespace_file(deployment, selection, command, environment))]
+    return docker(command + arguments, cwd=deployment.working_directory, env=environment, **options)
+
+
+NAMESPACE_SERVICE = "namespace"
+
+
+def host_shm_size() -> int:
+    stat = os.statvfs("/dev/shm")
+    return stat.f_blocks * stat.f_frsize
+
+
+_namespace_files: dict[str, Path] = {}
+
+
+def namespace_file(deployment: Deployment, selection: Selection, command: list[str], environment: dict[str, str]) -> Path:
+    """The Compose file that gives an instance a network and IPC namespace of
+    its own, held by one idle service that every other joins: no port, DDS
+    traffic or shared memory of the instance meets another project's. Each
+    fixed container name takes the suffix -N.
+
+    The namespace's Docker network is named as the project, and every service
+    goes by its own name there: a container that joins the network, such as a
+    benchmark harness, reaches the instance's services without published ports.
+    DDS stays on loopback, so ROS traffic never leaves the instance."""
+    project = deployment.project_name(None, selection.instance)
+    if project in _namespace_files:
+        return _namespace_files[project]
+    model = json.loads(docker(command + ["config", "--format", "json"], cwd=deployment.working_directory,
+                              env=environment, trace=False).stdout or "{}")
+    services = model.get("services") or {}
+    published = sorted(name for name, service in services.items() if service.get("ports"))
+    if published:
+        raise OpenADKitError(f"an instance's services share a network of their own and cannot publish ports: {', '.join(published)}")
+    # The visualizer never runs in an instance, so its image may be absent.
+    images = [service["image"] for name, service in sorted(services.items())
+              if name != "visualizer" and service.get("image")]
+    if not images:
+        raise OpenADKitError(f"{deployment.name} names no image to hold an instance's network")
+    joined = f"service:{NAMESPACE_SERVICE}"
+    override: dict[str, Any] = {
+        "services": {NAMESPACE_SERVICE: {
+            "image": images[0], "entrypoint": ["sleep", "infinity"], "init": True, "ipc": "shareable",
+            # The services shared the host's /dev/shm; Docker's default would be 64 MB.
+            "shm_size": host_shm_size(),
+            # The image's own healthcheck is for its service, not for an idle holder.
+            "healthcheck": {"disable": True},
+            "networks": {"default": {"aliases": sorted(services)}},
+        }},
+        "networks": {"default": {"name": project}},
+    }
+    for name, service in services.items():
+        override["services"][name] = {"network_mode": joined, "ipc": joined} | (
+            {"container_name": f"{service['container_name']}-{selection.instance}"} if service.get("container_name") else {})
+    # Written for this command and removed with it: every command writes its own, so none is left to stop.
+    path = Path(tempfile.mkdtemp(prefix="openadkit-")) / f"{project}.compose.json"
+    atexit.register(shutil.rmtree, path.parent)
+    path.write_text(json.dumps(override, indent=2) + "\n", encoding="utf-8")
+    _namespace_files[project] = path
+    return path
 
 
 def require_docker() -> None:
@@ -171,11 +232,13 @@ def stopped_project_files() -> dict[str, list[str]]:
     return {name: files for name, files in _project_files(stopped=True).items() if name not in live}
 
 
-def _started_here(deployment: Deployment, role: str | None, projects: dict[str, list[str]]) -> bool:
-    """Whether the project of this role started from the deployment's own
+def _started_here(
+    deployment: Deployment, role: str | None, projects: dict[str, list[str]], instance: int | None = None
+) -> bool:
+    """Whether the project of this role or instance started from the deployment's own
     entry Compose file. Compose that reports no files keeps the name as the
     only evidence."""
-    project = deployment.project_name(role)
+    project = deployment.project_name(role, instance)
     files = projects.get(project)
     if files is None:
         return False
@@ -197,20 +260,30 @@ def other_projects(deployment: Deployment) -> list[str]:
     when it started from its own entry Compose file; otherwise `run`
     would replace another stack in place. stop, status and logs still go by name, so
     a stack started from an older release stays reachable after an upgrade.
+    An instance runs in a network of its own with names of its own, so it may coexist too.
     """
     live = live_project_files()
-    own = {
-        deployment.project_name(role) for role in (None, *deployment.roles)
-        if _started_here(deployment, role, live)
-    }
-    return sorted(set(live) - own)
+    own = {deployment.project_name(role) for role in (None, *deployment.roles) if _started_here(deployment, role, live)}
+    return sorted(project for project in set(live) - own if instance_of(project) is None)
 
 
 def stopped_other_projects(deployment: Deployment, role: str | None) -> list[str]:
     """Stopped projects other than the one this run starts again in place."""
     stopped = stopped_project_files()
     own = {deployment.project_name(role)} if _started_here(deployment, role, stopped) else set()
-    return sorted(set(stopped) - own)
+    return sorted(project for project in set(stopped) - own if instance_of(project) is None)
+
+
+def instance_clashes(deployment: Deployment, selection: Selection) -> list[str]:
+    """Projects, live or left stopped, that an instance cannot start beside:
+    any instance of its number, whose container names and live-command
+    selector are its own, but the one this run updates in place."""
+    projects = _project_files(stopped=True)
+    own = deployment.project_name(None, selection.instance)
+    return sorted(
+        project for project in projects if instance_of(project) == selection.instance
+        and not (project == own and _started_here(deployment, None, projects, selection.instance))
+    )
 
 
 def live_roles(deployment: Deployment) -> list[str | None]:
@@ -248,9 +321,10 @@ def live_state_conflict(deployment: Deployment, selection: Selection) -> str | N
 
 
 def require_stopped(deployment: Deployment) -> None:
-    """Refuse destructive cleanup while any project of this deployment is live."""
-    if live_roles(deployment):
-        raise OpenADKitError(f"{deployment.name} is running; stop it before deleting data: openadkit stop")
+    """Refuse destructive cleanup while any project of this deployment is live: a role or an instance of it too."""
+    projects = [project for project in sorted(live_projects()) if project.partition("_")[0] == deployment.project]
+    if projects:
+        raise OpenADKitError(f"{deployment.name} is running; stop it before deleting data: {stop_commands(projects)}")
 
 
 def require_data_unused(paths: Iterable[Path]) -> None:
@@ -384,6 +458,8 @@ def run_report(
         "schemaVersion": 1,
         "deployment": deployment.name,
         "role": selection.role,
+        # run --instance N: the copy's number.
+        "instance": selection.instance,
         "rosDistro": selection.ros_distro,
         "gpu": selection.gpu,
         "version": catalog.version or (catalog.extended.version if catalog.extended else None),
@@ -400,8 +476,8 @@ def run_report(
     }
 
 
-def write_run_report(deployment: Deployment, report: dict[str, Any]) -> Path:
-    results = deployment.output_directory / "results"
+def write_run_report(selection: Selection, report: dict[str, Any]) -> Path:
+    results = Path(selection.injections["OPENADKIT_RESULTS_DIR"])
     results.mkdir(parents=True, exist_ok=True)
     path = results / "run.json"
     path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
@@ -505,10 +581,7 @@ def check_services_stay_up(
     for _ in range(SETTLE_SECONDS):
         failed = failed_services(deployment, selection, ids, baseline)
         if failed:
-            raise OpenADKitError(
-                f"{', '.join(failed)} failed after start; "
-                f"see: openadkit logs {' '.join(failed)}"
-            )
+            raise OpenADKitError(f"{', '.join(failed)} failed after start; see: openadkit logs{selection.selector} {' '.join(failed)}")
         time.sleep(1)
 
 
@@ -578,7 +651,7 @@ def explain_failed_start(deployment: Deployment, selection: Selection) -> str | 
             failed[service] = f"{service} exited with code {state['ExitCode']}"
     if not failed:
         return None
-    return "\n".join([*(failed[service] for service in sorted(failed)), f"see: openadkit logs {' '.join(sorted(failed))}"])
+    return "\n".join([*(failed[service] for service in sorted(failed)), f"see: openadkit logs{selection.selector} {' '.join(sorted(failed))}"])
 
 
 def up(deployment: Deployment, selection: Selection, arguments: list[str]) -> None:
@@ -604,25 +677,19 @@ def up(deployment: Deployment, selection: Selection, arguments: list[str]) -> No
     report_overrides(deployment, selection)
 
 
-def changed_services(deployment: Deployment, selection: Selection) -> set[str]:
-    """Running services whose Compose model differs from the current one, as
-    after a settings change: Compose labels each container with its hash."""
-    current = dict(
+def config_hashes(deployment: Deployment, selection: Selection) -> dict[str, str]:
+    """Each service's digest of its Compose model, which a settings change changes.
+
+    run and restart record what they started each service with. Compose's own
+    container label hashes a service that joins another's namespace (pid, or
+    an instance's network and IPC) with that container's id, so it never
+    matches this digest.
+    """
+    return dict(
         line.split(maxsplit=1)
         for line in run_compose(deployment, selection, ["config", "--hash", "*"]).stdout.splitlines()
         if len(line.split()) == 2
     )
-    ids = run_compose(deployment, selection, ["ps", "--quiet"]).stdout.split()
-    if not ids:
-        return set()
-    result = docker(
-        ["docker", "inspect", "--format",
-         '{{index .Config.Labels "com.docker.compose.service"}} '
-         '{{index .Config.Labels "com.docker.compose.config-hash"}}', *ids],
-        trace=False,
-    )
-    running = dict(line.split(maxsplit=1) for line in result.stdout.splitlines() if len(line.split()) == 2)
-    return {service for service, digest in running.items() if current.get(service) != digest}
 
 
 # What run started, by Compose project, so restart can recreate it from any
@@ -646,6 +713,29 @@ def read_run_state(project: str) -> dict[str, Any] | None:
     except (OSError, ValueError):
         return None
     return state if isinstance(state, dict) and state.get("schemaVersion") == 1 else None
+
+
+def instance_of(project: str) -> int | None:
+    """The number of the instance a project is, whoever started it: after a
+    project's "_" comes its role, which is never a number, or its instance."""
+    suffix = project.partition("_")[2]
+    return int(suffix) if suffix.isdigit() else None
+
+
+def instance_numbers() -> list[int]:
+    """The numbers of the instances here, live or left stopped."""
+    return sorted({number for number in map(instance_of, _project_files(stopped=True)) if number is not None})
+
+
+def stop_commands(projects: Iterable[str]) -> str:
+    """The stops that remove these projects and nothing else: plain stop
+    leaves instances running, and stops every role on the host network."""
+    commands = []
+    for project in projects:
+        instance, role = instance_of(project), project.partition("_")[2]
+        option = f" --instance {instance}" if instance is not None else f" --role {role}" if role else ""
+        commands.append(f"openadkit stop{option}")
+    return "; ".join(dict.fromkeys(commands))
 
 
 def remove_run_state(project: str) -> None:
@@ -682,7 +772,7 @@ def verify(deployment: Deployment, selection: Selection, services: set[str], rep
         "exitCode": code,
         "result": "PASSED" if code == 0 else "FAILED",
     }
-    path = write_run_report(deployment, report)
+    path = write_run_report(selection, report)
     print(f"verify: {'passed' if code == 0 else f'failed (exit {code})'}; report: {path}")
     return code
 

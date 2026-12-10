@@ -2103,7 +2103,27 @@ returns once the deployment is ready.</p>
   even one with the same name. <code>run</code> refuses while another is running, or
   while another has left stopped containers; remove either with
   <code>openadkit stop</code>. The roles of one
-  <a href="../../deployments/split-host/">split-host</a> deployment can run together.</li>
+  <a href="../../deployments/split-host/">split-host</a> deployment can run together, and
+  so can copies started with <code>--instance</code>.</li>
+<li><strong><code>--instance N</code></strong> (experimental) runs a copy of a deployment beside other
+  deployments, for example parallel test runs on one host. Instance <code>N</code> runs in
+  a network and IPC namespace of its own, so its ports, DDS traffic and shared
+  memory never meet another deployment's, and has its own Compose project,
+  container names (suffix <code>-N</code>) and <code>results-N/</code>. A path your host settings
+  fix, such as Scenario Simulation's <code>OUTPUT_HOST_PATH</code>, is one for every
+  instance: leave it at its default, or parallel scenario runs count each
+  other's results. It starts without the
+  visualizer. Its Docker network is named <code>openadkit-&lt;deployment&gt;_&lt;N&gt;</code>, as
+  <code>run</code> prints: a container started there, such as a test harness
+  (<code>docker run --network openadkit-planning-simulation_7 ...</code>), reaches each of
+  the instance's services by its service name. ROS traffic stays on the
+  instance's loopback, so a tool that needs its topics joins the instance's
+  namespace instead
+  (<code>docker run --network container:openadkit-planning-simulation_7-namespace-1 ...</code>).
+  The live commands take the same option to pick an instance:
+  <code>openadkit stop --instance 7</code>; without it they act on the deployment on the
+  host network, so <code>openadkit stop</code> leaves instances running, and
+  <code>openadkit stop --all</code> stops everything.</li>
 </ul>
 <p>Every run writes <code>results/run.json</code> in the deployment's output directory: what
 it started, how long it took to be ready and, with <code>--verify</code>, the step's
@@ -2124,6 +2144,8 @@ openadkit<span class="w"> </span>stop
 <p>These act on the deployment running on this host, from any directory, so they
 take no deployment name. With several roles of a split-host deployment on one
 host, see <a href="../../deployments/split-host/#lifecycle-notes">Lifecycle Notes</a>.</p>
+<p>With instances here, they act on the deployment on the host network, and
+<code>--instance N</code> picks instance <code>N</code>; <code>status</code> lists them all.</p>
 <p><code>status</code> and <code>stop</code> also see a deployment whose containers have all stopped,
 after a failed start or a restart of Docker. Its containers stay, with their
 logs, until <code>stop</code> removes them.</p>
@@ -2188,7 +2210,7 @@ as <code>own</code>. It follows the same GPU
 selection as <code>run</code>: <code>openadkit validate logging-simulation --gpu --data</code>
 includes the CenterPoint models.</p>
 <p><code>compose</code> prints a deployment's resolved Compose model as JSON, with <code>validate</code>'s
-<code>--ros-distro</code>, <code>--gpu</code>, <code>--role</code> and <code>--ws</code>;
+<code>--ros-distro</code>, <code>--gpu</code>, <code>--role</code>, <code>--instance</code> and <code>--ws</code>;
 <a href="../../platforms/autosd/">AutoSD</a> builds on it.</p>
 <h2 id="settings">Settings<a class="headerlink" href="#settings" title="Permanent link">#</a></h2>
 <p>A deployment reads its settings from environment files, in this order (later
@@ -2313,8 +2335,8 @@ them. A source checkout updates with <code>git pull</code>
 instead.</p>
 <h2 id="uninstall">Uninstall<a class="headerlink" href="#uninstall" title="Permanent link">#</a></h2>
 <p>Stop running deployments first; <code>uninstall</code> refuses while any is running,
-because it removes the launcher that <code>openadkit stop</code> needs.</p>
-<div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>stop
+instances included, because it removes the launcher that <code>openadkit stop</code> needs.</p>
+<div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>stop<span class="w"> </span>--all
 openadkit<span class="w"> </span>uninstall<span class="w">          </span><span class="c1"># keep previously installed versions</span>
 openadkit<span class="w"> </span>uninstall<span class="w"> </span>--all<span class="w">    </span><span class="c1"># remove kept versions too</span>
 </code></pre></div>
@@ -2336,8 +2358,9 @@ too: Docker and its apt source, your <code>docker</code> group membership and
   the command. A kit's own directory stands for the kit, as when you run the
   command inside it: <code>openadkit validate ./my-kit</code> checks each of its
   deployments.</li>
-<li><strong>Version:</strong> <code>openadkit version</code> prints the installed release and the
-  Autoware release it pins; in a source checkout, the commit.</li>
+<li><strong>Version:</strong> <code>openadkit version</code> (or <code>openadkit --version</code>) prints the
+  installed release and the Autoware release it pins; in a source checkout,
+  the commit.</li>
 <li><strong>Scripting:</strong> <code>list</code>, <code>version</code> and <code>validate</code> accept <code>--json</code>.
   <code>validate --json</code> prints one JSON document also when the deployment is
   invalid (<code>"valid": false</code> with the <code>"error"</code>), and covers one deployment: in

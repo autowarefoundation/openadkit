@@ -2162,7 +2162,9 @@ the <a href="../reference/#deployment-entry">reference</a> lists their fields.</
 </table>
 <p>The CLI warns about a <code>compose.yaml</code> at the kit root and about a directory
 under <code>deployments/</code> that holds a deployment's files but matches no name in
-<code>openadkit.json</code>.</p>
+<code>openadkit.json</code>. It also warns about a directory in a <code>config/</code> other than
+<code>autoware/</code>, which the images do not read, and about a <code>deployment.json</code> in
+<code>deployments/&lt;name&gt;/</code>: a kit deployment's entry is in <code>openadkit.json</code>.</p>
 <p>The kit root is your vehicle's layer. A setting or a parameter that a
 deployment does not use does no harm there. A Compose file is different: a
 service depends on other services, and not every base has them, so each
@@ -2226,6 +2228,7 @@ package of yours can depend on any of them:</p>
 <div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>build<span class="w"> </span><span class="o">[</span>--ros-distro<span class="w"> </span>humble<span class="o">]</span><span class="w">   </span><span class="c1"># in the kit: its overlay_ws</span>
 openadkit<span class="w"> </span>build<span class="w"> </span>--gpu<span class="w">                   </span><span class="c1"># in universe-devel-cuda, for packages that need CUDA or TensorRT</span>
 openadkit<span class="w"> </span>build<span class="w"> </span>PATH<span class="w">                    </span><span class="c1"># any workspace, with the pins of the kit around it</span>
+openadkit<span class="w"> </span>build<span class="w"> </span>./my-kit<span class="w">                </span><span class="c1"># a kit's own directory: its overlay_ws</span>
 openadkit<span class="w"> </span>build<span class="w"> </span>--<span class="w"> </span>--packages-select<span class="w"> </span>my_pkg<span class="w">                </span><span class="c1"># arguments after -- go to colcon build</span>
 openadkit<span class="w"> </span>build<span class="w"> </span>--<span class="w"> </span>--cmake-args<span class="w"> </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>Debug<span class="w">   </span><span class="c1"># Release unless you set another</span>
 </code></pre></div>

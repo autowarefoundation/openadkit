@@ -1941,7 +1941,7 @@ compile their package sets from a local <code>autoware/src</code> tree (step 4 b
 the same file CI uses.</p>
 <pre class="mermaid"><code>flowchart LR
     CORE["autoware:core-devel (build)&lt;br/&gt;autoware:base (runtime)"] --&gt; UC["universe-common"]
-    CORE --&gt; UCD["universe-common-devel&lt;br/&gt;(builds overlay workspaces)"]
+    CORE --&gt; UCD["universe-common-devel"]
     UC --&gt; COMP["sensing-perception&lt;br/&gt;localization-mapping&lt;br/&gt;planning, control&lt;br/&gt;vehicle-system&lt;br/&gt;visualizer, simulator"]
     CUDA["autoware:base-cuda-{devel,runtime}"] --&gt; GPU["sensing-perception-cuda&lt;br/&gt;planning-cuda"]
     UCD -.-&gt; GPU</code></pre>
@@ -2034,14 +2034,16 @@ docker<span class="w"> </span>buildx<span class="w"> </span>bake<span class="w">
   with <code>--set &lt;target&gt;.tags=...</code>. A source checkout pulls none of these: <code>run</code>
   stops on a missing one and names the Bake command that builds it.</li>
 <li>For Jazzy, build with <code>ROS_DISTRO=jazzy</code> and run with <code>--ros-distro jazzy</code>.</li>
-<li>To build a <a href="../../kits/create-a-kit/">kit</a>'s overlay workspace against these
-  images, load the devel image too; <code>openadkit build</code> uses its local tag:<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>buildx<span class="w"> </span>bake<span class="w"> </span>-f<span class="w"> </span>components/docker-bake.hcl<span class="w"> </span>--load<span class="w"> </span>universe-common-devel
-</code></pre></div>
-</li>
+<li>A <a href="../../kits/create-a-kit/">kit</a>'s overlay workspace needs no local build:
+  <code>openadkit build</code> runs in the upstream Autoware devel images that
+  <code>openadkit.json</code> pins as <code>DEVEL_IMAGE</code> and <code>DEVEL_GPU_IMAGE</code>. They belong to
+  the Autoware release in <code>.github/autoware.ref</code>; move the pins with it. They
+  hold that release as tagged, so an overlay does not compile against headers or
+  messages you changed in <code>autoware/src</code>.</li>
 </ul>
 <h3 id="run-a-ci-builds-images">Run a CI Build's Images<a class="headerlink" href="#run-a-ci-builds-images" title="Permanent link">#</a></h3>
 <p>To skip the local build, run the images of one CI build instead: every
-component image and the devel image come from that build. The build summary of
+component image comes from that build. The build summary of
 <code>build-all-images</code> shows its build tag.</p>
 <div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">OPENADKIT_BUILD</span><span class="o">=</span>ghcr.io/autowarefoundation/openadkit:&lt;build<span class="w"> </span>tag&gt;<span class="w">    </span><span class="c1"># for example 123456789-1</span>
 ./openadkit<span class="w"> </span>run<span class="w"> </span>planning-simulation

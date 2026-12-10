@@ -1779,7 +1779,7 @@ release ships are its catalog. New users should start with Planning Simulation.<
 <td><a href="safety-island-simulation/">Safety Island Simulation</a></td>
 <td>Planning Simulation driven by the <a href="https://autowarefoundation.github.io/autoware-safety-island/">Autoware Safety Island</a> controller</td>
 <td>No</td>
-<td>amd64</td>
+<td>amd64, arm64</td>
 <td>Yes</td>
 </tr>
 <tr>
@@ -1820,16 +1820,19 @@ openadkit<span class="w"> </span>stop
 <p><a href="../getting-started/cli/">CLI &amp; Maintenance</a> covers the other commands, and
 <a href="../getting-started/troubleshooting/">Troubleshooting</a> what goes wrong.</p>
 <h3 id="open-the-visualizer">Open the Visualizer<a class="headerlink" href="#open-the-visualizer" title="Permanent link">#</a></h3>
-<p>Open <code>http://localhost:6080/vnc.html</code> and sign in with the default password
-<strong><code>openadkit</code></strong>. To use your own, set <code>REMOTE_PASSWORD</code> in the host settings
-file, <code>~/.config/openadkit/&lt;deployment&gt;.env</code>.</p>
+<p>Open the address <code>run</code> prints,
+<code>http://localhost:6080/vnc.html?resize=remote&amp;autoconnect=true</code>, and sign in
+with the default password <strong><code>openadkit</code></strong>. <code>resize=remote</code> makes the desktop
+follow your browser window; without it the desktop stays at 1024x768. To use
+your own password, set <code>REMOTE_PASSWORD</code> in the host settings file,
+<code>~/.config/openadkit/&lt;deployment&gt;.env</code>.</p>
 <p>The visualizer listens on loopback only. For a remote host, forward the port
-over SSH and open <code>http://localhost:8080/vnc.html</code> locally:</p>
+over SSH and open the same address on port 8080 locally:</p>
 <div class="highlight"><pre><span></span><code>ssh<span class="w"> </span>-L<span class="w"> </span><span class="m">8080</span>:localhost:6080<span class="w"> </span>&lt;user&gt;@&lt;host&gt;
 </code></pre></div>
 <h2 id="your-own-kit">Your Own Kit<a class="headerlink" href="#your-own-kit" title="Permanent link">#</a></h2>
 <p>Start a kit with <code>openadkit new</code> (<a href="../kits/create-a-kit/">Create a Kit</a>). It
-is your own project: it runs one or more of these deployments with your
+is your own project: it runs each of these deployments with your
 vehicle's files on top, without copying them, and keeps only your differences. The
 <a href="../kits/kit-guide/">Kit Guide</a> is the reference for every
 extension point.</p>

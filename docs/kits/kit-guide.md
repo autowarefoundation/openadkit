@@ -54,7 +54,9 @@ the [reference](reference.md#deployment-entry) lists their fields.
 
 The CLI warns about a `compose.yaml` at the kit root and about a directory
 under `deployments/` that holds a deployment's files but matches no name in
-`openadkit.json`.
+`openadkit.json`. It also warns about a directory in a `config/` other than
+`autoware/`, which the images do not read, and about a `deployment.json` in
+`deployments/<name>/`: a kit deployment's entry is in `openadkit.json`.
 
 The kit root is your vehicle's layer. A setting or a parameter that a
 deployment does not use does no harm there. A Compose file is different: a
@@ -119,14 +121,16 @@ package, file or parameter.
 
 ### 3. Overlay Workspace
 
-Put ROS packages in `overlay_ws/src` and build them in the
-`universe-common-devel` image from the **same build** as your runtime images.
-A release pins that image next to its runtime images, so the CLI builds with
-the right one:
+Put ROS packages in `overlay_ws/src` and build them in the devel image the
+release pins: Autoware's `universe-devel` image of the **same Autoware release**
+your runtime images are built from. It holds every Autoware package, so a
+package of yours can depend on any of them:
 
 ```bash
 openadkit build [--ros-distro humble]   # in the kit: its overlay_ws
+openadkit build --gpu                   # in universe-devel-cuda, for packages that need CUDA or TensorRT
 openadkit build PATH                    # any workspace, with the pins of the kit around it
+openadkit build ./my-kit                # a kit's own directory: its overlay_ws
 openadkit build -- --packages-select my_pkg                # arguments after -- go to colcon build
 openadkit build -- --cmake-args -DCMAKE_BUILD_TYPE=Debug   # Release unless you set another
 ```
@@ -144,10 +148,12 @@ openadkit build -- --cmake-args -DCMAKE_BUILD_TYPE=Debug   # Release unless you 
   build on the host, stops the build; remove them first.
 - `--install-base` and `--build-base` stay fixed: the services source
   `install/` where they mount the workspace.
-- On a source checkout, the build uses the devel image of the build the
-  runtime images come from: the
-  [local build](../development/build-from-source.md#build-and-run-locally)'s,
-  or the one of the CI build `OPENADKIT_BUILD` names.
+- A package that needs CUDA or TensorRT builds with `--gpu`. Without it, such
+  a package builds without its library, and its empty copy hides the image's
+  own. One build serves both modes, since every service mounts the one
+  workspace; a GPU run of a build without CUDA warns.
+- A source checkout pins the same devel images in its `openadkit.json`, so it
+  builds a workspace without a local build of the images.
 
 #### Run
 
@@ -181,11 +187,14 @@ openadkit run planning-simulation --ws ~/my_ws
 
 #### ABI
 
-The devel and runtime images install ROS packages from the same
-[ROS snapshot](../releases/container-images.md#ros-package-snapshot), so
-an overlay built in the devel image links the ROS versions the runtime image
-ships. A dependency you add must also exist in the runtime image; the overlay
-cannot install packages. The example kit's C++ node links `diagnostic_updater`
+The devel images are Autoware's own, built from the Autoware release and the
+[ROS snapshot](../releases/container-images.md#ros-package-snapshot) the
+runtime images use, so an overlay built in one links the Autoware and ROS
+versions the runtime images ship. A dependency you add must also exist in the
+runtime image of the service that runs your package: the devel image holds all
+of Autoware, a runtime image only
+[its own packages](../deployments/components.md), and the overlay cannot
+install packages. The example kit's C++ node links `diagnostic_updater`
 deliberately to test this devel/runtime boundary, then publishes `/acme/probe`.
 
 ### 4. Extra Services

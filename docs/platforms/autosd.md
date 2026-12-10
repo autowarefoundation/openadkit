@@ -31,7 +31,7 @@ Use the `openadkit` of an installed release, and `platforms/autosd` from a
 clone of the repository at the same tag (the release bundle does not include
 it): the release's CLI puts the image digests in the model, so the result is
 pinned. A source checkout names the tags of a local build instead. Kits work
-the same way, such as `openadkit config ./my-kit`.
+the same way, such as `openadkit config ./my-kit/deployments/<name>`.
 
 | Output | Contents |
 |--------|----------|

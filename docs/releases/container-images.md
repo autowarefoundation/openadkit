@@ -30,7 +30,10 @@ the same patterns with `-jazzy` (for example `planning-jazzy`).
 - **Never** pin per-architecture tags such as `universe-common-amd64-humble`:
   CI moves them with every build of `main`, and pushes them only for the
   common images its own builds start from. `universe-common`, the runtime layer
-  the component images build on, is not released; `universe-common-devel` is.
+  the component images build on, is not released. `universe-common-devel` is,
+  for the CLIs that build overlay workspaces in it; a release now pins
+  Autoware's `universe-devel` images for that
+  ([Overlay Workspace](../kits/kit-guide.md#3-overlay-workspace)).
 - **Source checkout**: `./openadkit` runs `<target>-<arch>-<ros_distro>`, the
   tags of a [local build](../development/build-from-source.md), not published
   images.

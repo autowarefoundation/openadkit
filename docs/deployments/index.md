@@ -9,7 +9,7 @@ release ships are its catalog. New users should start with Planning Simulation.
 | [Scenario Simulation](scenario-simulation.md) | Run predefined traffic scenarios in Scenario Simulator | No | amd64, arm64 | Yes |
 | [Logging Simulation](logging-simulation.md) | Replay recorded sensor data through sensing, perception and localization | Optional | amd64, arm64 | Yes, in CPU mode |
 | [CARLA Simulation](carla-simulation.md) | Drive in closed loop with the CARLA simulator | Required | amd64 | Exempt |
-| [Safety Island Simulation](safety-island-simulation.md) | Planning Simulation driven by the [Autoware Safety Island](https://autowarefoundation.github.io/autoware-safety-island/) controller | No | amd64 | Yes |
+| [Safety Island Simulation](safety-island-simulation.md) | Planning Simulation driven by the [Autoware Safety Island](https://autowarefoundation.github.io/autoware-safety-island/) controller | No | amd64, arm64 | Yes |
 | [Safety Island HIL Simulation](safety-island-hil-simulation.md) | Safety Island Simulation with the Safety Island on Arm Virtual Hardware, an FVP or a board | No | amd64, arm64 | Exempt |
 
 All run on Humble and Jazzy except CARLA Simulation, which is Humble-only, and
@@ -53,7 +53,7 @@ openadkit stop
 ## Your Own Kit
 
 Start a kit with `openadkit new` ([Create a Kit](../kits/create-a-kit.md)). It
-is your own project: it runs one or more of these deployments with your
+is your own project: it runs each of these deployments with your
 vehicle's files on top, without copying them, and keeps only your differences. The
 [Kit Guide](../kits/kit-guide.md) is the reference for every
 extension point.

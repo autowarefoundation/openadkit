@@ -35,6 +35,18 @@
     }
   },
   "externalImages": {
+    "DEVEL_IMAGE": {
+      "distros": {
+        "humble": "ghcr.io/autowarefoundation/autoware:universe-devel-humble-2.0.0@sha256:6afd37965e6b08fad953c3a13a8da7b06bf6c4e97ad5833e569e992f95e15eff",
+        "jazzy": "ghcr.io/autowarefoundation/autoware:universe-devel-jazzy-2.0.0@sha256:9fef856bcbb370114980a3b4f83152f9ebe7e2341516d5d3792138bd02faf217"
+      }
+    },
+    "DEVEL_GPU_IMAGE": {
+      "distros": {
+        "humble": "ghcr.io/autowarefoundation/autoware:universe-devel-cuda-humble-2.0.0@sha256:0a807380408cae0f336f10016043417caffc3eb3dbb2528a657cee5f26f3612c",
+        "jazzy": "ghcr.io/autowarefoundation/autoware:universe-devel-cuda-jazzy-2.0.0@sha256:b9f8be43ae144ba702e8ef68e5d411298f0a115044fd28255af67dcdb33ba790"
+      }
+    },
     "SCENARIO_SIMULATOR_IMAGE": {
       "distros": {
         "humble": "ghcr.io/tier4/scenario_simulator_v2:humble-25.0.20-runtime@sha256:80dc759586c0aa55b5c49b120635b9bda8d52ae4fe3ad96478dd0f5a5bfec5ad",

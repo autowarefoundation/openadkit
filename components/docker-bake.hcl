@@ -22,6 +22,7 @@ variable "UPSTREAM_TAG" {
 // ROS snapshot (snapshots.ros.org) each distro's upstream images were built
 // from, for UPSTREAM_TAG 2.0.0. Change both together: the builds fail when the
 // snapshot does not match the upstream images (components/shared/ros-snapshot).
+// "none" skips the snapshot, for ROS built from source (platforms/riscv64).
 variable "ROS_SNAPSHOT_HUMBLE" {
   default = "2026-10-12"
 }

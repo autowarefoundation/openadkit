@@ -173,6 +173,8 @@ run on this host, on the ROS distro or in the GPU mode asked for.
 
 ### `results/run.json`
 
+`restart` does not update this file; it describes the last `run`.
+
 | Field | Meaning |
 | --- | --- |
 | `deployment`, `role`, `rosDistro`, `gpu` | What ran; `gpu` is `true` for the GPU mode |

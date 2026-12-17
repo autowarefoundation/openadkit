@@ -33,13 +33,15 @@ patch="$(pwd)/${here}/autoware-acados.patch"
 git -C autoware apply --reverse --check "${patch}" 2>/dev/null ||
   git -C autoware apply "${patch}"
 
-# 3. Upstream Autoware base and core-devel.
+# 3. Upstream Autoware base and core-devel, which step 4 builds on, and the
+#    Autoware Core runtime image, which runs on a board with little memory.
 (cd autoware && docker buildx bake --load \
   -f docker/docker-bake.hcl -f "../${here}/autoware-bake.hcl" \
   --set "*.platform=${platform}" \
   --set "base.tags=${UPSTREAM_REPO}:base-${ROS_DISTRO}-${UPSTREAM_TAG}" \
   --set "core-devel.tags=${UPSTREAM_REPO}:core-devel-${ROS_DISTRO}-${UPSTREAM_TAG}" \
-  base core-devel)
+  --set "core.tags=${UPSTREAM_REPO}:core-${ROS_DISTRO}-${UPSTREAM_TAG}" \
+  base core-devel core)
 
 # 4. Open AD Kit images on top of the local Autoware images. Their local tags
 #    name the build host's architecture, so tag each image <target>-riscv64-jazzy

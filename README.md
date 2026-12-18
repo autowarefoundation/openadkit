@@ -6,10 +6,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/autowarefoundation/openadkit/releases"><img src="https://img.shields.io/github/v/release/autowarefoundation/openadkit?label=release&color=0a7a4b" alt="Latest release"></a>
+  <a href="https://github.com/autowarefoundation/openadkit/releases"><img src="https://img.shields.io/github/v/release/autowarefoundation/openadkit?label=release&color=4f46e5" alt="Latest release"></a>
   <a href="https://github.com/autowarefoundation/openadkit/actions/workflows/build-all-images.yaml"><img src="https://img.shields.io/github/actions/workflow/status/autowarefoundation/openadkit/build-all-images.yaml?branch=main&label=build" alt="Build status"></a>
-  <a href="https://autowarefoundation.github.io/openadkit/platforms/"><img src="https://img.shields.io/badge/ROS%202-Humble%20%7C%20Jazzy-0a7a4b" alt="ROS 2 Humble and Jazzy"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-0a7a4b" alt="Apache License 2.0"></a>
+  <a href="https://autowarefoundation.github.io/openadkit/platforms/"><img src="https://img.shields.io/badge/ROS%202-Humble%20%7C%20Jazzy-4f46e5" alt="ROS 2 Humble and Jazzy"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-4f46e5" alt="Apache License 2.0"></a>
 </p>
 
 <p align="center">

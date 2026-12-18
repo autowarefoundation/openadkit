@@ -98,15 +98,16 @@ python3 .github/scripts/check_site_links.py
 ## Look
 
 The docs site, the diagrams and the README share one look, taken from how RViz
-draws a drive: dark ground, the dots of a lidar scan and a green route.
+draws a drive, in Autoware's colours: dark ground, the dots of a lidar scan and
+a route that runs from blue to green.
 
 | | Light | Dark |
 |---|---|---|
-| Ground | `#ffffff` | `#07100d` |
-| Route: lines and dots | `#10a862` | `#1fe582` |
-| Accent: links and text | `#0a7a4b` | `#1fe582` |
+| Ground | `#ffffff` | `#0b0f19` |
+| Route: a gradient | `#4f46e5`, `#0b96dc`, `#10a862` | `#818cf8`, `#38bdf8`, `#34d399` |
+| Accent: links and text | `#4f46e5` | `#818cf8` |
 
-- Green marks what runs or where to go next; the rest stays neutral
+- The gradient marks what runs; the rest stays neutral
 - The texture is the scan's dotted rings, `docs/assets/images/scan.svg`
 - Type is Plus Jakarta Sans, with JetBrains Mono for code and image names
 - The site's colours are in `docs/assets/css/extra.css`. `docs/diagrams.py`

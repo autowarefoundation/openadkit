@@ -9,8 +9,8 @@ what the deployment runs, read from its Compose files. Each comes in a light and
 a dark variant: an SVG in an <img> cannot follow the page's theme.
 
 They draw a deployment the way RViz draws a drive: Autoware's images are stops
-on a road, and the route is lit where the deployment runs. The colours are the
-brand's, the same as in docs/assets/css/extra.css.
+on a road, and the route is lit where the deployment runs, from Autoware's blue
+to green. The colours are the same as in docs/assets/css/extra.css.
 """
 
 import re
@@ -27,12 +27,14 @@ MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Libera
 SANS = "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif"
 THEMES = {
     "light": {
-        "text": "#10201a", "muted": "#5b6b64", "off": "#8b9a93", "road": "#e7edea",
-        "route": "#10a862", "accent": "#0a7a4b", "ground": "#ffffff", "scan": "#bccac4",
+        "text": "#0b0f19", "muted": "#5b6472", "off": "#858e9c", "road": "#e8ecf3",
+        "accent": "#4f46e5", "ground": "#ffffff", "scan": "#bfc8d6",
+        "route": ("#4f46e5", "#0b96dc", "#10a862"),
     },
     "dark": {
-        "text": "#e6eeea", "muted": "#93a39c", "off": "#5c6b65", "road": "#1b2823",
-        "route": "#1fe582", "accent": "#1fe582", "ground": "#07100d", "scan": "#2f423a",
+        "text": "#e2e8f0", "muted": "#9aa2ae", "off": "#667085", "road": "#1c2436",
+        "accent": "#818cf8", "ground": "#0b0f19", "scan": "#303a52",
+        "route": ("#818cf8", "#38bdf8", "#34d399"),
     },
 }
 
@@ -82,12 +84,16 @@ def deployment_boxes(name: str) -> set[str]:
 
 class Svg:
     def __init__(self, theme: str, width: int, height: int, title: str, desc: str):
-        self.c = THEMES[theme]
+        start, middle, end = THEMES[theme]["route"]
+        self.c = THEMES[theme] | {"route": "url(#route)"}
         self.parts = [
             f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" '
             f'height="{height}" role="img" aria-labelledby="title desc">',
             f'  <title id="title">{escape(title)}</title>',
             f'  <desc id="desc">{escape(desc)}</desc>',
+            f'  <linearGradient id="route" gradientUnits="userSpaceOnUse" x1="0" x2="{width}" y1="0" y2="0">'
+            f'<stop stop-color="{start}"/><stop offset="0.5" stop-color="{middle}"/>'
+            f'<stop offset="1" stop-color="{end}"/></linearGradient>',
         ]
 
     def add(self, element: str) -> None:

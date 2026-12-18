@@ -448,7 +448,8 @@ def validate_deployment_manifest(root: Path, directory: Path, name: str) -> dict
     domain_ids: set[int] = set()
     for role_name, role in roles.items():
         where = f"roles.{role_name}"
-        if not NAME_RE.fullmatch(role_name):
+        # A number after a project's "_" is an instance (run --instance).
+        if not NAME_RE.fullmatch(role_name) or role_name.isdigit():
             raise OpenADKitError(f"invalid role name: {role_name}")
         if not isinstance(role, dict):
             raise OpenADKitError(f"{where} must be an object")

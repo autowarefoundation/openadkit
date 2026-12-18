@@ -2453,6 +2453,26 @@ def test_new_makes_a_kit_that_extends_this_open_ad_kit(tmp_path, installed):
         assert deployment.base.name == "example" and deployment.compose_files(False) == deployment.base.compose_files(False)
 
 
+def test_a_kits_workflow_lists_a_job_for_each_deployment_and_distro(tmp_path):
+    root, directory = runtime_tree(tmp_path)
+    workflow = (ROOT / "cli/templates/kit/.github/workflows/openadkit.yaml").read_text()
+    script = re.search(r"id: list\n +run: \|\n((?: {10}.*\n)+)", workflow)[1]
+    output = tmp_path / "output"
+
+    def list_step():
+        return command("bash", "-eo", "pipefail", "-c", script, home=tmp_path / "home", bin_dir=root, cwd=root,
+                       GITHUB_OUTPUT=str(output))
+
+    result = list_step()
+    assert result.returncode == 0, result.stderr
+    assert json.loads(output.read_text().removeprefix("cells=")) == {"include": [
+        {"deployment": "example", "distro": distro, "gpu": "none"} for distro in ("humble", "jazzy")]}
+    # A deployment that does not load fails the step with the CLI's own error.
+    (directory / "deployment.json").write_text("{}")
+    result = list_step()
+    assert result.returncode != 0 and "example: " in result.stderr and "Cannot iterate" not in result.stderr
+
+
 def test_new_makes_a_kit_inside_a_checkout_relative_to_it(tmp_path):
     root, _ = runtime_tree(tmp_path)
     (root / "kits").mkdir()

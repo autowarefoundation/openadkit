@@ -328,6 +328,9 @@ each deployment of the kit and each ROS distro it supports:
   repository, and half of that in a private one, where Planning Simulation and
   Logging Simulation can time out. In a private repository, set `runs-on` of the
   `kit` job to a larger runner or one of your own.
+- A runner of your own must be ephemeral, a fresh machine for each job: a job
+  removes the images it does not use and leaves its deployment running, beside
+  which the next job cannot start another.
 
 A new kit has a deployment on each deployment of the release:
 [remove those you do not use](create-a-kit.md#add-or-remove-a-deployment), or

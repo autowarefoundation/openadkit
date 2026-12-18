@@ -109,6 +109,7 @@ a route that runs from blue to green.
 
 - The gradient marks what runs; the rest stays neutral
 - The texture is the scan's dotted rings, `docs/assets/images/scan.svg`
+- The wordmark is `docs/assets/images/wordmark-light.svg`, and `-dark.svg`
 - Type is Plus Jakarta Sans, with JetBrains Mono for code and image names
 - The site's colours are in `docs/assets/css/extra.css`. `docs/diagrams.py`
   holds the diagrams' and draws them from the Compose files: run it after you

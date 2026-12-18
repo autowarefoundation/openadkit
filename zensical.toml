@@ -9,9 +9,9 @@ copyright = "Copyright &copy; 2026 The Autoware Foundation"
 # A link to a missing page or #anchor fails the build; test_site_links.py checks the nav.
 strict = true
 extra_css = ["assets/css/extra.css"]
-# Snippets and the scripts are no pages, and the README's recording is no site asset.
+# Snippets, scripts and the README's wordmark are not part of the site.
 exclude_docs = """
-/assets/images/readme-demo.gif
+/assets/images/wordmark-*.svg
 /includes/
 /*.py
 /requirements.txt

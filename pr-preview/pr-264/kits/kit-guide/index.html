@@ -1,0 +1,2321 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="The deployment layer for the Autoware ecosystem: packaging its software into reproducible deployments, built for the path from simulation to in-vehicle systems.">
+      
+      
+      
+        <link rel="canonical" href="https://autowarefoundation.github.io/openadkit/kits/kit-guide/">
+      
+      
+      
+      
+        <link rel="prev" href="../new-vehicle/">
+      
+      
+        <link rel="next" href="../reference/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/autoware-foundation.png">
+      <meta name="generator" content="zensical-0.1.7">
+    
+    
+      
+        <title>Kit Guide - Open AD Kit</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.eb881c21.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Plus+Jakarta+Sans:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Plus Jakarta Sans";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/css/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce((e,t)=>(e<<5)-e+t.charCodeAt(0),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Open AD Kit" class="md-header__button md-logo" aria-label="Open AD Kit" data-md-component="logo">
+      
+  <img src="../../assets/images/autoware-mark.svg" alt="Open AD Kit">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Open AD Kit
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Kit Guide
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to system preference"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Switch to system preference" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/autowarefoundation/openadkit" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+  </div>
+  <div class="md-source__repository">
+    autowarefoundation/openadkit
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Open AD Kit" class="md-nav__button md-logo" aria-label="Open AD Kit" data-md-component="logo">
+      
+  <img src="../../assets/images/autoware-mark.svg" alt="Open AD Kit">
+
+    </a>
+    Open AD Kit
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/autowarefoundation/openadkit" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+  </div>
+  <div class="md-source__repository">
+    autowarefoundation/openadkit
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Get Started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Get Started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Quickstart
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CLI & Maintenance
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Troubleshooting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Deployments
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Deployments
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../deployments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  All Deployments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../deployments/planning-simulation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Planning Simulation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../deployments/scenario-simulation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Scenario Simulation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../deployments/logging-simulation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Logging Simulation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../deployments/carla-simulation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CARLA Simulation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../deployments/safety-island-simulation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Safety Island Simulation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../deployments/split-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Split-host Simulation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../deployments/components/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Components
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Kits
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Kits
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../create-a-kit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Create a Kit
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../develop-and-debug/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Develop and Debug
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../new-vehicle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A New Vehicle
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Kit Guide
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Kit Guide
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+  
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#pin-the-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pin the Release
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#choose-a-base-deployment" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Choose a Base Deployment
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Choose a Base Deployment">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-applies-where" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What Applies Where
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#extension-points" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Extension Points
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Extension Points">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. Settings
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-config-overrides" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. Config Overrides
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-overlay-workspace" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. Overlay Workspace
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-extra-services" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Extra Services
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-image-replacement" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5. Image Replacement
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#validation-and-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Validation and Evidence
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrade-without-losing-your-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Upgrade Without Losing Your Work
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reference-designs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reference Designs
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Reference Designs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-goes-where" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What Goes Where
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Limits
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Manifest and Output
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_1" id="__nav_4_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Platforms
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_4_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Platforms
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../platforms/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supported Platforms
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../platforms/autosd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AutoSD
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_2" id="__nav_4_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Releases
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_4_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Releases
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Release Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/container-images/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Container Images
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/evidence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Evidence Policy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Verify a Release
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_3" id="__nav_4_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Development
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_4_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Development
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/build-from-source/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Build from Source
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/release-process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Release Process
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Glossary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#pin-the-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pin the Release
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#choose-a-base-deployment" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Choose a Base Deployment
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Choose a Base Deployment">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-applies-where" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What Applies Where
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#extension-points" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Extension Points
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Extension Points">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. Settings
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-config-overrides" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. Config Overrides
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-overlay-workspace" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. Overlay Workspace
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-extra-services" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Extra Services
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-image-replacement" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5. Image Replacement
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#validation-and-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Validation and Evidence
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrade-without-losing-your-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Upgrade Without Losing Your Work
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reference-designs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reference Designs
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Reference Designs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-goes-where" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What Goes Where
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Limits
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+    <a href="https://github.com/autowarefoundation/openadkit/edit/main/docs/kits/kit-guide.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <span aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-file-pen" viewBox="0 0 24 24"><path d="M12.659 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v9.34"/><path d="M14 2v5a1 1 0 0 0 1 1h5M10.378 12.622a1 1 0 0 1 3 3.003L8.36 20.637a2 2 0 0 1-.854.506l-2.867.837a.5.5 0 0 1-.62-.62l.836-2.869a2 2 0 0 1 .506-.853z"/></svg>
+      </span>
+      <span class="md-visually-hidden">Edit this page</span>
+    </a>
+  
+  
+
+
+<h1 id="kit-guide">Kit Guide<a class="headerlink" href="#kit-guide" title="Permanent link">&para;</a></h1>
+<p>The reference for a kit: what it pins, each extension point, and how it is
+validated and upgraded. A kit owns its differences; Open AD Kit owns the
+CLI, the images and the catalog. Start one with <code>openadkit new</code>
+(<a href="../create-a-kit/">Create a Kit</a>).</p>
+<h2 id="pin-the-release">Pin the Release<a class="headerlink" href="#pin-the-release" title="Permanent link">&para;</a></h2>
+<p>In the kit's <code>openadkit.json</code>, <code>kind</code> is <code>kit</code> and <code>extends</code> names a published
+release tag or, for development, the path of a source checkout. The kit's
+<code>openadkit.json</code> has <code>schemaVersion: 2</code>.</p>
+<ul>
+<li><strong>The pinned release runs the kit.</strong> The CLI finds it under
+  <code>~/.local/share/openadkit/openadkit-&lt;tag&gt;</code> (<code>releases/</code> under
+  <code>OPENADKIT_HOME</code> when set) and hands the command to its launcher. A missing version is
+  downloaded and verified on first use, as a build tool's wrapper does; your
+  active <code>openadkit</code> stays as it is.</li>
+<li><strong>Only the commands that act on a kit download it:</strong> <code>validate</code>, <code>config</code>,
+  <code>fetch</code>, <code>run</code>, <code>build</code> and <code>clean</code>. <code>list</code>, <code>version</code> and Tab completion
+  run with the pinned release when it is installed; while it is missing, they
+  stop and name it. <code>--help</code> is always that of the CLI you called. A directory
+  you only look at starts no download and no program that it names.</li>
+<li><strong>One level of <code>extends</code>:</strong> a kit extends Open AD Kit, not another kit.</li>
+</ul>
+<h2 id="choose-a-base-deployment">Choose a Base Deployment<a class="headerlink" href="#choose-a-base-deployment" title="Permanent link">&para;</a></h2>
+<p>Each deployment of a kit names a <code>base</code> deployment of the pinned release in
+its entry of the kit's <code>openadkit.json</code>:
+<code>"deployments": { "&lt;name&gt;": { "base": "planning-simulation" } }</code>. The entry may
+also hold <code>description</code>, <code>requirements</code>, <code>data</code>, <code>verify</code> and <code>waitTimeout</code>;
+the <a href="../reference/#deployment-entry">reference</a> lists their fields.</p>
+<ul>
+<li><strong>Requirements</strong> (architectures, ROS distros, GPU) are inherited.
+  <code>requirements</code> may narrow them: fewer architectures or ROS distros, or <code>gpu</code>
+  set to <code>none</code> or <code>required</code> where the base leaves it optional. It never
+  widens them, since the kit runs the base's services. Without a GPU mode, the
+  base's GPU-only downloads are left out.</li>
+<li><strong>Downloads and one-shot services</strong> are inherited. A kit can add downloads
+  and one-shot services of its own. A download whose <code>destinationEnv</code> a base's
+  download has, such as <code>ROSBAG_PATH</code>, replaces that one. Set that variable in
+  the deployment's own <code>deployments/&lt;name&gt;/settings.env</code> too, so the download
+  gets a directory of its own.</li>
+<li><strong>Split-host roles are not inherited:</strong> a kit deployment runs on one host.</li>
+</ul>
+<h3 id="what-applies-where">What Applies Where<a class="headerlink" href="#what-applies-where" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Files</th>
+<th>At the kit root</th>
+<th>In <code>deployments/&lt;name&gt;/</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>settings.env</code>, <code>settings.gpu.env</code></td>
+<td>Every deployment</td>
+<td>That deployment, after the kit's</td>
+</tr>
+<tr>
+<td><code>config/autoware/</code></td>
+<td>Every deployment</td>
+<td>That deployment, after the kit's</td>
+</tr>
+<tr>
+<td><code>overlay_ws/</code></td>
+<td>Every deployment</td>
+<td>Not read</td>
+</tr>
+<tr>
+<td><code>compose.yaml</code></td>
+<td>Not read</td>
+<td>That deployment's services</td>
+</tr>
+</tbody>
+</table>
+<p>The CLI warns about a <code>compose.yaml</code> at the kit root and about a directory
+under <code>deployments/</code> that holds a deployment's files but matches no name in
+<code>openadkit.json</code>. It also warns about a directory in a <code>config/</code> other than
+<code>autoware/</code>, which the images do not read, and about a <code>deployment.json</code> in
+<code>deployments/&lt;name&gt;/</code>: a kit deployment's entry is in <code>openadkit.json</code>.</p>
+<p>The kit root is your vehicle's layer. A setting or a parameter that a
+deployment does not use does no harm there. A Compose file is different: a
+service depends on other services, and not every base has them, so each
+deployment has its own. A deployment's name is also its Compose project, its
+host settings file and its output directory, so keep it unique among the kits
+on one host.</p>
+<h2 id="extension-points">Extension Points<a class="headerlink" href="#extension-points" title="Permanent link">&para;</a></h2>
+<h3 id="1-settings">1. Settings<a class="headerlink" href="#1-settings" title="Permanent link">&para;</a></h3>
+<p>Put only differences in the kit's <code>settings.env</code>, and what one deployment alone
+needs in <code>deployments/&lt;name&gt;/settings.env</code>. Compose reads these files in order
+(later files win); each <code>settings.gpu.env</code> follows its <code>settings.env</code> when GPU
+mode is selected:</p>
+<ol>
+<li>The base's <code>settings.env</code></li>
+<li>The kit's <code>settings.env</code>, if present</li>
+<li>The deployment's <code>settings.env</code>, if present</li>
+<li>The host settings file, <code>~/.config/openadkit/&lt;deployment&gt;.env</code>, if present</li>
+</ol>
+<p>Shell exports do not override values set in these files. The CLI adds the ROS
+distro, the host UID and GID, the config override and overlay workspace mounts,
+<code>OPENADKIT_ROOT</code> (the release's root), <code>OPENADKIT_BASE_DEPLOYMENT</code> (the
+directory of the <code>base</code> deployment) and <code>OPENADKIT_KIT</code> (the kit's root); a
+release's component and external images stay pinned. Inside the containers, the
+ROS and DDS defaults come from the base services' <code>runtime.env</code>.</p>
+<p>A setting that names a file of the kit builds its path on <code>OPENADKIT_KIT</code>. A
+relative path would resolve inside the release, next to the base's Compose
+file:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">SCENARIO_HOST_PATH</span><span class="o">=</span><span class="si">${</span><span class="nv">OPENADKIT_KIT</span><span class="si">}</span>/scenarios
+</code></pre></div>
+<h3 id="2-config-overrides">2. Config Overrides<a class="headerlink" href="#2-config-overrides" title="Permanent link">&para;</a></h3>
+<p>Store overrides under
+<code>config/autoware/&lt;package&gt;/&lt;path-relative-to-package-share&gt;</code> at the kit root,
+or in <code>deployments/&lt;name&gt;/</code> for one deployment. For example,
+<code>config/autoware/autoware_control_config/config/lane_departure_checker/lane_departure_checker.param.yaml</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">/**</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">ros__parameters</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">update_rate</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">20.0</span>
+</code></pre></div>
+<p>On each start the images' entrypoint merges the overrides over the package's
+own files: the base deployment's layer, then the kit's, then the deployment's.
+YAML mappings merge recursively; scalars and lists replace the old value, and a
+non-YAML file replaces its counterpart. Nothing is written into the image:
+remove an override and restart to return to the remaining layers.</p>
+<p>An override without a counterpart is a warning, not a startup failure. Once the
+services are up, <code>run</code> names each one: a package that no service has, or a
+file or parameter its package does not have. That is intended for a new file
+such as a diagnostics graph; after a release change it usually means a renamed
+package, file or parameter.</p>
+<h3 id="3-overlay-workspace">3. Overlay Workspace<a class="headerlink" href="#3-overlay-workspace" title="Permanent link">&para;</a></h3>
+<p>Put ROS packages in <code>overlay_ws/src</code> and build them in the devel image the
+release pins: Autoware's <code>universe-devel</code> image of the <strong>same Autoware release</strong>
+your runtime images are built from. It holds every Autoware package, so a
+package of yours can depend on any of them:</p>
+<div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>build<span class="w"> </span><span class="o">[</span>--ros-distro<span class="w"> </span>humble<span class="o">]</span><span class="w">   </span><span class="c1"># in the kit: its overlay_ws</span>
+openadkit<span class="w"> </span>build<span class="w"> </span>--gpu<span class="w">                   </span><span class="c1"># in universe-devel-cuda, for packages that need CUDA or TensorRT</span>
+openadkit<span class="w"> </span>build<span class="w"> </span>PATH<span class="w">                    </span><span class="c1"># any workspace, with the pins of the kit around it</span>
+openadkit<span class="w"> </span>build<span class="w"> </span>./my-kit<span class="w">                </span><span class="c1"># a kit's own directory: its overlay_ws</span>
+openadkit<span class="w"> </span>build<span class="w"> </span>--<span class="w"> </span>--packages-select<span class="w"> </span>my_pkg<span class="w">                </span><span class="c1"># arguments after -- go to colcon build</span>
+openadkit<span class="w"> </span>build<span class="w"> </span>--<span class="w"> </span>--cmake-args<span class="w"> </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>Debug<span class="w">   </span><span class="c1"># Release unless you set another</span>
+</code></pre></div>
+<h4 id="build">Build<a class="headerlink" href="#build" title="Permanent link">&para;</a></h4>
+<ul>
+<li>Packages build incrementally: a second build compiles only what changed.</li>
+<li>The CLI records the image and distro in <code>install/.openadkit-overlay.json</code>.
+  After a release upgrade or a distro change, <code>validate</code>, <code>run</code> and <code>restart</code>
+  stop and name the rebuild; that rebuild starts from a clean <code>build/</code> and
+  <code>install/</code>, since CMake caches record the paths they were configured with.</li>
+<li>Without <code>--ros-distro</code>, the build uses the release's default distro, or
+  the first one that every kit deployment runs on.</li>
+<li>A <code>build/</code> or <code>install/</code> that <code>openadkit build</code> did not make, such as a colcon
+  build on the host, stops the build; remove them first.</li>
+<li><code>--install-base</code> and <code>--build-base</code> stay fixed: the services source
+  <code>install/</code> where they mount the workspace.</li>
+<li>A package that needs CUDA or TensorRT builds with <code>--gpu</code>. Without it, such
+  a package builds without its library, and its empty copy hides the image's
+  own. One build serves both modes, since every service mounts the one
+  workspace; a GPU run of a build without CUDA warns.</li>
+<li>A source checkout pins the same devel images in its <code>openadkit.json</code>, so it
+  builds a workspace without a local build of the images.</li>
+</ul>
+<h4 id="run">Run<a class="headerlink" href="#run" title="Permanent link">&para;</a></h4>
+<p>The workspace belongs to the kit: the one <code>overlay_ws</code> at the kit root serves
+every deployment of the kit, since they all extend one release and its images.
+Every Autoware service mounts it, and the image entrypoint sources
+<code>overlay_ws/install/local_setup.bash</code> on top of Autoware, so its packages are
+visible in every service. Whether your code runs depends on what starts it:</p>
+<ul>
+<li>A changed copy of an Autoware package shadows the image's own. It runs where
+  Autoware already launches that package, with nothing more to configure;
+  Autoware packages that link against its library keep the copy they were
+  built with.</li>
+<li>A new node runs only where something starts it: an extra service (as the
+  <a href="https://github.com/autowarefoundation/openadkit/tree/main/.github/scripts/evidence/example-kit">example kit</a>'s <code>acme-probe</code>), a launch file you override under
+  <code>config/autoware</code>, or by hand with
+  <code>openadkit shell &lt;service&gt; ros2 run &lt;package&gt; &lt;node&gt;</code>.</li>
+</ul>
+<h4 id="without-a-kit">Without a Kit<a class="headerlink" href="#without-a-kit" title="Permanent link">&para;</a></h4>
+<p>To try a workspace with a catalog deployment, without writing a kit, mount it
+with <code>--ws</code>:</p>
+<div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>build<span class="w"> </span>~/my_ws
+openadkit<span class="w"> </span>run<span class="w"> </span>planning-simulation<span class="w"> </span>--ws<span class="w"> </span>~/my_ws
+</code></pre></div>
+<p><code>--ws</code> is for a deployment without packages of its own; on a kit whose
+<code>overlay_ws/src</code> holds packages it is an error rather than a second layer.</p>
+<h4 id="abi">ABI<a class="headerlink" href="#abi" title="Permanent link">&para;</a></h4>
+<p>The devel images are Autoware's own, built from the Autoware release and the
+<a href="../../releases/container-images/#ros-package-snapshot">ROS snapshot</a> the
+runtime images use, so an overlay built in one links the Autoware and ROS
+versions the runtime images ship. A dependency you add must also exist in the
+runtime image of the service that runs your package: the devel image holds all
+of Autoware, a runtime image only
+<a href="../../deployments/components/">its own packages</a>, and the overlay cannot
+install packages. The example kit's C++ node links <code>diagnostic_updater</code>
+deliberately to test this devel/runtime boundary, then publishes <code>/acme/probe</code>.</p>
+<h3 id="4-extra-services">4. Extra Services<a class="headerlink" href="#4-extra-services" title="Permanent link">&para;</a></h3>
+<p>A deployment without a <code>compose.yaml</code> runs its base's services. To add or
+change services, write <code>deployments/&lt;name&gt;/compose.yaml</code>: include the base's
+Compose file through <code>OPENADKIT_BASE_DEPLOYMENT</code>, then define your services
+under <code>services:</code>.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">include</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${OPENADKIT_BASE_DEPLOYMENT}/compose.yaml</span>
+
+<span class="nt">services</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">ota-agent</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${OTA_AGENT_IMAGE:?pinned in openadkit.json externalImages}</span>
+<span class="w">    </span><span class="nt">init</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</code></pre></div>
+<p>Keep communicating ROS services on the base ROS domain and middleware, and give
+each one <code>init: true</code>
+(<a href="../develop-and-debug/#the-development-loop">Develop and Debug</a>). A service
+that is already in the base changes the same way: name it and set only what
+differs.</p>
+<ul>
+<li><strong>A service that runs <code>ros2 launch</code></strong> also sets <code>pid: service:map</code>, as the
+  base's Autoware services and the example kit's <code>acme-probe</code> do. <code>ros2 launch</code> names its own node after its PID,
+  and in separate PID namespaces every launch gets the same one: Autoware then
+  reports the repeated node name as an error, and autonomous mode becomes
+  unavailable.</li>
+<li><strong>A service that runs <code>ros2 run</code></strong> gets a node named after its executable.
+  When another service runs the same executable, name it with
+  <code>--ros-args -r __node:=&lt;name&gt;</code>, for the same reason.</li>
+<li><strong>With <code>--gpu</code></strong>, the base's <code>compose.gpu.yaml</code> applies after your
+  <code>compose.yaml</code>, so what it sets for a service, such as the CUDA image of
+  <code>planning</code>, wins over yours. A kit deployment has no <code>compose.gpu.yaml</code> of
+  its own; its <code>settings.gpu.env</code> is read.</li>
+</ul>
+<p>A service that several deployments of the kit run goes in a file of its own,
+such as <code>services/ota-agent.yaml</code> at the kit root, which each of their Compose
+files includes next to the base. Compose resolves the relative paths of an
+included file against that file's own directory.</p>
+<p>An extra service on an Open AD Kit runtime image extends
+<code>${OPENADKIT_ROOT}/deployments/shared/services/autoware.yaml</code>, as the example
+kit's <code>acme-probe</code> does. That gives it what the base's Autoware services share:
+the host network, the ROS domain and DDS settings, the config overrides and the
+kit workspace at <code>/openadkit/overlay_ws</code>. It also turns unhealthy when a
+process of its <code>ros2 launch</code> dies
+(<a href="../../getting-started/troubleshooting/#a-service-is-unhealthy">A Service Is Unhealthy</a>).
+A <code>healthcheck</code> of its own replaces that check. To keep it, start the command
+with <code>! cat /tmp/openadkit/died 2&gt;/dev/null &amp;&amp;</code>, as <code>acme-probe</code> does.</p>
+<p>Such a service needs no image of its own: a runtime image and the workspace are
+enough. Build your own image only for what the runtime images lack, such as a
+system package or a non-ROS application, and declare it as an external image
+(<a href="#5-image-replacement">point 5</a>).</p>
+<p>While you develop such an image, the service can build it from a Dockerfile in
+the kit instead:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">services</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">ota-agent</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">build</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">./ota-agent</span>
+<span class="w">    </span><span class="nt">init</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</code></pre></div>
+<p><code>run</code> and <code>restart</code> build it before they start the service, so it always runs
+what its Dockerfile and build context hold now; an unchanged one takes a second
+or two from Docker's cache. <code>restart</code> without a service includes it. Each
+run's <code>results/run.json</code> records the ID of the image that was built.</p>
+<p>On a host without a network, an unchanged build still looks up its base image
+in the registry and fails, unless Docker holds that image: <code>docker pull</code> each
+image the Dockerfile's <code>FROM</code> lines name while the host is online.</p>
+<p>An image built this way exists only on the host that built it, and two hosts
+can build different ones from the same files. Before you hand the kit on, push
+the image and pin it in <code>externalImages</code>. <a href="../../platforms/autosd/">AutoSD</a>
+images take pinned images only.</p>
+<p>To replace one role of a base that runs as split-host roles, include only the
+other role's Compose file instead of the base's <code>compose.yaml</code>. For
+example, a kit that brings its own simulator to <code>carla-simulation</code> includes
+<code>${OPENADKIT_BASE_DEPLOYMENT}/compose.autoware.yaml</code>: no service in it depends
+on a CARLA service. A kit that leaves out the service of its base's verify step
+has none, until it names its own.</p>
+<h3 id="5-image-replacement">5. Image Replacement<a class="headerlink" href="#5-image-replacement" title="Permanent link">&para;</a></h3>
+<p>Declare the images your kit uses but does not build in its <code>externalImages</code>,
+each with either one digest-pinned <code>ref</code> or a <code>distros</code> map of digest-pinned
+references. A name matching a component image variable replaces that
+component; other names supply images for new services. Use <code>${NAME:?}</code> in
+Compose to require the declared reference.</p>
+<p>A replaced component image needs your own runtime evidence: pinning alone does not
+prove that it honors the entrypoint, launch or parameter interfaces.</p>
+<h2 id="validation-and-evidence">Validation and Evidence<a class="headerlink" href="#validation-and-evidence" title="Permanent link">&para;</a></h2>
+<p><code>openadkit validate</code> renders the deployment and checks its manifest (and, with
+<code>--data</code>, its data). It does not pull images or prove that the runtime works;
+<code>run</code> reports overrides without a counterpart (see
+<a href="#2-config-overrides">Config Overrides</a>).</p>
+<p>Your kit's acceptance checks run where CI runs its own:</p>
+<ul>
+<li><strong>Readiness:</strong> give a service of your own a Compose <code>healthcheck</code>. <code>run</code>
+  waits until it passes. The example kit's <code>acme-probe</code> service runs
+  <code>checks/example_kit.py</code>, which checks the fresh <code>/acme/probe</code> publication of
+  its C++ package and its parameters.</li>
+<li><strong>End to end:</strong> the base's <code>verify</code> step runs on top of your layer with
+  <code>openadkit run --verify</code>. To check something else, name your own in the
+  deployment's manifest entry: <code>{"verify": {"service": "&lt;service&gt;", "command": [...]}}</code>
+  runs the command in that running service, and without <code>command</code> the step
+  waits for the service to exit and takes its exit code.</li>
+</ul>
+<p>Every release runs both checks on the
+<a href="../../releases/evidence/#cells-and-levels">example kit</a>, which uses every
+extension point. That shows the extension points work on the build; it does
+not verify your kit.</p>
+<p>A base deployment's CI exemption stays with the kit; an exemption is not
+runtime evidence.</p>
+<h2 id="upgrade-without-losing-your-work">Upgrade Without Losing Your Work<a class="headerlink" href="#upgrade-without-losing-your-work" title="Permanent link">&para;</a></h2>
+<p>Update <code>extends</code> (the next command downloads that release), rebuild your
+workspace against its devel digest, then validate and run your acceptance
+checks. Your repository, host settings, downloaded data and output directories
+are outside the release, and <code>openadkit upgrade</code> does not change a kit's
+<code>extends</code>. See <a href="../../getting-started/cli/#settings">Settings</a> and
+<a href="../../getting-started/cli/#downloaded-data">Downloaded Data</a>.</p>
+<h2 id="reference-designs">Reference Designs<a class="headerlink" href="#reference-designs" title="Permanent link">&para;</a></h2>
+<p>An <a href="https://docs.autoware.org/main/reference-design/">Autoware Reference Design</a>
+combines a Deployment Profile (the vehicle, the operating conditions and the
+use case) with a Reference Software Stack (the modules, the model versions and
+the parameters), so that others can reproduce the system. A kit is the form in
+which Open AD Kit holds such a software stack: it pins every part, and one
+command runs it.</p>
+<p>No Reference Design is published as a kit.</p>
+<h3 id="what-goes-where">What Goes Where<a class="headerlink" href="#what-goes-where" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Part of a Reference Design</th>
+<th>In a kit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Autoware version</td>
+<td><code>extends</code>: one Open AD Kit release, which pins one Autoware release and its images</td>
+</tr>
+<tr>
+<td>Modules</td>
+<td>The base deployment's services, your packages in <code>overlay_ws/</code> and your extra services</td>
+</tr>
+<tr>
+<td>Model versions</td>
+<td><code>data</code> in the deployment's manifest entry: each download with its URL and SHA-256</td>
+</tr>
+<tr>
+<td>Parameters</td>
+<td><code>config/autoware/</code> and <code>settings.env</code></td>
+</tr>
+<tr>
+<td>Vehicle and sensors</td>
+<td><code>VEHICLE_MODEL</code> and <code>SENSOR_MODEL</code>, with the vehicle's description and launch packages in <code>overlay_ws/</code> (<a href="../new-vehicle/">A New Vehicle</a>)</td>
+</tr>
+<tr>
+<td>Evaluation and testing</td>
+<td>The <code>verify</code> step, which <code>openadkit run --verify</code> runs</td>
+</tr>
+</tbody>
+</table>
+<p>The Deployment Profile stays in the Reference Design's own documents: the
+hardware, the operational design domain and the use case. The kit states only
+what it needs from the host, in <code>requirements</code>: architectures, ROS distros and
+GPU.</p>
+<h3 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Simulation only.</strong> Every catalog deployment is a simulation, so a kit shows
+  the stack in simulation, not on the vehicle.</li>
+<li><strong>A base is required.</strong> A kit deployment builds on a base deployment. A stack
+  that does not run the Autoware Universe pipeline, such as
+  <a href="https://github.com/autowarefoundation/vision_pilot">Vision Pilot</a>, cannot be
+  a kit.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../new-vehicle/" class="md-footer__link md-footer__link--prev" aria-label="Previous: A New Vehicle">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                A New Vehicle
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../reference/" class="md-footer__link md-footer__link--next" aria-label="Next: Manifest and Output">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Manifest and Output
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 The Autoware Foundation
+    </div>
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.edit","content.code.copy","navigation.footer","navigation.instant","navigation.sections","navigation.top","search.highlight","toc.follow"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.40ef154a.min.js"></script>
+      
+      
+    
+  </body>
+</html>

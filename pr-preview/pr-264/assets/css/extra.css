@@ -1,0 +1,90 @@
+/* The brand, as RViz draws a drive: near-black ground, the dots of a lidar scan
+   and a green route. The diagrams use the same colours (docs/diagrams.py). */
+:root,
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #07100d;
+  --md-primary-bg-color: #ffffff;
+  --md-accent-fg-color: #0a7a4b;
+  --md-accent-fg-color--transparent: #0a7a4b14;
+  --md-typeset-a-color: #0a7a4b;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-hue: 160;
+  --md-default-bg-color: #07100d;
+  --md-primary-fg-color: #07100d;
+  --md-accent-fg-color: #1fe582;
+  --md-accent-fg-color--transparent: #1fe5821a;
+  --md-typeset-a-color: #1fe582;
+  --md-code-bg-color: #101b17;
+}
+
+/* The Autoware mark is black. */
+[data-md-color-scheme="slate"] .md-logo img {
+  filter: invert(1);
+}
+
+.md-typeset h1,
+.md-typeset h2 {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.md-typeset picture img {
+  border-radius: 0.4rem;
+}
+
+/* Flags, paths and image tags stay whole: a wide table scrolls. */
+.md-typeset table:not([class]) code {
+  white-space: nowrap;
+}
+
+/* A card is one link. */
+.md-typeset .grid.cards li {
+  position: relative;
+}
+
+.md-typeset .grid.cards strong a {
+  text-decoration: none;
+}
+
+.md-typeset .grid.cards strong a::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+/* Deployment diagrams stay readable on a phone: they scroll instead of shrinking. */
+@media (max-width: 44.984375em) {
+  .md-typeset p:has(> img[src*="/deployment-"]) {
+    overflow-x: auto;
+  }
+
+  .md-typeset img[src*="/deployment-"] {
+    width: 28rem;
+    max-width: none;
+  }
+}
+
+/* The sidebar's scrollbar shows when it is used. */
+.md-sidebar__scrollwrap:not(:hover, :focus-within) {
+  scrollbar-color: transparent transparent;
+}
+
+/* The scan closes each page. */
+.md-footer {
+  position: relative;
+}
+
+.md-footer::before {
+  position: absolute;
+  inset: 0;
+  background-color: var(--md-default-fg-color--lighter);
+  mask: url("../images/scan.svg") center bottom / auto 100% no-repeat;
+  content: "";
+  pointer-events: none;
+}
+
+.md-footer-meta {
+  background-color: transparent;
+}

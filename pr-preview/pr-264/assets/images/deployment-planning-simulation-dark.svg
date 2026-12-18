@@ -1,39 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 350" width="740" height="350" role="img" aria-labelledby="title desc">
   <title id="title">What Planning Simulation runs</title>
   <desc id="desc">openadkit run planning-simulation starts localization-mapping, planning, control, vehicle-system, simulator, visualizer, which talk over ROS 2.</desc>
-  <ellipse cx="370" cy="174" rx="62" ry="22" fill="none" stroke="#2f423a" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 5"/>
-  <ellipse cx="370" cy="174" rx="124" ry="44" fill="none" stroke="#2f423a" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 6"/>
-  <ellipse cx="370" cy="174" rx="186" ry="66" fill="none" stroke="#2f423a" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 7"/>
-  <ellipse cx="370" cy="174" rx="248" ry="88" fill="none" stroke="#2f423a" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 8"/>
-  <ellipse cx="370" cy="174" rx="310" ry="110" fill="none" stroke="#2f423a" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 9"/>
-  <ellipse cx="370" cy="174" rx="372" ry="132" fill="none" stroke="#2f423a" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 10"/>
-  <ellipse cx="370" cy="174" rx="434" ry="154" fill="none" stroke="#2f423a" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 11"/>
-  <ellipse cx="370" cy="174" rx="496" ry="176" fill="none" stroke="#2f423a" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 12"/>
-  <path d="M300 84H650A60 60 0 0 1 710 144V204A60 60 0 0 1 650 264H90A60 60 0 0 1 30 204V144A60 60 0 0 1 90 84Z" fill="none" stroke="#1b2823" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M300 84H650A60 60 0 0 1 710 144V204A60 60 0 0 1 650 264H200A40 40 0 0 1 160 224V124A40 40 0 0 1 200 84Z" fill="none" stroke="#1b2823" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M300 84H650A60 60 0 0 1 710 144V204A60 60 0 0 1 650 264H200A40 40 0 0 1 160 224V124A40 40 0 0 1 200 84Z" fill="none" stroke="#1fe582" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="90" cy="84" r="5" fill="#07100d" stroke="#5c6b65" stroke-width="2.5"/>
-  <text x="90" y="58" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#5c6b65">perception</text>
-  <text x="90" y="40" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#5c6b65">sensing-</text>
-  <circle cx="230" cy="84" r="8" fill="#1fe582" stroke="#07100d" stroke-width="2.5"/>
-  <text x="230" y="58" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#e6eeea">mapping</text>
-  <text x="230" y="40" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#e6eeea">localization-</text>
-  <circle cx="370" cy="84" r="8" fill="#1fe582" stroke="#07100d" stroke-width="2.5"/>
-  <text x="370" y="58" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#e6eeea">planning</text>
-  <circle cx="510" cy="84" r="8" fill="#1fe582" stroke="#07100d" stroke-width="2.5"/>
-  <text x="510" y="58" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#e6eeea">control</text>
-  <circle cx="650" cy="84" r="8" fill="#1fe582" stroke="#07100d" stroke-width="2.5"/>
-  <text x="650" y="58" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#e6eeea">system</text>
-  <text x="650" y="40" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#e6eeea">vehicle-</text>
-  <circle cx="370" cy="264" r="8" fill="#1fe582" stroke="#07100d" stroke-width="2.5"/>
-  <text x="370" y="298" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#e6eeea">simulator</text>
-  <rect x="350" y="144" width="40" height="28" rx="4" fill="#07100d" stroke="#e6eeea" stroke-width="2"/><path d="M363 170L368 152H372L377 170Z" fill="#1fe582"/>
-  <text x="370" y="196" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#e6eeea">visualizer</text>
-  <text x="370" y="216" text-anchor="middle" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#93a39c">RViz in your browser</text>
-  <circle cx="205" cy="336" r="8" fill="#1fe582" stroke="#07100d" stroke-width="2.5"/>
-  <text x="222" y="341" text-anchor="start" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#93a39c">runs in this deployment</text>
-  <circle cx="400" cy="336" r="5" fill="#07100d" stroke="#5c6b65" stroke-width="2.5"/>
-  <text x="415" y="341" text-anchor="start" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#93a39c">not in this deployment</text>
+  <linearGradient id="route" gradientUnits="userSpaceOnUse" x1="0" x2="740" y1="0" y2="0"><stop stop-color="#818cf8"/><stop offset="0.5" stop-color="#38bdf8"/><stop offset="1" stop-color="#34d399"/></linearGradient>
+  <ellipse cx="370" cy="174" rx="62" ry="22" fill="none" stroke="#303a52" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 5"/>
+  <ellipse cx="370" cy="174" rx="124" ry="44" fill="none" stroke="#303a52" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 6"/>
+  <ellipse cx="370" cy="174" rx="186" ry="66" fill="none" stroke="#303a52" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 7"/>
+  <ellipse cx="370" cy="174" rx="248" ry="88" fill="none" stroke="#303a52" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 8"/>
+  <ellipse cx="370" cy="174" rx="310" ry="110" fill="none" stroke="#303a52" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 9"/>
+  <ellipse cx="370" cy="174" rx="372" ry="132" fill="none" stroke="#303a52" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 10"/>
+  <ellipse cx="370" cy="174" rx="434" ry="154" fill="none" stroke="#303a52" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 11"/>
+  <ellipse cx="370" cy="174" rx="496" ry="176" fill="none" stroke="#303a52" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 12"/>
+  <path d="M300 84H650A60 60 0 0 1 710 144V204A60 60 0 0 1 650 264H90A60 60 0 0 1 30 204V144A60 60 0 0 1 90 84Z" fill="none" stroke="#1c2436" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M300 84H650A60 60 0 0 1 710 144V204A60 60 0 0 1 650 264H200A40 40 0 0 1 160 224V124A40 40 0 0 1 200 84Z" fill="none" stroke="#1c2436" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M300 84H650A60 60 0 0 1 710 144V204A60 60 0 0 1 650 264H200A40 40 0 0 1 160 224V124A40 40 0 0 1 200 84Z" fill="none" stroke="url(#route)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="90" cy="84" r="5" fill="#0b0f19" stroke="#667085" stroke-width="2.5"/>
+  <text x="90" y="58" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#667085">perception</text>
+  <text x="90" y="40" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#667085">sensing-</text>
+  <circle cx="230" cy="84" r="8" fill="url(#route)" stroke="#0b0f19" stroke-width="2.5"/>
+  <text x="230" y="58" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#e2e8f0">mapping</text>
+  <text x="230" y="40" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#e2e8f0">localization-</text>
+  <circle cx="370" cy="84" r="8" fill="url(#route)" stroke="#0b0f19" stroke-width="2.5"/>
+  <text x="370" y="58" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#e2e8f0">planning</text>
+  <circle cx="510" cy="84" r="8" fill="url(#route)" stroke="#0b0f19" stroke-width="2.5"/>
+  <text x="510" y="58" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#e2e8f0">control</text>
+  <circle cx="650" cy="84" r="8" fill="url(#route)" stroke="#0b0f19" stroke-width="2.5"/>
+  <text x="650" y="58" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#e2e8f0">system</text>
+  <text x="650" y="40" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#e2e8f0">vehicle-</text>
+  <circle cx="370" cy="264" r="8" fill="url(#route)" stroke="#0b0f19" stroke-width="2.5"/>
+  <text x="370" y="298" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#e2e8f0">simulator</text>
+  <rect x="350" y="144" width="40" height="28" rx="4" fill="#0b0f19" stroke="#e2e8f0" stroke-width="2"/><path d="M363 170L368 152H372L377 170Z" fill="url(#route)"/>
+  <text x="370" y="196" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#e2e8f0">visualizer</text>
+  <text x="370" y="216" text-anchor="middle" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa2ae">RViz in your browser</text>
+  <circle cx="205" cy="336" r="8" fill="url(#route)" stroke="#0b0f19" stroke-width="2.5"/>
+  <text x="222" y="341" text-anchor="start" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa2ae">runs in this deployment</text>
+  <circle cx="400" cy="336" r="5" fill="#0b0f19" stroke="#667085" stroke-width="2.5"/>
+  <text x="415" y="341" text-anchor="start" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa2ae">not in this deployment</text>
   <style>.ego{offset-path:path("M300 84H650A60 60 0 0 1 710 144V204A60 60 0 0 1 650 264H200A40 40 0 0 1 160 224V124A40 40 0 0 1 200 84Z");offset-distance:0%}@media (prefers-reduced-motion:no-preference){.ego{animation:drive 16s linear infinite}}@keyframes drive{from{offset-distance:0%}to{offset-distance:100%}}</style>
-  <path class="ego" d="M13 0L-9 10L-3 0L-9 -10Z" fill="#e6eeea" stroke="#07100d" stroke-width="2.5" stroke-linejoin="round"/>
+  <path class="ego" d="M13 0L-9 10L-3 0L-9 -10Z" fill="#e2e8f0" stroke="#0b0f19" stroke-width="2.5" stroke-linejoin="round"/>
 </svg>

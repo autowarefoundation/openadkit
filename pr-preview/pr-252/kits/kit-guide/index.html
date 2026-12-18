@@ -2132,7 +2132,9 @@ the <a href="../reference/#deployment-entry">reference</a> lists their fields.</
 </table>
 <p>The CLI warns about a <code>compose.yaml</code> at the kit root and about a directory
 under <code>deployments/</code> that holds a deployment's files but matches no name in
-<code>openadkit.json</code>.</p>
+<code>openadkit.json</code>. It also warns about a directory in a <code>config/</code> other than
+<code>autoware/</code>, which the images do not read, and about a <code>deployment.json</code> in
+<code>deployments/&lt;name&gt;/</code>: a kit deployment's entry is in <code>openadkit.json</code>.</p>
 <p>The kit root is your vehicle's layer. A setting or a parameter that a
 deployment does not use does no harm there. A Compose file is different: a
 service depends on other services, and not every base has them, so each
@@ -2189,6 +2191,7 @@ package of yours can depend on any of them:</p>
 <div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>build<span class="w"> </span><span class="o">[</span>--ros-distro<span class="w"> </span>humble<span class="o">]</span><span class="w">   </span><span class="c1"># in the kit: its overlay_ws</span>
 openadkit<span class="w"> </span>build<span class="w"> </span>--gpu<span class="w">                   </span><span class="c1"># in universe-devel-cuda, for packages that need CUDA or TensorRT</span>
 openadkit<span class="w"> </span>build<span class="w"> </span>PATH<span class="w">                    </span><span class="c1"># any workspace, with the pins of the kit around it</span>
+openadkit<span class="w"> </span>build<span class="w"> </span>./my-kit<span class="w">                </span><span class="c1"># a kit's own directory: its overlay_ws</span>
 openadkit<span class="w"> </span>build<span class="w"> </span>--<span class="w"> </span>--packages-select<span class="w"> </span>my_pkg<span class="w">                </span><span class="c1"># arguments after -- go to colcon build</span>
 openadkit<span class="w"> </span>build<span class="w"> </span>--<span class="w"> </span>--cmake-args<span class="w"> </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>Debug<span class="w">   </span><span class="c1"># Release unless you set another</span>
 </code></pre></div>
@@ -2295,6 +2298,24 @@ with <code>! cat /tmp/openadkit/died 2&gt;/dev/null &amp;&amp;</code>, as <code>
 enough. Build your own image only for what the runtime images lack, such as a
 system package or a non-ROS application, and declare it as an external image
 (<a href="#5-image-replacement">point 5</a>).</p>
+<p>While you develop such an image, the service can build it from a Dockerfile in
+the kit instead:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">services</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">ota-agent</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">build</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">./ota-agent</span>
+<span class="w">    </span><span class="nt">init</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</code></pre></div>
+<p><code>run</code> and <code>restart</code> build it before they start the service, so it always runs
+what its Dockerfile and build context hold now; an unchanged one takes a second
+or two from Docker's cache. <code>restart</code> without a service includes it. Each
+run's <code>results/run.json</code> records the ID of the image that was built.</p>
+<p>On a host without a network, an unchanged build still looks up its base image
+in the registry and fails, unless Docker holds that image: <code>docker pull</code> each
+image the Dockerfile's <code>FROM</code> lines name while the host is online.</p>
+<p>An image built this way exists only on the host that built it, and two hosts
+can build different ones from the same files. Before you hand the kit on, push
+the image and pin it in <code>externalImages</code>. <a href="../../platforms/autosd/">AutoSD</a>
+images take pinned images only.</p>
 <p>To replace one role of a base that runs as split-host roles, include only the
 other role's Compose file instead of the base's <code>compose.yaml</code>. For
 example, a kit that brings its own simulator to <code>carla-simulation</code> includes
@@ -2340,6 +2361,9 @@ each deployment of the kit and each ROS distro it supports:</p>
   repository, and half of that in a private one, where Planning Simulation and
   Logging Simulation can time out. In a private repository, set <code>runs-on</code> of the
   <code>kit</code> job to a larger runner or one of your own.</li>
+<li>A runner of your own must be ephemeral, a fresh machine for each job: a job
+  removes the images it does not use and leaves its deployment running, beside
+  which the next job cannot start another.</li>
 </ul>
 <p>A new kit has a deployment on each deployment of the release:
 <a href="../create-a-kit/#add-or-remove-a-deployment">remove those you do not use</a>, or

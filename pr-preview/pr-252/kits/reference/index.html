@@ -2104,7 +2104,8 @@ fields, except <code>base</code>, in its <code>deployment.json</code>.</p>
 <p>A catalog deployment may also hold <code>roles</code>, the hosts of a
 <a href="../../deployments/split-host/">split-host</a> deployment (experimental). Each
 role lists the Compose files it starts (<code>files</code>), its ROS domain
-(<code>rosDomainId</code>) and the settings it needs (<code>requiredEnv</code>). A catalog
+(<code>rosDomainId</code>) and the settings it needs (<code>requiredEnv</code>). A role's name is
+not a number, which names a copy run with <code>--instance</code>. A catalog
 deployment may also hold <code>evidence.exempt</code>, the reason it has no hosted
 <a href="../../releases/evidence/#ci-exemptions">evidence cell</a>.</p>
 <h3 id="requirements">Requirements<a class="headerlink" href="#requirements" title="Permanent link">#</a></h3>
@@ -2344,6 +2345,7 @@ run on this host, on the ROS distro or in the GPU mode asked for.</p>
 </tbody>
 </table>
 <h3 id="resultsrunjson"><code>results/run.json</code><a class="headerlink" href="#resultsrunjson" title="Permanent link">#</a></h3>
+<p><code>restart</code> does not update this file; it describes the last <code>run</code>.</p>
 <table>
 <thead>
 <tr>
@@ -2357,12 +2359,16 @@ run on this host, on the ROS distro or in the GPU mode asked for.</p>
 <td>What ran; <code>gpu</code> is <code>true</code> for the GPU mode</td>
 </tr>
 <tr>
+<td><code>instance</code></td>
+<td>The number of a copy run with <code>--instance</code>; else <code>null</code></td>
+</tr>
+<tr>
 <td><code>version</code>, <code>extends</code></td>
 <td>The release, and what a kit pins</td>
 </tr>
 <tr>
 <td><code>images</code></td>
-<td>The image of each service</td>
+<td>The image of each service: its reference, or for one the kit builds with <code>build:</code>, the ID of the image that was built (<code>sha256:…</code>)</td>
 </tr>
 <tr>
 <td><code>modelSha256</code></td>

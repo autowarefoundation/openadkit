@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 180" width="1000" height="180" role="img" aria-labelledby="title desc">
+  <title id="title">Lidar scan</title>
+  <desc id="desc">The rings a lidar leaves on the ground around the vehicle.</desc>
+  <ellipse cx="500" cy="180" rx="62" ry="22" fill="none" stroke="#bccac4" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 5"/>
+  <ellipse cx="500" cy="180" rx="124" ry="44" fill="none" stroke="#bccac4" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 6"/>
+  <ellipse cx="500" cy="180" rx="186" ry="66" fill="none" stroke="#bccac4" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 7"/>
+  <ellipse cx="500" cy="180" rx="248" ry="88" fill="none" stroke="#bccac4" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 8"/>
+  <ellipse cx="500" cy="180" rx="310" ry="110" fill="none" stroke="#bccac4" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 9"/>
+  <ellipse cx="500" cy="180" rx="372" ry="132" fill="none" stroke="#bccac4" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 10"/>
+  <ellipse cx="500" cy="180" rx="434" ry="154" fill="none" stroke="#bccac4" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 11"/>
+  <ellipse cx="500" cy="180" rx="496" ry="176" fill="none" stroke="#bccac4" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 12"/>
+</svg>

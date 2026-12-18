@@ -1,5 +1,6 @@
 """READMEs link to the published docs site; the lint job checks them against the built one."""
 
+import re
 import sys
 from pathlib import Path
 
@@ -25,6 +26,12 @@ def test_a_link_needs_its_page_and_its_anchor(tmp_path):
     ]
 
 
-def test_the_site_url_comes_from_mkdocs(tmp_path):
-    (tmp_path / "mkdocs.yaml").write_text("site_name: Kit\nsite_url: https://example.org/kit\n")
+def test_the_site_url_comes_from_the_site_config(tmp_path):
+    (tmp_path / "zensical.toml").write_text('[project]\nsite_name = "Kit"\nsite_url = "https://example.org/kit"\n')
     assert check_site_links.site_url(tmp_path) == URL
+
+
+def test_every_page_in_the_nav_exists():
+    # Zensical builds a nav entry for a missing page without a warning.
+    pages = re.findall(r'"([\w/-]+\.md)"', (check_site_links.ROOT / "zensical.toml").read_text())
+    assert pages and [page for page in pages if not (check_site_links.ROOT / "docs" / page).is_file()] == []

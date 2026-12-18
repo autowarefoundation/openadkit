@@ -1,42 +1,41 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" width="1000" height="400" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 350" width="740" height="350" role="img" aria-labelledby="title desc">
   <title id="title">What Safety Island Simulation runs</title>
   <desc id="desc">openadkit run safety-island-simulation starts localization-mapping, planning, control, vehicle-system, simulator, Safety Island, visualizer, which talk over ROS 2.</desc>
-  <rect x="12" y="52" width="976" height="324" rx="16" fill="none" stroke="#d0d7de" stroke-width="1.5"/>
-  <rect x="277.5" y="30" width="445" height="44" rx="10" fill="#0d1117" stroke="#0d1117" stroke-width="1.5"/>
-  <text x="500" y="57.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="16" font-weight="400" fill="#e6edf3"><tspan fill="#7cacff">$</tspan> openadkit run safety-island-simulation</text>
-  <text x="41" y="108" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" letter-spacing="0.6" fill="#656d76">Autoware</text>
-  <rect x="41" y="122" width="195" height="56" rx="10" fill="none" stroke="#afb8c1" stroke-width="1.5" stroke-dasharray="5 5"/>
-  <text x="138.5" y="155" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" font-weight="400" fill="#8c959f">sensing-perception</text>
-  <rect x="270" y="122" width="212" height="56" rx="10" fill="#eef4ff" stroke="#2f6fe4" stroke-width="1.5"/>
-  <text x="376" y="155" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" font-weight="500" fill="#1f2328">localization-mapping</text>
-  <path d="M244 150H262M257 145.5L262 150L257 154.5" fill="none" stroke="#afb8c1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="516" y="122" width="111" height="56" rx="10" fill="#eef4ff" stroke="#2f6fe4" stroke-width="1.5"/>
-  <text x="571.5" y="155" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" font-weight="500" fill="#1f2328">planning</text>
-  <path d="M490 150H508M503 145.5L508 150L503 154.5" fill="none" stroke="#656d76" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="661" y="122" width="103" height="56" rx="10" fill="#eef4ff" stroke="#2f6fe4" stroke-width="1.5"/>
-  <text x="712.5" y="155" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" font-weight="500" fill="#1f2328">control</text>
-  <path d="M635 150H653M648 145.5L653 150L648 154.5" fill="none" stroke="#656d76" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="798" y="122" width="162" height="56" rx="10" fill="#eef4ff" stroke="#2f6fe4" stroke-width="1.5"/>
-  <text x="879" y="155" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" font-weight="500" fill="#1f2328">vehicle-system</text>
-  <path d="M772 150H790M785 145.5L790 150L785 154.5" fill="none" stroke="#656d76" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="41" y="202" width="919" height="28" rx="8" fill="#f6f8fa" stroke="#afb8c1" stroke-width="1.5"/>
-  <text x="500" y="220.5" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" letter-spacing="0.6" fill="#656d76">ROS 2</text>
-  <text x="41" y="287" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" letter-spacing="0.6" fill="#656d76">Simulation and tools</text>
-  <rect x="265.5" y="254" width="120" height="56" rx="10" fill="#eef4ff" stroke="#2f6fe4" stroke-width="1.5"/>
-  <text x="325.5" y="287" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" font-weight="500" fill="#1f2328">simulator</text>
-  <rect x="419.5" y="254" width="153" height="56" rx="10" fill="#eef4ff" stroke="#2f6fe4" stroke-width="1.5"/>
-  <text x="496" y="287" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#1f2328">Safety Island</text>
-  <rect x="606.5" y="254" width="128" height="56" rx="10" fill="#eef4ff" stroke="#2f6fe4" stroke-width="1.5"/>
-  <text x="670.5" y="287" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" font-weight="500" fill="#1f2328">visualizer</text>
-  <line x1="376" y1="178" x2="376" y2="202" stroke="#afb8c1" stroke-width="1.5"/>
-  <line x1="571.5" y1="178" x2="571.5" y2="202" stroke="#afb8c1" stroke-width="1.5"/>
-  <line x1="712.5" y1="178" x2="712.5" y2="202" stroke="#afb8c1" stroke-width="1.5"/>
-  <line x1="879" y1="178" x2="879" y2="202" stroke="#afb8c1" stroke-width="1.5"/>
-  <line x1="325.5" y1="230" x2="325.5" y2="254" stroke="#afb8c1" stroke-width="1.5"/>
-  <line x1="496" y1="230" x2="496" y2="254" stroke="#afb8c1" stroke-width="1.5"/>
-  <line x1="670.5" y1="230" x2="670.5" y2="254" stroke="#afb8c1" stroke-width="1.5"/>
-  <rect x="330" y="337" width="14" height="14" rx="4" fill="#eef4ff" stroke="#2f6fe4" stroke-width="1.5"/>
-  <text x="352" y="348.5" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#656d76">runs in this deployment</text>
-  <rect x="530" y="337" width="14" height="14" rx="4" fill="none" stroke="#afb8c1" stroke-width="1.5" stroke-dasharray="3 3"/>
-  <text x="552" y="348.5" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#656d76">not in this deployment</text>
+  <ellipse cx="370" cy="174" rx="62" ry="22" fill="none" stroke="#bccac4" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 5"/>
+  <ellipse cx="370" cy="174" rx="124" ry="44" fill="none" stroke="#bccac4" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 6"/>
+  <ellipse cx="370" cy="174" rx="186" ry="66" fill="none" stroke="#bccac4" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 7"/>
+  <ellipse cx="370" cy="174" rx="248" ry="88" fill="none" stroke="#bccac4" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 8"/>
+  <ellipse cx="370" cy="174" rx="310" ry="110" fill="none" stroke="#bccac4" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 9"/>
+  <ellipse cx="370" cy="174" rx="372" ry="132" fill="none" stroke="#bccac4" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 10"/>
+  <ellipse cx="370" cy="174" rx="434" ry="154" fill="none" stroke="#bccac4" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 11"/>
+  <ellipse cx="370" cy="174" rx="496" ry="176" fill="none" stroke="#bccac4" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 12"/>
+  <path d="M300 84H650A60 60 0 0 1 710 144V204A60 60 0 0 1 650 264H90A60 60 0 0 1 30 204V144A60 60 0 0 1 90 84Z" fill="none" stroke="#e7edea" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M300 84H370C415 84 400 134 440 134S465 84 510 84H650A60 60 0 0 1 710 144V204A60 60 0 0 1 650 264H200A40 40 0 0 1 160 224V124A40 40 0 0 1 200 84Z" fill="none" stroke="#e7edea" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M300 84H370C415 84 400 134 440 134S465 84 510 84H650A60 60 0 0 1 710 144V204A60 60 0 0 1 650 264H200A40 40 0 0 1 160 224V124A40 40 0 0 1 200 84Z" fill="none" stroke="#10a862" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="90" cy="84" r="5" fill="#ffffff" stroke="#8b9a93" stroke-width="2.5"/>
+  <text x="90" y="58" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#8b9a93">perception</text>
+  <text x="90" y="40" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#8b9a93">sensing-</text>
+  <circle cx="230" cy="84" r="8" fill="#10a862" stroke="#ffffff" stroke-width="2.5"/>
+  <text x="230" y="58" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#10201a">mapping</text>
+  <text x="230" y="40" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#10201a">localization-</text>
+  <circle cx="370" cy="84" r="8" fill="#10a862" stroke="#ffffff" stroke-width="2.5"/>
+  <text x="370" y="58" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#10201a">planning</text>
+  <circle cx="510" cy="84" r="8" fill="#10a862" stroke="#ffffff" stroke-width="2.5"/>
+  <text x="510" y="58" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#10201a">control</text>
+  <circle cx="650" cy="84" r="8" fill="#10a862" stroke="#ffffff" stroke-width="2.5"/>
+  <text x="650" y="58" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#10201a">system</text>
+  <text x="650" y="40" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#10201a">vehicle-</text>
+  <circle cx="440" cy="134" r="8" fill="#10a862" stroke="#ffffff" stroke-width="2.5"/>
+  <text x="456" y="166" text-anchor="middle" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15" font-weight="500" fill="#10201a">Safety Island</text>
+  <circle cx="370" cy="264" r="8" fill="#10a862" stroke="#ffffff" stroke-width="2.5"/>
+  <text x="370" y="298" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#10201a">simulator</text>
+  <rect x="350" y="144" width="40" height="28" rx="4" fill="#ffffff" stroke="#10201a" stroke-width="2"/><path d="M363 170L368 152H372L377 170Z" fill="#10a862"/>
+  <text x="370" y="196" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" font-weight="500" fill="#10201a">visualizer</text>
+  <text x="370" y="216" text-anchor="middle" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#5b6b64">RViz in your browser</text>
+  <circle cx="205" cy="336" r="8" fill="#10a862" stroke="#ffffff" stroke-width="2.5"/>
+  <text x="222" y="341" text-anchor="start" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#5b6b64">runs in this deployment</text>
+  <circle cx="400" cy="336" r="5" fill="#ffffff" stroke="#8b9a93" stroke-width="2.5"/>
+  <text x="415" y="341" text-anchor="start" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#5b6b64">not in this deployment</text>
+  <style>.ego{offset-path:path("M300 84H370C415 84 400 134 440 134S465 84 510 84H650A60 60 0 0 1 710 144V204A60 60 0 0 1 650 264H200A40 40 0 0 1 160 224V124A40 40 0 0 1 200 84Z");offset-distance:0%}@media (prefers-reduced-motion:no-preference){.ego{animation:drive 16s linear infinite}}@keyframes drive{from{offset-distance:0%}to{offset-distance:100%}}</style>
+  <path class="ego" d="M13 0L-9 10L-3 0L-9 -10Z" fill="#10201a" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round"/>
 </svg>

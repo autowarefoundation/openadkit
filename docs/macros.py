@@ -1,11 +1,11 @@
-"""mkdocs-macros module — single-source repeated reference facts.
+"""The docs macros — single-source repeated reference facts.
 
 The registry prefix and default ROS distro title come from openadkit.json, the
 release manifest the release reads them from, so the published docs cannot
 contradict the release. The image table is generated from the image inventory
 (.github/image-inventory.json) so the docs cannot drift from what CI builds.
 
-Used by the `macros` plugin configured in mkdocs.yaml. Reference in any page
+Used by the `macros` plugin configured in zensical.toml. Reference in any page
 under docs/ as `{{ registry }}`, `{{ default_distro_title }}`, or
 `{{ image_table() }}`.
 

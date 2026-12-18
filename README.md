@@ -6,10 +6,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/autowarefoundation/openadkit/releases"><img src="https://img.shields.io/github/v/release/autowarefoundation/openadkit?label=release&color=0969da" alt="Latest release"></a>
+  <a href="https://github.com/autowarefoundation/openadkit/releases"><img src="https://img.shields.io/github/v/release/autowarefoundation/openadkit?label=release&color=0a7a4b" alt="Latest release"></a>
   <a href="https://github.com/autowarefoundation/openadkit/actions/workflows/build-all-images.yaml"><img src="https://img.shields.io/github/actions/workflow/status/autowarefoundation/openadkit/build-all-images.yaml?branch=main&label=build" alt="Build status"></a>
-  <a href="https://autowarefoundation.github.io/openadkit/platforms/"><img src="https://img.shields.io/badge/ROS%202-Humble%20%7C%20Jazzy-0969da" alt="ROS 2 Humble and Jazzy"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-0969da" alt="Apache License 2.0"></a>
+  <a href="https://autowarefoundation.github.io/openadkit/platforms/"><img src="https://img.shields.io/badge/ROS%202-Humble%20%7C%20Jazzy-0a7a4b" alt="ROS 2 Humble and Jazzy"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-0a7a4b" alt="Apache License 2.0"></a>
 </p>
 
 <p align="center">
@@ -42,7 +42,7 @@ Open the visualizer address that `run` prints (password: `openadkit`). In RViz, 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/images/readme-hero-dark.svg">
-  <img src="docs/assets/images/readme-hero-light.svg" width="100%" alt="Open AD Kit packages Autoware into component images, combines them into ready-to-run deployments with your kit on top, and one command runs them on Ubuntu, on two hosts or on in-vehicle Linux. One reproducible path from simulation to in-vehicle systems.">
+  <img src="docs/assets/images/readme-hero-light.svg" width="100%" alt="Open AD Kit packages Autoware into component images, combines them into ready-to-run deployments with your kit on top, and one command runs them on Ubuntu, on two hosts or on in-vehicle Linux.">
 </picture>
 
 ## Deployments

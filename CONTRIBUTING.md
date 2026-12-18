@@ -21,7 +21,7 @@ Open AD Kit is licensed under **Apache License 2.0**. All contributions are acce
    certifies the [Developer Certificate of Origin](https://developercertificate.org/);
    a PR without it is not merged
 3. **Run the [local checks](#local-checks)** that match your change, and
-   preview docs with `mkdocs serve`. The docs site is built from `main` with
+   preview docs with `zensical serve`. The docs site is built from `main` with
    each stable release, so a docs change reaches it with the next one
 4. **Open a PR** against `main` with a clear description. Its title follows
    [Conventional Commits](https://www.conventionalcommits.org/) (`feat(cli): ...`,
@@ -47,7 +47,8 @@ the pin and adapts the deployments to it.
 Run these before pushing. They cover most of what `.github/workflows/lint.yaml` runs; CI also validates every deployment cell from `validation_matrix.py` and checks the Bake file.
 
 Install the Python tools in a virtual environment, since Ubuntu 24.04's own
-Python refuses `pip install` (on Ubuntu, `sudo apt install python3-venv` first):
+Python refuses `pip install` (on Ubuntu, `sudo apt install python3-venv` first). The
+docs build needs Python 3.11 or newer:
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
@@ -74,7 +75,7 @@ git ls-files '**/Dockerfile*' | xargs hadolint --config .hadolint.yaml
 yamllint -c .yamllint.yaml \
   .github/workflows/ .github/actions/ .github/ISSUE_TEMPLATE/ \
   .github/dependabot.yaml \
-  deployments/ platforms/ mkdocs.yaml docs/
+  deployments/ platforms/ docs/
 
 # Markdown
 npx --yes markdownlint-cli --config .markdownlint.yaml '**/*.md' '!site/**' '!.git/**'
@@ -90,9 +91,27 @@ bash .github/scripts/tests/test_setup_helpers.sh
 
 # Documentation (local build, from the repository root), then the links
 # READMEs make to the docs site
-mkdocs build
+zensical build
 python3 .github/scripts/check_site_links.py
 ```
+
+## Look
+
+The docs site, the diagrams and the README share one look, taken from how RViz
+draws a drive: dark ground, the dots of a lidar scan and a green route.
+
+| | Light | Dark |
+|---|---|---|
+| Ground | `#ffffff` | `#07100d` |
+| Route: lines and dots | `#10a862` | `#1fe582` |
+| Accent: links and text | `#0a7a4b` | `#1fe582` |
+
+- Green marks what runs or where to go next; the rest stays neutral
+- The texture is the scan's dotted rings, `docs/assets/images/scan.svg`
+- Type is Plus Jakarta Sans, with JetBrains Mono for code and image names
+- The site's colours are in `docs/assets/css/extra.css`. `docs/diagrams.py`
+  holds the diagrams' and draws them from the Compose files: run it after you
+  change a deployment
 
 ## Test Scope
 

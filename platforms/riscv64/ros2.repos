@@ -1355,6 +1355,10 @@ repositories:
     type: git
     url: https://github.com/ros2-gbp/velodyne-release.git
     version: release/jazzy/velodyne_msgs/2.5.1-1
+  velodyne_description:
+    type: git
+    url: https://github.com/ros2-gbp/velodyne_simulator-release.git
+    version: release/jazzy/velodyne_description/2.0.4-1
   vision_opencv/cv_bridge:
     type: git
     url: https://github.com/ros2-gbp/vision_opencv-release.git

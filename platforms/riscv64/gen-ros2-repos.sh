@@ -2,7 +2,9 @@
 # Regenerate ros2.repos: every ROS 2 Jazzy package that the Autoware tree in
 # autoware/src depends on, and every one that the component Dockerfiles install
 # by name (the CUDA variants aside), with their dependencies, minus Autoware's
-# own packages.
+# own packages. The Autoware core image installs its run dependencies with
+# rosdep over src/core alone, so a ROS package that it runs but that Autoware
+# also keeps elsewhere in src (velodyne_description) comes from ROS as well.
 # The output does not depend on the host architecture, so run this natively.
 set -euo pipefail
 
@@ -29,6 +31,11 @@ ws = sorted({p.name for p in find_packages("/src").values()})
 keys = set(subprocess.run(
     ["rosdep", "keys", "--from-paths", "/src", "--ignore-src"],
     capture_output=True, text=True, check=True).stdout.split())
+core = set(subprocess.run(
+    ["rosdep", "keys", "--from-paths", "/src/core", "--ignore-src"],
+    capture_output=True, text=True, check=True).stdout.split())
+keys |= core
+ws = [p for p in ws if p not in core]
 ros = set(get_cached_distribution(get_index(get_index_url()), "jazzy").release_packages)
 # mimick_vendor: test-only, and Mimick has no riscv64 port.
 # rmw_connextdds*: needs RTI Connext, which has no riscv64 build.

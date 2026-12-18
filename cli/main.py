@@ -822,6 +822,7 @@ def run_command(root: Path, catalog: Catalog, deployment: Deployment, args: argp
         print(f"already running: {deployment.name}{selection.selector}; updating it in place")
     model = prepare_host(deployment, selection)
     compose.require_local_images(catalog, selection, model, services - skipped)
+    compose.build_images(deployment, selection, model, services - skipped)
     state = {
         "schemaVersion": 1,
         "cli": str(root_path()),
@@ -837,7 +838,7 @@ def run_command(root: Path, catalog: Catalog, deployment: Deployment, args: argp
     compose.write_run_state(project_name, state)
     hashes = compose.config_hashes(deployment, selection)
     started = time.monotonic()
-    compose.start(deployment, selection, services, skipped)
+    compose.start(deployment, selection, model, services, skipped)
     # What restart compares settings with, once every service runs with them.
     compose.write_run_state(project_name, state | {"hashes": hashes})
     run_report = compose.run_report(deployment, selection, catalog, model, started)
@@ -993,7 +994,9 @@ def restart_command(args: argparse.Namespace) -> int:
         started = state.get("hashes") or {}
         services = set(live.hooked_services(project)) | {
             service for service in running if hashes.get(service) != started.get(service)}
-        services |= compose.built_services(model) & running
+        # A changed Dockerfile may fix a built service that crashed; a one-shot service that exited is done.
+        done = compose.one_shot_services(deployment, selection) - running
+        services |= compose.built_services(model) & {container["service"] for container in live.containers(project)} - done
     if not services:
         raise OpenADKitError(
             f"{live.display_name(project)} has no service that takes config overrides or an overlay workspace,"
@@ -1001,6 +1004,7 @@ def restart_command(args: argparse.Namespace) -> int:
         )
     if not args.all_services:
         services |= live.namespace_followers(project, services)
+    compose.build_images(deployment, selection, model, services)
     compose.recreate(deployment, selection, services)
     state["hashes"] = (state.get("hashes") or {}) | {service: hashes[service] for service in services if service in hashes}
     compose.write_run_state(project, state)

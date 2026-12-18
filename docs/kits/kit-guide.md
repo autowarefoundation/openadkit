@@ -268,6 +268,10 @@ what its Dockerfile and build context hold now; an unchanged one takes a second
 or two from Docker's cache. `restart` without a service includes it. Each
 run's `results/run.json` records the ID of the image that was built.
 
+On a host without a network, an unchanged build still looks up its base image
+in the registry and fails, unless Docker holds that image: `docker pull` each
+image the Dockerfile's `FROM` lines name while the host is online.
+
 An image built this way exists only on the host that built it, and two hosts
 can build different ones from the same files. Before you hand the kit on, push
 the image and pin it in `externalImages`. [AutoSD](../platforms/autosd.md)

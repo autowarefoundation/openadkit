@@ -485,6 +485,15 @@ def built_services(model: str) -> set[str]:
     return {name for name, service in (json.loads(model).get("services") or {}).items() if "build" in service}
 
 
+def build_images(deployment: Deployment, selection: Selection, model: str, services: set[str]) -> None:
+    """Build the images of those of `services` the kit builds, so they run what
+    their Dockerfiles and build contexts hold now. A step of its own, so a build
+    that fails is not mistaken for a service that failed to start."""
+    built = built_services(model) & services
+    if built:
+        run_compose(deployment, selection, ["build", *sorted(built)], show=True)
+
+
 def container_images(deployment: Deployment, selection: Selection) -> dict[str, str]:
     """The ID of the image each service's container runs."""
     ids = run_compose(deployment, selection, ["ps", "--all", "--quiet"]).stdout.split()
@@ -609,14 +618,18 @@ def check_services_stay_up(
 def start(
     deployment: Deployment,
     selection: Selection,
+    model: str,
     services: set[str],
-    skipped: set[str] | None = None,
+    skipped: set[str],
 ) -> None:
-    """Start `services` of the rendered set, pulling the images they miss and
-    building those the kit builds; `skipped` ones get no container."""
-    skipped = skipped or set()
-    pull = ["pull", "--ignore-buildable", "--policy", "missing"]
-    run_compose(deployment, selection, pull + (sorted(services - skipped) if skipped else []), show=True)
+    """Start `services` of the rendered set, pulling the images they miss;
+    `skipped` ones get no container."""
+    rendered = json.loads(model).get("services") or {}
+    # A pull would replace an image just built under a :latest name, also through another service that names it.
+    built = {rendered[name].get("image") for name in built_services(model)}
+    pulled = sorted(name for name in services - skipped if rendered[name].get("image") not in built)
+    if pulled:
+        run_compose(deployment, selection, ["pull", "--policy", "missing", *pulled], show=True)
 
     for service in sorted(one_shot_services(deployment, selection) & services):
         run_compose(deployment, selection, ["rm", "--stop", "--force", service], show=True)
@@ -679,15 +692,14 @@ def up(deployment: Deployment, selection: Selection, arguments: list[str]) -> No
     """`compose up`, held to one readiness policy for run and restart:
     healthchecks pass within the deployment's waitTimeout, then no service
     crashes, restarts or exits while the stack settles. One-shot services
-    may finish, but not fail. A service with `build:` is built first, so it
-    runs what its Dockerfile and build context hold now."""
+    may finish, but not fail."""
     baseline = restart_counts(deployment, selection)
     try:
         run_compose(
             deployment,
             selection,
             ["up", "--detach", "--wait", "--wait-timeout", str(deployment.compose["waitTimeout"]),
-             "--pull", "never", "--build", *arguments],
+             "--pull", "never", "--no-build", *arguments],
             show=True,
         )
     except OpenADKitError as error:

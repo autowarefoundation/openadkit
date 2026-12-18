@@ -229,6 +229,8 @@ elif args[:2] == ["image", "inspect"]:
     sys.exit(1 if os.environ.get("FAKE_NO_IMAGES") else 0)
 elif args[0] == "compose" and "exec" in args:
     sys.exit(int(os.environ.get("FAKE_EXEC_EXIT", "0")))
+elif args[0] == "compose" and "build" in args:
+    sys.exit(int(os.environ.get("FAKE_BUILD_EXIT", "0")))
 elif args[0] == "run":
     sys.exit(int(os.environ.get("FAKE_RUN_EXIT", "0")))
 elif "up --detach" in text:
@@ -860,16 +862,23 @@ def test_run_builds_the_images_a_kit_builds_and_records_their_ids(tmp_path):
         {"Id": "b", "Image": "sha256:pulled", "Config": {"Labels": {"com.docker.compose.service": "acme"}}},
     ]
     calls = fake_docker(tmp_path, containers=containers)
+    app = {"build": {"context": "."}, "image": "agent:latest"}
     result = run_cli(root, "run", "example", FAKE_IMAGE="registry/image@sha256:1",
-                     FAKE_SERVICE_FIELDS=json.dumps({"app": {"build": {"context": "."}}}))
+                     FAKE_SERVICE_FIELDS=json.dumps({"app": app}))
     assert result.returncode == 0, result.stderr
     rows = [row["args"] for row in recorded(calls)]
     # Every start builds, so a changed Dockerfile is never run from its old image; nothing pulls what is built.
-    assert "--build" in next(args for args in rows if "up" in args)
-    assert "--ignore-buildable" in next(args for args in rows if "pull" in args)
+    build, pull, up = (next(args for args in rows if command in args) for command in ("build", "pull", "up"))
+    assert build[build.index("build") + 1:] == ["app"] and pull[-2:] == ["missing", "acme"]
+    assert rows.index(build) < rows.index(up) and "--no-build" in up
     record = json.loads((root.parent / "home/openadkit-output/example/results/run.json").read_text())
     # A built image is recorded by its ID even when it has a name; a pulled one by its reference.
     assert record["images"] == {"acme": "registry/image@sha256:1", "app": "sha256:built"}
+    # Nor does it through another service that runs the built image.
+    calls.write_text("")
+    assert run_cli(root, "run", "example", FAKE_IMAGE="agent:latest",
+                   FAKE_SERVICE_FIELDS=json.dumps({"app": app})).returncode == 0
+    assert not any("pull" in row["args"] for row in recorded(calls))
 
 
 def test_run_verify_needs_a_verify_step(tmp_path):
@@ -954,7 +963,7 @@ def test_run_can_leave_out_the_visualizer(tmp_path, headless):
     pull = next(args for args in rows if "pull" in args)
     assert ("--scale=visualizer=0" in up) is headless
     # A left-out service is not pulled either.
-    assert pull[pull.index("missing") + 1:] == (["app"] if headless else [])
+    assert pull[pull.index("missing") + 1:] == (["app"] if headless else ["app", "visualizer"])
     assert ("visualizer: http://localhost:6080" in result.stdout) is not headless
 
 
@@ -1817,8 +1826,16 @@ def test_restart_recreates_what_run_started_with_the_current_settings(tmp_path):
     services, output = recreated(FAKE_CHANGED="carla")
     assert services == ["acme", "bridge", "planning", "relay"] and "kept running: carla" in output
     # A service whose image the kit builds is recreated with the same settings: its Dockerfile may have changed.
-    services, _ = recreated(FAKE_CHANGED="carla", FAKE_SERVICE_FIELDS=json.dumps({"carla": {"build": {"context": "."}}}))
-    assert services == ["acme", "bridge", "carla", "planning", "relay"]
+    built = {"FAKE_CHANGED": "carla", "FAKE_SERVICE_FIELDS": json.dumps({"carla": {"build": {"context": "."}}})}
+    assert recreated(**built)[0] == ["acme", "bridge", "carla", "planning", "relay"]
+    assert any(row["args"][-2:] == ["build", "carla"] for row in recorded(calls))
+    # Also once it crashed, which a changed Dockerfile may fix; a one-shot service that exited is done.
+    assert recreated(**built, FAKE_EXITED="carla")[0] == ["acme", "bridge", "carla", "planning", "relay"]
+    assert recreated(**built, FAKE_EXITED="carla", FAKE_ONE_SHOT="carla")[0] == ["acme", "bridge", "planning", "relay"]
+    # A build that fails leaves every service as it is.
+    calls.write_text("")
+    assert run_cli(root, "restart", directory=tmp_path, **built, FAKE_BUILD_EXIT="1").returncode != 0
+    assert not any("up" in row["args"] for row in recorded(calls))
     calls.write_text("")
     assert run_cli(root, "restart", "acme", directory=tmp_path).returncode == 0
     up = next(row["args"] for row in recorded(calls) if "up" in row["args"])

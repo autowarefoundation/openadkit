@@ -601,7 +601,7 @@ def stop_arguments(parser: argparse.ArgumentParser) -> None:
 def restart_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "services", nargs="*", metavar="SERVICE",
-        help="services to recreate (default: those that take config overrides or an overlay workspace, and those whose settings changed)",
+        help="services to recreate (default: those that take config overrides or an overlay workspace, those the kit builds, and those whose settings changed)",
     )
     parser.add_argument(
         "--all", action="store_true", dest="all_services",
@@ -822,6 +822,7 @@ def run_command(root: Path, catalog: Catalog, deployment: Deployment, args: argp
         print(f"already running: {deployment.name}{selection.selector}; updating it in place")
     model = prepare_host(deployment, selection)
     compose.require_local_images(catalog, selection, model, services - skipped)
+    compose.build_images(deployment, selection, model, services - skipped)
     state = {
         "schemaVersion": 1,
         "cli": str(root_path()),
@@ -837,7 +838,7 @@ def run_command(root: Path, catalog: Catalog, deployment: Deployment, args: argp
     compose.write_run_state(project_name, state)
     hashes = compose.config_hashes(deployment, selection)
     started = time.monotonic()
-    compose.start(deployment, selection, services, skipped)
+    compose.start(deployment, selection, model, services, skipped)
     # What restart compares settings with, once every service runs with them.
     compose.write_run_state(project_name, state | {"hashes": hashes})
     run_report = compose.run_report(deployment, selection, catalog, model, started)
@@ -975,6 +976,7 @@ def restart_command(args: argparse.Namespace) -> int:
     )
     compose.check_overlay_build(deployment, selection, catalog)
     running = set(live.running_services(project))
+    model = prepare_host(deployment, selection)
     hashes = compose.config_hashes(deployment, selection)
     if args.all_services:
         # A service run skipped stays out until it has a container, even a stopped one.
@@ -987,16 +989,22 @@ def restart_command(args: argparse.Namespace) -> int:
         known = compose.render(deployment, selection)
         services = set(live.resolve_services(project, args.services, known))
     else:
-        # What a restart is for: changed config or workspaces, and settings
-        # changed since run or the last restart started a service.
+        # What a restart is for: changed config, workspaces or image sources, and
+        # settings changed since run or the last restart started a service.
         started = state.get("hashes") or {}
         services = set(live.hooked_services(project)) | {
             service for service in running if hashes.get(service) != started.get(service)}
+        # A changed Dockerfile may fix a built service that crashed; a one-shot service that exited is done.
+        done = compose.one_shot_services(deployment, selection) - running
+        services |= compose.built_services(model) & {container["service"] for container in live.containers(project)} - done
     if not services:
-        raise OpenADKitError(f"{live.display_name(project)} has no service that takes config overrides or an overlay workspace to restart")
+        raise OpenADKitError(
+            f"{live.display_name(project)} has no service that takes config overrides or an overlay workspace,"
+            " or builds its image, to restart"
+        )
     if not args.all_services:
         services |= live.namespace_followers(project, services)
-    prepare_host(deployment, selection)
+    compose.build_images(deployment, selection, model, services)
     compose.recreate(deployment, selection, services)
     state["hashes"] = (state.get("hashes") or {}) | {service: hashes[service] for service in services if service in hashes}
     compose.write_run_state(project, state)

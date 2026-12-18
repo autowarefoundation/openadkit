@@ -2309,6 +2309,9 @@ the kit instead:</p>
 what its Dockerfile and build context hold now; an unchanged one takes a second
 or two from Docker's cache. <code>restart</code> without a service includes it. Each
 run's <code>results/run.json</code> records the ID of the image that was built.</p>
+<p>On a host without a network, an unchanged build still looks up its base image
+in the registry and fails, unless Docker holds that image: <code>docker pull</code> each
+image the Dockerfile's <code>FROM</code> lines name while the host is online.</p>
 <p>An image built this way exists only on the host that built it, and two hosts
 can build different ones from the same files. Before you hand the kit on, push
 the image and pin it in <code>externalImages</code>. <a href="../../platforms/autosd/">AutoSD</a>

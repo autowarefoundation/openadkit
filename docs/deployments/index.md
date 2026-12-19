@@ -1,58 +1,30 @@
 # Deployments
 
-A deployment is a ready-to-run Autoware stack for one task. The deployments a
-release ships are its catalog. New users should start with Planning Simulation.
+Each deployment is an Autoware stack for one task. Start with Planning
+Simulation.
 
-| Deployment | Purpose | GPU | Architectures | CI evidence |
-|------------|---------|-----|---------------|-------------|
-| [Planning Simulation](planning-simulation.md) | Plan and follow a route on a sample map with the built-in simulator; `--gpu` plans with the Diffusion Planner | Optional | amd64, arm64 | Yes, in CPU mode |
-| [Scenario Simulation](scenario-simulation.md) | Run predefined traffic scenarios in Scenario Simulator | No | amd64, arm64 | Yes |
-| [Logging Simulation](logging-simulation.md) | Replay recorded sensor data through sensing, perception and localization | Optional | amd64, arm64 | Yes, in CPU mode |
-| [CARLA Simulation](carla-simulation.md) | Drive in closed loop with the CARLA simulator | Required | amd64 | Exempt |
-| [Safety Island Simulation](safety-island-simulation.md) | Planning Simulation driven by the [Autoware Safety Island](https://autowarefoundation.github.io/autoware-safety-island/) controller | No | amd64, arm64 | Yes |
+| Deployment | What it runs | GPU |
+|------------|--------------|-----|
+| [Planning Simulation](planning-simulation.md) | Plan and drive a route on a sample map | Optional |
+| [Scenario Simulation](scenario-simulation.md) | Traffic scenarios that pass or fail | No |
+| [Logging Simulation](logging-simulation.md) | Recorded sensor data through sensing, perception and localization | Optional |
+| [CARLA Simulation](carla-simulation.md) | The full stack in closed loop with the CARLA simulator | Required |
+| [Safety Island Simulation](safety-island-simulation.md) | Planning Simulation, controlled by the Autoware Safety Island | No |
 
-All run on Humble and Jazzy except CARLA Simulation, which is Humble-only, and
-the GPU modes are amd64-only. **CI evidence** says whether a release runs the
-deployment end to end before it ships; an exempt deployment ships without that
-check. Evidence runs on every architecture the deployment supports. See the
-[Evidence Policy](../releases/evidence.md).
+They run on amd64 and arm64, with Humble or Jazzy. CARLA Simulation and the GPU
+modes need amd64, and CARLA Simulation runs on Humble only.
 
-Scenario and CARLA Simulation can also run as
-[split-host](split-host.md) roles, with Autoware on one host and the simulator
-on another over Zenoh (experimental).
-
-## Every Deployment
-
-Complete the [Quickstart](../getting-started/index.md) setup first, with
-`openadkit setup --gpu` for a GPU mode.
+After the [Quickstart](../getting-started/index.md), every deployment runs the
+same way:
 
 ```bash
-openadkit list
-openadkit run planning-simulation
-openadkit status
-openadkit logs --follow
+openadkit run <deployment>            # --gpu for an optional GPU mode
+openadkit run <deployment> --verify   # also run its own test; CARLA has none
 openadkit stop
 ```
 
-- Add `--ros-distro jazzy` to `validate`, `run` or `build` to select Jazzy;
-  Humble is the default. `fetch` takes no distro: the data is the same for both.
-- Add `--gpu` for the optional GPU mode of Planning Simulation (the Diffusion
-  Planner) or Logging Simulation (CenterPoint). CARLA needs a GPU, so its GPU
-  mode turns on by itself.
-- Put host settings in `~/.config/openadkit/<deployment>.env`; see
-  [Settings](../getting-started/cli.md#settings).
+Each release passes these tests before it ships. CARLA Simulation and the GPU
+modes are checked by hand ([Evidence](../releases/evidence.md)).
 
-[CLI & Maintenance](../getting-started/cli.md) covers the other commands, and
-[Troubleshooting](../getting-started/troubleshooting.md) what goes wrong.
-
-### Open the Visualizer
-
---8<-- "includes/visualizer-remote-access.md"
-
-## Your Own Kit
-
-Start a kit with `openadkit new` ([Create a Kit](../kits/create-a-kit.md)). It
-is your own project: it runs each of these deployments with your
-vehicle's files on top, without copying them, and keeps only your differences. The
-[Kit Guide](../kits/kit-guide.md) is the reference for every
-extension point.
+Scenario and CARLA Simulation can also run on [two hosts](split-host.md), and a
+[kit](../kits/create-a-kit.md) puts your own vehicle on any of these.

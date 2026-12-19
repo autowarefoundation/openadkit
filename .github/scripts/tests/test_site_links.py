@@ -33,5 +33,5 @@ def test_the_site_url_comes_from_the_site_config(tmp_path):
 
 def test_every_page_in_the_nav_exists():
     # Zensical builds a nav entry for a missing page without a warning.
-    pages = re.findall(r'"([\w/-]+\.md)"', (check_site_links.ROOT / "zensical.toml").read_text())
+    pages = re.findall(r'= "([\w/-]+\.md)"', (check_site_links.ROOT / "zensical.toml").read_text())
     assert pages and [page for page in pages if not (check_site_links.ROOT / "docs" / page).is_file()] == []

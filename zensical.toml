@@ -9,10 +9,9 @@ copyright = "Copyright &copy; 2026 The Autoware Foundation"
 # A link to a missing page or #anchor fails the build; test_site_links.py checks the nav.
 strict = true
 extra_css = ["assets/css/extra.css"]
-# Snippets, scripts and the README's wordmark are not part of the site.
+# Scripts and the README's wordmark are not part of the site.
 exclude_docs = """
 /assets/images/wordmark-*.svg
-/includes/
 /*.py
 /requirements.txt
 __pycache__/
@@ -21,7 +20,8 @@ nav = [
   { "Get Started" = [
     { "Overview" = "index.md" },
     { "Quickstart" = "getting-started/index.md" },
-    { "CLI & Maintenance" = "getting-started/cli.md" },
+    { "Commands" = "getting-started/cli.md" },
+    { "Settings and Data" = "getting-started/configuration.md" },
     { "Troubleshooting" = "getting-started/troubleshooting.md" },
   ] },
   { "Deployments" = [
@@ -32,32 +32,22 @@ nav = [
     { "CARLA Simulation" = "deployments/carla-simulation.md" },
     { "Safety Island Simulation" = "deployments/safety-island-simulation.md" },
     { "Split-host Simulation" = "deployments/split-host.md" },
-    { "Components" = "deployments/components.md" },
   ] },
   { "Kits" = [
     { "Create a Kit" = "kits/create-a-kit.md" },
-    { "Develop and Debug" = "kits/develop-and-debug.md" },
     { "A New Vehicle" = "kits/new-vehicle.md" },
     { "Kit Guide" = "kits/kit-guide.md" },
     { "Manifest and Output" = "kits/reference.md" },
   ] },
   { "Reference" = [
-    { "Platforms" = [
-      { "Supported Platforms" = "platforms/index.md" },
-      { "AutoSD" = "platforms/autosd.md" },
-    ] },
-    { "Releases" = [
-      { "Release Overview" = "releases/index.md" },
-      { "Container Images" = "releases/container-images.md" },
-      { "Compatibility" = "releases/compatibility.md" },
-      { "Evidence Policy" = "releases/evidence.md" },
-      { "Verify a Release" = "releases/verification.md" },
-    ] },
-    { "Development" = [
-      { "Build from Source" = "development/build-from-source.md" },
-      { "Release Process" = "development/release-process.md" },
-    ] },
-    { "Glossary" = "glossary.md" },
+    { "Components" = "deployments/components.md" },
+    { "Platforms" = "platforms/index.md" },
+    { "AutoSD" = "platforms/autosd.md" },
+    { "Releases" = "releases/index.md" },
+    { "Compatibility" = "releases/compatibility.md" },
+    { "Evidence" = "releases/evidence.md" },
+    { "Verify a Release" = "releases/verification.md" },
+    { "Build from Source" = "development/build-from-source.md" },
   ] },
 ]
 
@@ -95,10 +85,17 @@ primary = "custom"
 accent = "custom"
 toggle = { icon = "lucide/moon", name = "Switch to system preference" }
 
-# docs/macros.py: variables and the catalog-generated image table.
+# docs/macros.py: the image registry and the generated image table.
 [project.plugins.macros]
 module_name = "docs/macros"
 on_error_fail = true
+
+# Pages that earlier releases and other sites link to.
+[project.plugins.redirects.redirect_maps]
+"development/release-process.md" = "https://github.com/autowarefoundation/openadkit/blob/main/.github/RELEASING.md"
+"glossary.md" = "index.md"
+"kits/develop-and-debug.md" = "kits/kit-guide.md"
+"releases/container-images.md" = "deployments/components.md"
 
 [project.markdown_extensions]
 admonition = {}
@@ -108,5 +105,4 @@ sane_lists = {}
 toc = { permalink = true, toc_depth = 3, title = "On this page" }
 pymdownx.details = {}
 pymdownx.emoji = { emoji_index = "zensical.extensions.emoji.twemoji", emoji_generator = "zensical.extensions.emoji.to_svg" }
-pymdownx.snippets = { base_path = ["docs"], check_paths = true }
 pymdownx.superfences = { custom_fences = [{ name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" }] }

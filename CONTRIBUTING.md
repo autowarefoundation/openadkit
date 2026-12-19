@@ -21,7 +21,7 @@ Open AD Kit is licensed under **Apache License 2.0**. All contributions are acce
    certifies the [Developer Certificate of Origin](https://developercertificate.org/);
    a PR without it is not merged
 3. **Run the [local checks](#local-checks)** that match your change, and
-   preview docs with `mkdocs serve`. The docs site is built from `main` with
+   preview docs with `zensical serve`. The docs site is built from `main` with
    each stable release, so a docs change reaches it with the next one
 4. **Open a PR** against `main` with a clear description. Its title follows
    [Conventional Commits](https://www.conventionalcommits.org/) (`feat(cli): ...`,
@@ -51,7 +51,8 @@ Python refuses `pip install` (on Ubuntu, `sudo apt install python3-venv` first):
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
-pip install yamllint pytest ruff mypy -r docs/requirements.txt
+pip install yamllint pytest ruff mypy
+pip install -r docs/requirements.txt   # the docs build; needs Python 3.11 or newer
 ```
 
 ```bash
@@ -74,7 +75,7 @@ git ls-files '**/Dockerfile*' | xargs hadolint --config .hadolint.yaml
 yamllint -c .yamllint.yaml \
   .github/workflows/ .github/actions/ .github/ISSUE_TEMPLATE/ \
   .github/dependabot.yaml \
-  deployments/ platforms/ mkdocs.yaml docs/
+  deployments/ platforms/ docs/
 
 # Markdown
 npx --yes markdownlint-cli --config .markdownlint.yaml '**/*.md' '!site/**' '!.git/**'
@@ -90,9 +91,29 @@ bash .github/scripts/tests/test_setup_helpers.sh
 
 # Documentation (local build, from the repository root), then the links
 # READMEs make to the docs site
-mkdocs build
+zensical build
 python3 .github/scripts/check_site_links.py
 ```
+
+## Look
+
+The docs site, the diagrams and the README share one look, taken from how RViz
+draws a drive, in Autoware's colours: dark ground, the dots of a lidar scan and
+a route that runs from blue to green.
+
+| | Light | Dark |
+|---|---|---|
+| Ground | `#ffffff` | `#0b0f19` |
+| Route: a gradient | `#4f46e5`, `#0b96dc`, `#10a862` | `#818cf8`, `#38bdf8`, `#34d399` |
+| Accent: links and text | `#4f46e5` | `#818cf8` |
+
+- The gradient marks what runs; the rest stays neutral
+- The texture is the scan's dotted rings, `docs/assets/images/scan.svg`
+- The wordmark is `docs/assets/images/wordmark-light.svg`, and `-dark.svg`
+- Type is Plus Jakarta Sans, with JetBrains Mono for code and image names
+- The site's colours are in `docs/assets/css/extra.css`. `docs/diagrams.py`
+  holds the diagrams' and draws the deployments from their Compose files: run it
+  after you change one
 
 ## Test Scope
 

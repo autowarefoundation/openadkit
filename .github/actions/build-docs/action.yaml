@@ -1,5 +1,5 @@
 name: build-docs
-description: Build the MkDocs site
+description: Build the docs site
 
 runs:
   using: composite
@@ -15,8 +15,6 @@ runs:
       run: pip install -r docs/requirements.txt
       shell: bash
 
-    - name: Build with MkDocs
-      run: mkdocs build --clean --verbose
+    - name: Build with Zensical
+      run: zensical build --clean
       shell: bash
-      env:
-        NO_MKDOCS_2_WARNING: 1

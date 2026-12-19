@@ -7,6 +7,10 @@
 One overview of Open AD Kit, and one diagram per catalog deployment that shows
 what the deployment runs, read from its Compose files. Each comes in a light and
 a dark variant: an SVG in an <img> cannot follow the page's theme.
+
+They draw a deployment the way RViz draws a drive: Autoware's images are stops
+on a road, and the route is lit where the deployment runs, from Autoware's blue
+to green. The colours are the same as in docs/assets/css/extra.css.
 """
 
 import re
@@ -19,24 +23,27 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "assets" / "images"
 
-MONO = "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace"
-SANS = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif"
+MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace"
+SANS = "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif"
 THEMES = {
     "light": {
-        "frame": "#d0d7de", "pill": "#0d1117", "pill_stroke": "#0d1117", "line": "#afb8c1",
-        "band": "#f6f8fa", "muted": "#656d76", "dim": "#8c959f", "fill": "#eef4ff",
-        "accent": "#2f6fe4", "text": "#1f2328",
+        "text": "#0b0f19", "muted": "#5b6472", "off": "#858e9c", "road": "#e8ecf3",
+        "accent": "#4f46e5", "ground": "#ffffff", "scan": "#bfc8d6",
+        "route": ("#4f46e5", "#0b96dc", "#10a862"),
     },
     "dark": {
-        "frame": "#30363d", "pill": "#161b22", "pill_stroke": "#3d444d", "line": "#484f58",
-        "band": "#161b22", "muted": "#8b949e", "dim": "#6e7681", "fill": "#17233b",
-        "accent": "#7cacff", "text": "#e6edf3",
+        "text": "#e2e8f0", "muted": "#9aa2ae", "off": "#667085", "road": "#1c2436",
+        "accent": "#818cf8", "ground": "#0b0f19", "scan": "#303a52",
+        "route": ("#818cf8", "#38bdf8", "#34d399"),
     },
 }
-WIDTH, LEFT, RIGHT = 1000, 41, 960
 
 # The Autoware pipeline, one component image each, in data-flow order.
 PIPELINE = ["sensing-perception", "localization-mapping", "planning", "control", "vehicle-system"]
+# The catalog, in the order the docs introduce it.
+DEPLOYMENTS = [
+    "planning-simulation", "scenario-simulation", "logging-simulation", "carla-simulation", "safety-island-simulation",
+]
 # What runs around the pipeline, in the order drawn. The simulator and the
 # visualizer are component images too; the others a deployment brings.
 AROUND = ["simulator", "Scenario Simulator", "CARLA", "rosbag", "Safety Island", "visualizer"]
@@ -80,150 +87,121 @@ def deployment_boxes(name: str) -> set[str]:
 
 
 class Svg:
-    def __init__(self, theme: str, height: int, title: str, desc: str):
-        self.c = THEMES[theme]
-        self.height = height
+    def __init__(self, theme: str, width: int, height: int, title: str, desc: str):
+        start, middle, end = THEMES[theme]["route"]
+        self.c = THEMES[theme] | {"route": "url(#route)"}
         self.parts = [
-            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {height}" width="{WIDTH}" '
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" '
             f'height="{height}" role="img" aria-labelledby="title desc">',
             f'  <title id="title">{escape(title)}</title>',
             f'  <desc id="desc">{escape(desc)}</desc>',
+            f'  <linearGradient id="route" gradientUnits="userSpaceOnUse" x1="0" x2="{width}" y1="0" y2="0">'
+            f'<stop stop-color="{start}"/><stop offset="0.5" stop-color="{middle}"/>'
+            f'<stop offset="1" stop-color="{end}"/></linearGradient>',
         ]
 
     def add(self, element: str) -> None:
         self.parts.append("  " + element)
 
-    def text(self, x, y, content, *, font=SANS, size=14, weight=400, fill=None, anchor="middle", spacing=None):
-        extra = f' letter-spacing="{spacing}"' if spacing else ""
+    def text(self, x, y, content, *, font=SANS, size=15, weight=400, fill="text", anchor="middle"):
         self.add(
             f'<text x="{x:g}" y="{y:g}" text-anchor="{anchor}" font-family="{font}" font-size="{size}" '
-            f'font-weight="{weight}"{extra} fill="{fill or self.c["text"]}">{content}</text>'
+            f'font-weight="{weight}" fill="{self.c[fill]}">{escape(content)}</text>'
         )
 
-    def frame(self, bottom: int, command: str) -> None:
-        """The outer frame, with the command on its top edge."""
-        c = self.c
-        self.add(
-            f'<rect x="12" y="52" width="976" height="{bottom - 52}" rx="16" fill="none" '
-            f'stroke="{c["frame"]}" stroke-width="1.5"/>'
-        )
-        width = round(len(command) * 9.6 + 80)
-        self.add(
-            f'<rect x="{(WIDTH - width) / 2:g}" y="30" width="{width}" height="44" rx="10" fill="{c["pill"]}" '
-            f'stroke="{c["pill_stroke"]}" stroke-width="1.5"/>'
-        )
-        self.text(500, 57.5, f'<tspan fill="#7cacff">$</tspan> {escape(command)}', font=MONO, size=16, fill="#e6edf3")
+    def scan(self, x, y) -> None:
+        """The brand's texture: the rings a lidar leaves on the ground around the vehicle."""
+        for ring in range(1, 9):
+            self.add(
+                f'<ellipse cx="{x}" cy="{y}" rx="{ring * 62}" ry="{ring * 22}" fill="none" stroke="{self.c["scan"]}" '
+                f'stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 {4 + ring}"/>'
+            )
 
-    def caption(self, y, label, note="") -> None:
-        self.text(LEFT, y, label, size=13, weight=600, fill=self.c["muted"], anchor="start", spacing=0.6)
-        if note:
-            self.text(RIGHT, y, note, size=13, fill=self.c["muted"], anchor="end")
-
-    def box(self, x, y, width, label, *, height=56, on=True, mono=True, dashed=False, sub="") -> None:
-        c = self.c
-        if on and not dashed:
-            style = f'fill="{c["fill"]}" stroke="{c["accent"]}" stroke-width="1.5"'
-        else:
-            style = f'fill="none" stroke="{c["line"]}" stroke-width="1.5" stroke-dasharray="5 5"'
-        self.add(f'<rect x="{x:g}" y="{y:g}" width="{width:g}" height="{height}" rx="10" {style}/>')
-        middle = y + height / 2 + 5
-        font, weight, fill = (MONO if mono else SANS), (500 if on else 400), (c["text"] if on else c["dim"])
-        if sub:
-            self.text(x + width / 2, middle - 9, label, font=font, weight=weight, fill=fill)
-            self.text(x + width / 2, middle + 10, sub, size=12.5, fill=c["muted"])
-        else:
-            self.text(x + width / 2, middle, label, font=font, weight=weight, fill=fill)
-
-    def arrow(self, x, y, *, down=False, strong=True) -> None:
-        """An 18 px arrow that starts at (x, y)."""
-        path = f"M{x:g} {y:g}V{y + 18:g}M{x - 4.5:g} {y + 13:g}L{x:g} {y + 18:g}L{x + 4.5:g} {y + 13:g}"
-        if not down:
-            path = f"M{x:g} {y:g}H{x + 18:g}M{x + 13:g} {y - 4.5:g}L{x + 18:g} {y:g}L{x + 13:g} {y + 4.5:g}"
-        stroke = self.c["muted"] if strong else self.c["line"]
+    def line(self, path: str, colour: str, width: float) -> None:
         self.add(
-            f'<path d="{path}" fill="none" stroke="{stroke}" stroke-width="1.5" '
+            f'<path d="{path}" fill="none" stroke="{self.c[colour]}" stroke-width="{width}" '
             'stroke-linecap="round" stroke-linejoin="round"/>'
         )
 
-    def pipeline(self, y, on: set[str]) -> dict[str, float]:
-        """The five pipeline images across the full width; returns each box's centre."""
-        centres, x = {}, float(LEFT)
-        for index, name in enumerate(PIPELINE):
-            width = box_width(name)
-            self.box(x, y, width, name, on=name in on)
-            centres[name] = x + width / 2
-            if index:
-                self.arrow(x - 26, y + 28, strong=name in on and PIPELINE[index - 1] in on)
-            x += width + 34
-        return centres
+    def stop(self, x, y, on=True) -> None:
+        fill, stroke = ("route", "ground") if on else ("ground", "off")
+        self.add(
+            f'<circle cx="{x:g}" cy="{y:g}" r="{8 if on else 5}" fill="{self.c[fill]}" '
+            f'stroke="{self.c[stroke]}" stroke-width="2.5"/>'
+        )
 
-    def row(self, y, labels) -> dict[str, float]:
-        """Boxes centred as a group; returns each box's centre."""
-        x = (WIDTH - sum(map(box_width, labels)) - 34 * (len(labels) - 1)) / 2
-        centres = {}
-        for label in labels:
-            width = box_width(label)
-            self.box(x, y, width, label, mono=label in IMAGES)
-            centres[label] = x + width / 2
-            x += width + 34
-        return centres
+    def vehicle(self, path: str, seconds: int, rest: int) -> None:
+        """The arrow of the Autoware mark, driving the route; it rests for who prefers no motion."""
+        self.add(
+            f'<style>.ego{{offset-path:path("{path}");offset-distance:{rest}%}}'
+            f"@media (prefers-reduced-motion:no-preference){{.ego{{animation:drive {seconds}s linear infinite}}}}"
+            "@keyframes drive{from{offset-distance:0%}to{offset-distance:100%}}</style>"
+        )
+        self.add(
+            f'<path class="ego" d="M13 0L-9 10L-3 0L-9 -10Z" fill="{self.c["text"]}" '
+            f'stroke="{self.c["ground"]}" stroke-width="2.5" stroke-linejoin="round"/>'
+        )
 
     def render(self) -> str:
         return "\n".join([*self.parts, "</svg>"]) + "\n"
 
 
-def box_width(label: str) -> int:
-    return max(80, round(len(label) * 8.4 + 44))
+def title(name: str) -> str:
+    return name.replace("-", " ").title().replace("Carla", "CARLA")
 
 
 def overview(theme: str) -> str:
     svg = Svg(
         theme,
-        646,
+        1000,
+        372,
         "Open AD Kit: Autoware as images, deployments and one command",
         "Open AD Kit packages Autoware into component images: sensing-perception, localization-mapping, "
         "planning, control and vehicle-system, with a simulator and a visualizer. Deployments combine them "
         "into ready-to-run stacks: Planning, Scenario, Logging, CARLA and Safety Island Simulation, and your "
-        "own kit puts your vehicle on top of one. openadkit run starts a deployment on an Ubuntu host with "
-        "Docker Compose, split over two hosts, or on in-vehicle Linux with AutoSD. Caption: one reproducible "
-        "path from simulation to in-vehicle systems.",
+        "own kit puts your vehicle on top of one. The same images run on an Ubuntu host with Docker Compose, "
+        "split over two hosts, or on in-vehicle Linux with AutoSD.",
     )
-    c = svg.c
-    svg.frame(580, "openadkit run <deployment>")
-
-    svg.caption(108, "Component images", "Autoware, one image per function")
-    svg.pipeline(122, set(PIPELINE))
-    svg.row(190, ["simulator", "visualizer"])
-    svg.arrow(500, 256, down=True)
-
-    svg.caption(300, "Deployments", "ready-to-run stacks of those images")
-    names = ["Planning", "Scenario", "Logging", "CARLA", "Safety Island"]
-    width = (RIGHT - LEFT - 20 * (len(names) - 1)) / len(names)
-    for index, name in enumerate(names):
-        svg.box(LEFT + index * (width + 20), 314, width, name, mono=False, sub="Simulation")
-    svg.box(LEFT, 382, RIGHT - LEFT, "Your kit: your vehicle on top of a deployment", height=44, mono=False, dashed=True)
-    svg.arrow(500, 436, down=True)
-
-    svg.caption(480, "Hosts", "the same command and the same pinned images")
-    hosts = [("Ubuntu", "Docker Compose"), ("Two hosts", "Zenoh, experimental"), ("In-vehicle Linux", "AutoSD, experimental")]
-    width = (RIGHT - LEFT - 20 * (len(hosts) - 1)) / len(hosts)
-    for index, (name, sub) in enumerate(hosts):
-        x = LEFT + index * (width + 20)
-        svg.add(
-            f'<rect x="{x:g}" y="494" width="{width:g}" height="56" rx="10" fill="none" '
-            f'stroke="{c["line"]}" stroke-width="1.5"/>'
-        )
-        svg.text(x + width / 2, 518, name, weight=500)
-        svg.text(x + width / 2, 537, sub, size=12.5, fill=c["muted"])
-
-    accent = c["accent"]
-    svg.text(
-        500, 620,
-        f'One reproducible path from <tspan fill="{accent}">simulation</tspan> to '
-        f'<tspan fill="{accent}">in-vehicle systems</tspan>',
-        font=MONO, size=16,
-    )
+    columns = {
+        6: ("Component images", "Autoware, one image per function", [*PIPELINE, "simulator", "visualizer"], MONO),
+        360: (
+            "Deployments", "ready-to-run stacks of those images",
+            [title(name) for name in DEPLOYMENTS], SANS,
+        ),
+        710: ("Hosts", "the same images on each", [], SANS),
+    }
+    route = "M14 52H980"
+    svg.line(route, "road", 24)
+    svg.line(route, "route", 5)
+    svg.text(360, 26, "openadkit run", font=MONO, size=14, fill="accent", anchor="start")
+    for x, (name, note, items, font) in columns.items():
+        svg.stop(x + 8, 52)
+        svg.text(x, 108, name, size=20, weight=600, anchor="start")
+        svg.text(x, 131, note, size=14, fill="muted", anchor="start")
+        for row, item in enumerate(items):
+            svg.text(x, 171 + row * 29, item, font=font, anchor="start")
+    svg.text(360, 171 + len(DEPLOYMENTS) * 29, "+ your kit: your vehicle on top", weight=600, fill="accent", anchor="start")
+    hosts = [("Ubuntu", "Docker Compose"), ("Two hosts", "Zenoh, experimental"),
+             ("In-vehicle Linux", "AutoSD, experimental")]
+    for row, (name, note) in enumerate(hosts):
+        svg.text(710, 171 + row * 58, name, anchor="start")
+        svg.text(710, 192 + row * 58, note, size=14, fill="muted", anchor="start")
+    svg.vehicle(route, 12, 100)
     return svg.render()
+
+
+# The road: Autoware's images along the top, what drives them along the bottom.
+TOP, BOTTOM = 84, 264
+STOPS = dict(zip(PIPELINE, range(90, 700, 140)))
+CORNER = "A60 60 0 0 1"
+WEST = f"H90{CORNER} 30 {BOTTOM - 60}V{TOP + 60}{CORNER} 90 {TOP}"
+LOOP = f"M300 {TOP}H650{CORNER} 710 {TOP + 60}V{BOTTOM - 60}{CORNER} 650 {BOTTOM}{WEST}Z"
+# A simulator that stands in for sensing: the route turns off before that stop.
+SHORTCUT = f"H200A40 40 0 0 1 160 {BOTTOM - 40}V{TOP + 40}A40 40 0 0 1 200 {TOP}"
+# A recording plays into the stack once: no loop.
+REPLAY = f"M230 {BOTTOM}{WEST}H230"
+# The Safety Island gives the control command in place of control's own follower.
+SIDING = f"H370C415 {TOP} 400 {TOP + 50} 440 {TOP + 50}S465 {TOP} 510 {TOP}"
 
 
 def deployment(name: str, theme: str) -> str:
@@ -231,60 +209,89 @@ def deployment(name: str, theme: str) -> str:
     unknown = on - set(PIPELINE) - set(AROUND)
     if unknown:
         raise SystemExit(f"{name}: no place in the diagram for {sorted(unknown)}")
-    title = name.replace("-", " ").title().replace("Carla", "CARLA")
     around = [box for box in AROUND if box in on]
     svg = Svg(
         theme,
-        400,
-        f"What {title} runs",
+        740,
+        350,
+        f"What {title(name)} runs",
         f"openadkit run {name} starts {', '.join([box for box in PIPELINE if box in on] + around)}, "
         "which talk over ROS 2.",
     )
-    c = svg.c
-    svg.frame(376, f"openadkit run {name}")
+    svg.scan(370, 174)
+    route = REPLAY if "rosbag" in on else LOOP
+    if "sensing-perception" not in on:
+        route = route.replace(WEST, SHORTCUT)
+    if "Safety Island" in on:
+        route = route.replace("H650", SIDING + "H650", 1)
+    svg.line(LOOP, "road", 24)
+    svg.line(route, "road", 24)
+    svg.line(route, "route", 5)
 
-    svg.caption(108, "Autoware")
-    top = svg.pipeline(122, on)
-    svg.add(
-        f'<rect x="{LEFT}" y="202" width="{RIGHT - LEFT}" height="28" rx="8" fill="{c["band"]}" '
-        f'stroke="{c["line"]}" stroke-width="1.5"/>'
-    )
-    svg.text(500, 220.5, "ROS 2", size=13, weight=600, fill=c["muted"], spacing=0.6)
-    svg.caption(287, "Simulation and tools")
-    bottom = svg.row(254, around)
-    taps = [(x, 178) for box, x in top.items() if box in on] + [(x, 230) for x in bottom.values()]
-    for x, y in taps:
-        svg.add(f'<line x1="{x:g}" y1="{y}" x2="{x:g}" y2="{y + 24}" stroke="{c["line"]}" stroke-width="1.5"/>')
+    for label, x in STOPS.items():
+        svg.stop(x, TOP, label in on)
+        # A long name breaks after its hyphen.
+        lines = label.replace("-", "-\n").split("\n")
+        for row, line in enumerate(reversed(lines)):
+            svg.text(x, TOP - 26 - row * 18, line, font=MONO, weight=500, fill="text" if label in on else "off")
+    if "Safety Island" in on:
+        svg.stop(440, TOP + 50)
+        svg.text(456, TOP + 82, "Safety Island", weight=500)
+    drivers = [box for box in around if box not in ("Safety Island", "visualizer")]
+    for label, x in zip(drivers, [230] if "rosbag" in on else [370] if len(drivers) == 1 else [470, 270], strict=True):
+        svg.stop(x, BOTTOM)
+        svg.text(x, BOTTOM + 34, label, font=MONO if label in IMAGES else SANS, weight=500)
 
-    svg.add(f'<rect x="330" y="337" width="14" height="14" rx="4" fill="{c["fill"]}" stroke="{c["accent"]}" stroke-width="1.5"/>')
-    svg.text(352, 348.5, "runs in this deployment", size=13, fill=c["muted"], anchor="start")
-    svg.add(
-        f'<rect x="530" y="337" width="14" height="14" rx="4" fill="none" stroke="{c["line"]}" '
-        'stroke-width="1.5" stroke-dasharray="3 3"/>'
-    )
-    svg.text(552, 348.5, "not in this deployment", size=13, fill=c["muted"], anchor="start")
+    if "visualizer" in on:
+        svg.add(
+            f'<rect x="350" y="144" width="40" height="28" rx="4" fill="{svg.c["ground"]}" '
+            f'stroke="{svg.c["text"]}" stroke-width="2"/><path d="M363 170L368 152H372L377 170Z" fill="{svg.c["route"]}"/>'
+        )
+        svg.text(370, 196, "visualizer", font=MONO, weight=500)
+        svg.text(370, 216, "RViz in your browser", size=13, fill="muted")
+
+    svg.stop(205, 336)
+    svg.text(222, 341, "runs in this deployment", size=13, fill="muted", anchor="start")
+    svg.stop(400, 336, on=False)
+    svg.text(415, 341, "not in this deployment", size=13, fill="muted", anchor="start")
+    svg.vehicle(route, 8 if "rosbag" in on else 16, 80 if "rosbag" in on else 0)
+    return svg.render()
+
+
+def scan() -> str:
+    """The texture alone, for the site's footer: extra.css colours it."""
+    svg = Svg("light", 1000, 180, "Lidar scan", "The rings a lidar leaves on the ground around the vehicle.")
+    svg.scan(500, 180)
     return svg.render()
 
 
 def diagrams() -> dict[str, str]:
-    files = {}
-    names = sorted(path.parent.name for path in (ROOT / "deployments").glob("*/deployment.json"))
+    files = {"scan.svg": scan()}
+    changed = {path.parent.name for path in (ROOT / "deployments").glob("*/deployment.json")} ^ set(DEPLOYMENTS)
+    if changed:
+        raise SystemExit(f"DEPLOYMENTS in docs/diagrams.py and deployments/ differ: {', '.join(sorted(changed))}")
     for theme in THEMES:
         files[f"readme-hero-{theme}.svg"] = overview(theme)
-        for name in names:
+        for name in DEPLOYMENTS:
             files[f"deployment-{name}-{theme}.svg"] = deployment(name, theme)
     return files
 
 
 def main() -> int:
-    stale = []
-    for name, content in diagrams().items():
+    files = diagrams()
+    check = "--check" in sys.argv[1:]
+    # A deployment that is gone leaves its diagrams behind.
+    stale = [path.name for path in OUT.glob("deployment-*.svg") if path.name not in files]
+    if not check:
+        for name in stale:
+            (OUT / name).unlink()
+        stale = []
+    for name, content in files.items():
         path = OUT / name
-        if "--check" in sys.argv[1:]:
-            if not path.is_file() or path.read_text(encoding="utf-8") != content:
-                stale.append(name)
-        else:
+        if not check:
             path.write_text(content, encoding="utf-8")
+        elif not path.is_file() or path.read_text(encoding="utf-8") != content:
+            stale.append(name)
     if stale:
         print(f"stale diagrams, run python3 docs/diagrams.py: {', '.join(stale)}", file=sys.stderr)
     return 1 if stale else 0

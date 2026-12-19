@@ -38,11 +38,11 @@ on:
       - '.markdownlint.yaml'
       - '.markdownlintignore'
       - '.yamllint.yaml'
-      - 'mkdocs.yaml'
+      - 'zensical.toml'
+      - 'docs/diagrams.py'
       - 'docs/macros.py'
       - 'docs/requirements.txt'
       - 'docs/assets/**'
-      - 'docs/overrides/**'
       - 'docs/**/*.yaml'
       - 'docs/**/*.yml'
       - '.github/workflows/lint.yaml'
@@ -89,7 +89,6 @@ jobs:
             .github/dependabot.yaml \
             deployments/ \
             platforms/ \
-            mkdocs.yaml \
             docs/
 
       - name: Run ruff
@@ -198,11 +197,9 @@ jobs:
           exit "${fail}"
 
       - name: Build the docs site
-        env:
-          NO_MKDOCS_2_WARNING: 1
         run: |
           pip install -r docs/requirements.txt
-          mkdocs build
+          zensical build
           test -f site/index.html
 
       - name: Check the docs-site links in READMEs against the built site

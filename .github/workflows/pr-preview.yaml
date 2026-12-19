@@ -7,7 +7,7 @@ on:
       - reopened
       - synchronize
     paths:
-      - mkdocs.yaml
+      - zensical.toml
       - openadkit
       - openadkit.json
       - "cli/**"
@@ -19,7 +19,6 @@ on:
       - "**/*.png"
       - "**/*.jpg"
       - "docs/assets/**"
-      - "docs/overrides/**"
       - ".github/actions/build-docs/**"
       - ".github/workflows/pr-preview.yaml"
 

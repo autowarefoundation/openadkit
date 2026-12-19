@@ -17,7 +17,7 @@
       
       
       
-        <link rel="prev" href="../cli/">
+        <link rel="prev" href="../configuration/">
       
       
         <link rel="next" href="../../deployments/">
@@ -366,7 +366,34 @@
   <span class="md-ellipsis">
     
   
-  CLI & Maintenance
+  Commands
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings and Data
 
     
   </span>
@@ -447,28 +474,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#a-deployment-fails-to-start" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        A Deployment Fails to Start
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#a-service-is-unhealthy" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        A Service Is Unhealthy
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#docker" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -502,6 +507,56 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#the-gpu-is-not-found" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The GPU is not found
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#services" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Services
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Services">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-service-is-unhealthy" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A service is unhealthy
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#autoware-is-too-slow-for-the-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Autoware is too slow for the host
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -520,10 +575,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#missing-or-incomplete-maps-rosbags-or-models" class="md-nav__link">
+  <a href="#missing-or-incomplete" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Missing or incomplete maps, rosbags, or models
+        Missing or incomplete
       </span>
     </span>
   </a>
@@ -536,61 +591,22 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#gpu" class="md-nav__link">
+  <a href="#visualizer" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        GPU
+        Visualizer
       </span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="GPU">
+    <nav class="md-nav" aria-label="Visualizer">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#nvidia-container-toolkit-not-detected" class="md-nav__link">
+  <a href="#the-page-stays-blank" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        NVIDIA Container Toolkit not detected
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#perception-is-slow" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Perception is slow
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#visualizer-and-network" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Visualizer and Network
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Visualizer and Network">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#blank-visualizer" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Blank visualizer
+        The page stays blank
       </span>
     </span>
   </a>
@@ -609,32 +625,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#port-6080-already-in-use" class="md-nav__link">
+  <a href="#port-6080-is-in-use" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Port 6080 already in use
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#point-clouds-arrive-at-a-lower-rate-than-they-are-published" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Point clouds arrive at a lower rate than they are published
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#ros-2-nodes-on-another-machine-cannot-see-the-stack" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        ROS 2 nodes on another machine cannot see the stack
+        Port 6080 is in use
       </span>
     </span>
   </a>
@@ -647,10 +641,49 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#getting-help" class="md-nav__link">
+  <a href="#network" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Getting Help
+        Network
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Network">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ros-2-nodes-on-another-machine-see-nothing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        ROS 2 nodes on another machine see nothing
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#point-clouds-arrive-slowly" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Point clouds arrive slowly
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#still-stuck" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Still Stuck?
       </span>
     </span>
   </a>
@@ -914,33 +947,6 @@
 
                 
               
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../deployments/components/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Components
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
             </ul>
           </nav>
         
@@ -1015,33 +1021,6 @@
     
   
   Create a Kit
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../kits/develop-and-debug/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Develop and Debug
 
     
   </span>
@@ -1200,47 +1179,26 @@
   
   
   
-    
-    
-    
-    
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
+    <li class="md-nav__item">
+      <a href="../../deployments/components/" class="md-nav__link">
         
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_1" >
-        
-          
-          <label class="md-nav__link" for="__nav_4_1" id="__nav_4_1_label" tabindex="0">
-            
   
   
   <span class="md-ellipsis">
     
   
-  Platforms
+  Components
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_1_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_4_1">
-              <span class="md-nav__icon md-icon"></span>
-              
+      </a>
+    </li>
   
-  Platforms
 
-            </label>
-            <ul class="md-nav__list" data-md-scrollfix>
+                
               
                 
                   
@@ -1256,7 +1214,7 @@
   <span class="md-ellipsis">
     
   
-  Supported Platforms
+  Platforms
 
     
   </span>
@@ -1296,63 +1254,6 @@
 
                 
               
-            </ul>
-          </nav>
-        
-      
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    
-    
-    
-    
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2" >
-        
-          
-          <label class="md-nav__link" for="__nav_4_2" id="__nav_4_2_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Releases
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_2_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_4_2">
-              <span class="md-nav__icon md-icon"></span>
-              
-  
-  Releases
-
-            </label>
-            <ul class="md-nav__list" data-md-scrollfix>
-              
                 
                   
   
@@ -1367,34 +1268,7 @@
   <span class="md-ellipsis">
     
   
-  Release Overview
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../releases/container-images/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Container Images
+  Releases
 
     
   </span>
@@ -1448,7 +1322,7 @@
   <span class="md-ellipsis">
     
   
-  Evidence Policy
+  Evidence
 
     
   </span>
@@ -1488,63 +1362,6 @@
 
                 
               
-            </ul>
-          </nav>
-        
-      
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    
-    
-    
-    
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3" >
-        
-          
-          <label class="md-nav__link" for="__nav_4_3" id="__nav_4_3_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Development
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_3_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_4_3">
-              <span class="md-nav__icon md-icon"></span>
-              
-  
-  Development
-
-            </label>
-            <ul class="md-nav__list" data-md-scrollfix>
-              
                 
                   
   
@@ -1560,69 +1377,6 @@
     
   
   Build from Source
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../development/release-process/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Release Process
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-            </ul>
-          </nav>
-        
-      
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../glossary/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Glossary
 
     
   </span>
@@ -1686,28 +1440,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#a-deployment-fails-to-start" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        A Deployment Fails to Start
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#a-service-is-unhealthy" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        A Service Is Unhealthy
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#docker" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1741,6 +1473,56 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#the-gpu-is-not-found" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The GPU is not found
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#services" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Services
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Services">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-service-is-unhealthy" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A service is unhealthy
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#autoware-is-too-slow-for-the-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Autoware is too slow for the host
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1759,10 +1541,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#missing-or-incomplete-maps-rosbags-or-models" class="md-nav__link">
+  <a href="#missing-or-incomplete" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Missing or incomplete maps, rosbags, or models
+        Missing or incomplete
       </span>
     </span>
   </a>
@@ -1775,61 +1557,22 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#gpu" class="md-nav__link">
+  <a href="#visualizer" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        GPU
+        Visualizer
       </span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="GPU">
+    <nav class="md-nav" aria-label="Visualizer">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#nvidia-container-toolkit-not-detected" class="md-nav__link">
+  <a href="#the-page-stays-blank" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        NVIDIA Container Toolkit not detected
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#perception-is-slow" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Perception is slow
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#visualizer-and-network" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Visualizer and Network
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Visualizer and Network">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#blank-visualizer" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Blank visualizer
+        The page stays blank
       </span>
     </span>
   </a>
@@ -1848,32 +1591,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#port-6080-already-in-use" class="md-nav__link">
+  <a href="#port-6080-is-in-use" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Port 6080 already in use
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#point-clouds-arrive-at-a-lower-rate-than-they-are-published" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Point clouds arrive at a lower rate than they are published
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#ros-2-nodes-on-another-machine-cannot-see-the-stack" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        ROS 2 nodes on another machine cannot see the stack
+        Port 6080 is in use
       </span>
     </span>
   </a>
@@ -1886,10 +1607,49 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#getting-help" class="md-nav__link">
+  <a href="#network" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Getting Help
+        Network
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Network">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ros-2-nodes-on-another-machine-see-nothing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        ROS 2 nodes on another machine see nothing
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#point-clouds-arrive-slowly" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Point clouds arrive slowly
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#still-stuck" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Still Stuck?
       </span>
     </span>
   </a>
@@ -1925,110 +1685,87 @@
 
 
 <h1 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h1>
-<p>Commands are shown as the release installer installs them. From a source
-checkout, call its launcher by path: <code>./openadkit</code> in the checkout, or
-<code>&lt;checkout&gt;/openadkit</code> in a kit.</p>
-<h2 id="a-deployment-fails-to-start">A Deployment Fails to Start<a class="headerlink" href="#a-deployment-fails-to-start" title="Permanent link">&para;</a></h2>
-<ol>
-<li>Check that Docker is running: <code>docker info</code>.</li>
-<li>Check the configuration and the data: <code>openadkit validate &lt;deployment&gt; --data</code>.</li>
-<li>See which services are up: <code>openadkit status</code>.</li>
-<li>Read the logs: <code>openadkit logs --follow</code>.</li>
-</ol>
-<p>If <code>run</code> fails after the containers are created, they stay so you can read
-their logs, running or not; <code>openadkit status</code> lists them. Remove them with
-<code>openadkit stop</code>, which another deployment needs before it can start.</p>
-<h2 id="a-service-is-unhealthy">A Service Is Unhealthy<a class="headerlink" href="#a-service-is-unhealthy" title="Permanent link">&para;</a></h2>
-<p><code>openadkit status</code> lists a service as <code>unhealthy</code> and names the process that
-died, for example <code>multi_object_tracker_node-4 died with exit code -9</code>.</p>
-<p><code>ros2 launch</code> keeps running when one of its nodes dies, so the container stays
-up and the service's other nodes keep working. Nothing restarts the service: on
-a vehicle, one failed node must not take its whole service down mid-drive.</p>
-<ol>
-<li>Read why the node died: <code>openadkit logs &lt;service&gt;</code>.</li>
-<li>Start the service again: <code>openadkit restart &lt;service&gt;</code>.</li>
-</ol>
-<ul>
-<li>When the process is a component container, such as
-  <code>component_container_mt-1</code>, one of the nodes it hosts crashed it. The logs
-  name that node.</li>
-<li>A service whose launch file starts one process ends with it: <code>status</code> then
-  shows the service as exited, and <code>openadkit restart &lt;service&gt;</code> starts it
-  again.</li>
-<li><code>run</code> and <code>restart</code> fail when a node dies while the deployment starts, and
-  name the service. A map loader that dies there usually
-  cannot find a file: check <code>MAP_PATH</code> and the file names in
-  <code>LANELET2_MAP_FILE</code> and <code>POINTCLOUD_MAP_FILE</code>.</li>
-<li>The <code>api</code> service reports a dead node within three minutes, the others within
-  ten seconds: its check also covers Autoware's readiness and runs less often.</li>
-<li>A component that fails to load into a running container is not a process that
-  died, and does not show here. It shows in the logs.</li>
-</ul>
+<p>Start with these three. They name most problems, and the command that fixes
+them:</p>
+<div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>status<span class="w">                         </span><span class="c1"># what runs, and what is wrong</span>
+openadkit<span class="w"> </span>logs<span class="w"> </span>&lt;service&gt;<span class="w">                 </span><span class="c1"># what it printed</span>
+openadkit<span class="w"> </span>validate<span class="w"> </span>&lt;deployment&gt;<span class="w"> </span>--data<span class="w">   </span><span class="c1"># configuration and downloads</span>
+</code></pre></div>
+<p>A start that fails leaves its containers, so you can read their logs. <code>openadkit
+stop</code> removes them.</p>
 <h2 id="docker">Docker<a class="headerlink" href="#docker" title="Permanent link">&para;</a></h2>
 <h3 id="permission-denied">Permission denied<a class="headerlink" href="#permission-denied" title="Permanent link">&para;</a></h3>
-<p>Your user must be in the <code>docker</code> group. Log out and back in after
-<code>openadkit setup</code>, or run <code>newgrp docker</code>. Do not run <code>openadkit</code> with <code>sudo</code>.</p>
+<p>Your user is not in the <code>docker</code> group yet. Run <code>newgrp docker</code>, or log out and
+back in after <code>openadkit setup</code>. Do not run <code>openadkit</code> with <code>sudo</code>.</p>
 <h3 id="docker-compose-is-too-old">Docker Compose is too old<a class="headerlink" href="#docker-compose-is-too-old" title="Permanent link">&para;</a></h3>
-<p><code>openadkit setup</code> stops when Docker is installed but Docker Compose 5.0 or
-newer is missing. Install Docker's <code>docker-compose-plugin</code>
-(<a href="https://docs.docker.com/compose/install/linux/">instructions</a>) and rerun
-setup. Ubuntu's own <code>docker-compose-v2</code> package is too old.</p>
-<h2 id="data">Data<a class="headerlink" href="#data" title="Permanent link">&para;</a></h2>
-<h3 id="missing-or-incomplete-maps-rosbags-or-models">Missing or incomplete maps, rosbags, or models<a class="headerlink" href="#missing-or-incomplete-maps-rosbags-or-models" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>validate<span class="w"> </span>&lt;deployment&gt;<span class="w"> </span>--data
-openadkit<span class="w"> </span>fetch<span class="w"> </span>&lt;deployment&gt;<span class="w">            </span><span class="c1"># missing or outdated data</span>
-openadkit<span class="w"> </span>fetch<span class="w"> </span>&lt;deployment&gt;<span class="w"> </span>--force<span class="w">    </span><span class="c1"># incomplete data</span>
+<p>Open AD Kit needs Docker Compose 5.0 or newer, and Ubuntu's <code>docker-compose-v2</code>
+package is older. Install Docker's
+<a href="https://docs.docker.com/compose/install/linux/"><code>docker-compose-plugin</code></a>, then
+run <code>openadkit setup</code> again.</p>
+<h3 id="the-gpu-is-not-found">The GPU is not found<a class="headerlink" href="#the-gpu-is-not-found" title="Permanent link">&para;</a></h3>
+<p>Check that <code>nvidia-smi</code> works on the host; if not, install the NVIDIA driver.
+Then run <code>openadkit setup --gpu</code>.</p>
+<h2 id="services">Services<a class="headerlink" href="#services" title="Permanent link">&para;</a></h2>
+<h3 id="a-service-is-unhealthy">A service is unhealthy<a class="headerlink" href="#a-service-is-unhealthy" title="Permanent link">&para;</a></h3>
+<p>Usually one of its nodes died, and <code>openadkit status</code> names it, for example
+<code>multi_object_tracker_node-4 died with exit code -9</code>. The service's other nodes
+keep running, and nothing restarts the service by itself.</p>
+<div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>logs<span class="w"> </span>&lt;service&gt;
+openadkit<span class="w"> </span>restart<span class="w"> </span>&lt;service&gt;
 </code></pre></div>
-<p>Add <code>--gpu</code> to <code>validate</code> to include the data of a GPU mode, such as Logging
-Simulation's CenterPoint models. See <a href="../cli/#downloaded-data">Downloaded Data</a>.</p>
-<h2 id="gpu">GPU<a class="headerlink" href="#gpu" title="Permanent link">&para;</a></h2>
-<h3 id="nvidia-container-toolkit-not-detected">NVIDIA Container Toolkit not detected<a class="headerlink" href="#nvidia-container-toolkit-not-detected" title="Permanent link">&para;</a></h3>
 <ul>
-<li>Install it with <code>openadkit setup --gpu</code>.</li>
-<li>Check the GPU: <code>nvidia-smi</code> and <code>nvidia-ctk --version</code>.</li>
-<li>Restart Docker: <code>sudo systemctl restart docker</code>.</li>
+<li>If the name is a container such as <code>component_container_mt-1</code>, the logs name
+  the node in it that crashed.</li>
+<li>If <code>api</code> says <code>not ready</code>, Autoware is not up yet: look for another service
+  that is unhealthy or stopped.</li>
+<li>If the map service fails at the start, check <code>MAP_PATH</code>, <code>LANELET2_MAP_FILE</code>
+  and <code>POINTCLOUD_MAP_FILE</code>.</li>
+<li>A component that fails to load does not make its service unhealthy: look for
+  it in the logs.</li>
 </ul>
-<h3 id="perception-is-slow">Perception is slow<a class="headerlink" href="#perception-is-slow" title="Permanent link">&para;</a></h3>
-<p>The default perception image runs on CPU. For CUDA perception, run Logging
-Simulation with <code>--gpu</code> on an amd64 host with an NVIDIA GPU. The CUDA image does
-not fall back to CPU.</p>
-<h2 id="visualizer-and-network">Visualizer and Network<a class="headerlink" href="#visualizer-and-network" title="Permanent link">&para;</a></h2>
-<h3 id="blank-visualizer">Blank visualizer<a class="headerlink" href="#blank-visualizer" title="Permanent link">&para;</a></h3>
-<p>Wait 10 to 30 seconds after <code>run</code>, then reload the page. If it stays blank,
-check <code>openadkit logs --follow</code>.</p>
-<h3 id="novnc-says-failed-to-connect">noVNC says "failed to connect"<a class="headerlink" href="#novnc-says-failed-to-connect" title="Permanent link">&para;</a></h3>
-<p>Open the page over <code>http://</code>. The visualizer serves plain HTTP unless you give
-it a certificate (<code>NOVNC_CERT</code>, <code>NOVNC_KEY</code>); with one, open it over
-<code>https://</code>.</p>
-<h3 id="port-6080-already-in-use">Port 6080 already in use<a class="headerlink" href="#port-6080-already-in-use" title="Permanent link">&para;</a></h3>
-<p>Port 6080 serves the visualizer. Stop the service that holds the port. The
-deployments use host networking, so a <code>ports:</code> mapping in <code>compose.yaml</code>
-has no effect.</p>
-<h3 id="point-clouds-arrive-at-a-lower-rate-than-they-are-published">Point clouds arrive at a lower rate than they are published<a class="headerlink" href="#point-clouds-arrive-at-a-lower-rate-than-they-are-published" title="Permanent link">&para;</a></h3>
-<p>Large messages need large UDP buffers between the containers.
-<code>deployments/shared/cyclonedds.xml</code> requests them, and <code>openadkit setup</code> raises
-the kernel limits that cap them (<code>/etc/sysctl.d/99-openadkit-dds.conf</code>). Check
-the limit and whether the kernel drops packets:</p>
-<div class="highlight"><pre><span></span><code>sysctl<span class="w"> </span>net.core.rmem_max<span class="w">      </span><span class="c1"># 2147483647 after setup</span>
-nstat<span class="w"> </span>-az<span class="w"> </span>UdpRcvbufErrors<span class="w">     </span><span class="c1"># a growing count means drops</span>
+<h3 id="autoware-is-too-slow-for-the-host">Autoware is too slow for the host<a class="headerlink" href="#autoware-is-too-slow-for-the-host" title="Permanent link">&para;</a></h3>
+<p>Compare the host with the
+<a href="../../platforms/#host-requirements">requirements</a>. To save CPU, run with
+<code>--no-visualizer</code>. Scenario Simulation can also <a href="../../deployments/scenario-simulation/#settings">run slower than real
+time</a>.</p>
+<p>In Logging Simulation, <code>--gpu</code> moves object detection to an NVIDIA GPU.</p>
+<h2 id="data">Data<a class="headerlink" href="#data" title="Permanent link">&para;</a></h2>
+<h3 id="missing-or-incomplete">Missing or incomplete<a class="headerlink" href="#missing-or-incomplete" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>fetch<span class="w"> </span>&lt;deployment&gt;<span class="w">            </span><span class="c1"># missing</span>
+openadkit<span class="w"> </span>fetch<span class="w"> </span>&lt;deployment&gt;<span class="w"> </span>--force<span class="w">    </span><span class="c1"># incomplete</span>
 </code></pre></div>
-<h3 id="ros-2-nodes-on-another-machine-cannot-see-the-stack">ROS 2 nodes on another machine cannot see the stack<a class="headerlink" href="#ros-2-nodes-on-another-machine-cannot-see-the-stack" title="Permanent link">&para;</a></h3>
-<p>DDS stays on loopback by default. To reach other hosts, set
-<code>CYCLONEDDS_NETWORK_INTERFACE</code> to the exact LAN or VPN interface name in your
-<a href="../cli/#settings">host settings file</a>
-(<code>~/.config/openadkit/&lt;deployment&gt;.env</code>):</p>
+<h2 id="visualizer">Visualizer<a class="headerlink" href="#visualizer" title="Permanent link">&para;</a></h2>
+<h3 id="the-page-stays-blank">The page stays blank<a class="headerlink" href="#the-page-stays-blank" title="Permanent link">&para;</a></h3>
+<p>Wait 30 seconds after <code>run</code> and reload. Then read <code>openadkit logs visualizer</code>.</p>
+<h3 id="novnc-says-failed-to-connect">noVNC says "failed to connect"<a class="headerlink" href="#novnc-says-failed-to-connect" title="Permanent link">&para;</a></h3>
+<p>Open the page with <code>http://</code>, not <code>https://</code>, unless you set a
+<a href="../configuration/#visualizer">certificate</a>.</p>
+<h3 id="port-6080-is-in-use">Port 6080 is in use<a class="headerlink" href="#port-6080-is-in-use" title="Permanent link">&para;</a></h3>
+<p>Stop the program that uses it. The deployments use the host's network, so a
+<code>ports:</code> mapping in a Compose file has no effect.</p>
+<h2 id="network">Network<a class="headerlink" href="#network" title="Permanent link">&para;</a></h2>
+<h3 id="ros-2-nodes-on-another-machine-see-nothing">ROS 2 nodes on another machine see nothing<a class="headerlink" href="#ros-2-nodes-on-another-machine-see-nothing" title="Permanent link">&para;</a></h3>
+<p>ROS 2 traffic stays on the host by default. To open it, name the host's network
+interface in the <a href="../configuration/#settings">settings</a>:</p>
 <div class="highlight"><pre><span></span><code><span class="nv">CYCLONEDDS_NETWORK_INTERFACE</span><span class="o">=</span>eth0
 </code></pre></div>
-<p>The other host's nodes also need the stack's ROS domain, <code>ROS_DOMAIN_ID=1</code>,
-and Cyclone DDS (<code>RMW_IMPLEMENTATION=rmw_cyclonedds_cpp</code>). This applies to single-host runs; a
-split-host role always keeps DDS on loopback and reaches the other host through
-its Zenoh bridge. <code>ROS_DOMAIN_ID</code> separates traffic but provides no
-authentication or encryption.</p>
-<h2 id="getting-help">Getting Help<a class="headerlink" href="#getting-help" title="Permanent link">&para;</a></h2>
-<ul>
-<li><a href="https://github.com/autowarefoundation/openadkit/issues">GitHub Issues</a></li>
-<li><a href="https://discord.gg/Q94UsPvReQ">Autoware Foundation Discord</a></li>
-</ul>
+<p>The nodes on the other machine need the same middleware and domain:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">RMW_IMPLEMENTATION</span><span class="o">=</span>rmw_cyclonedds_cpp
+<span class="nb">export</span><span class="w"> </span><span class="nv">ROS_DOMAIN_ID</span><span class="o">=</span><span class="m">1</span>
+</code></pre></div>
+<p>The traffic has no authentication or encryption, so use a network you trust. A
+<a href="../../deployments/split-host/">split-host</a> deployment ignores this setting: its
+bridge connects the hosts.</p>
+<h3 id="point-clouds-arrive-slowly">Point clouds arrive slowly<a class="headerlink" href="#point-clouds-arrive-slowly" title="Permanent link">&para;</a></h3>
+<p>Large messages need large UDP buffers. <code>openadkit setup</code> raises the kernel's
+limits; check them, and whether packets are lost:</p>
+<div class="highlight"><pre><span></span><code>sysctl<span class="w"> </span>net.core.rmem_max<span class="w">     </span><span class="c1"># 2147483647 after setup</span>
+nstat<span class="w"> </span>-az<span class="w"> </span>UdpRcvbufErrors<span class="w">    </span><span class="c1"># a growing count means losses</span>
+</code></pre></div>
+<h2 id="still-stuck">Still Stuck?<a class="headerlink" href="#still-stuck" title="Permanent link">&para;</a></h2>
+<p>Ask on the <a href="https://discord.gg/Q94UsPvReQ">Autoware Discord</a>, or open a <a href="https://github.com/autowarefoundation/openadkit/issues">GitHub
+issue</a> with the output
+of <code>openadkit version --json</code> and the logs.</p>
 
 
 
@@ -2066,7 +1803,7 @@ authentication or encryption.</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../cli/" class="md-footer__link md-footer__link--prev" aria-label="Previous: CLI &amp; Maintenance">
+          <a href="../configuration/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Settings and Data">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -2076,7 +1813,7 @@ authentication or encryption.</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                CLI & Maintenance
+                Settings and Data
               </div>
             </div>
           </a>
@@ -2134,7 +1871,9 @@ authentication or encryption.</p>
       
         
         
-      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.edit","content.code.copy","navigation.footer","navigation.instant","navigation.sections","navigation.top","search.highlight","toc.follow"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+          
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.edit","content.code.copy","navigation.footer","navigation.instant","navigation.sections","navigation.top","search.highlight","toc.follow"],"redirect":"../../redirect.json","search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
     
     
       <script src="../../assets/javascripts/bundle.40ef154a.min.js"></script>

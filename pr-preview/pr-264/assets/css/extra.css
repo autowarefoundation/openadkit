@@ -42,6 +42,11 @@
   white-space: nowrap;
 }
 
+/* Three cards share a row. */
+.md-typeset .grid.cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
 /* A card is one link. */
 .md-typeset .grid.cards li {
   position: relative;

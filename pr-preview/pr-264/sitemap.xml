@@ -31,25 +31,19 @@
         <loc>https://autowarefoundation.github.io/openadkit/development/build-from-source/</loc>
       </url>
       <url>
-        <loc>https://autowarefoundation.github.io/openadkit/development/release-process/</loc>
-      </url>
-      <url>
         <loc>https://autowarefoundation.github.io/openadkit/getting-started/</loc>
       </url>
       <url>
         <loc>https://autowarefoundation.github.io/openadkit/getting-started/cli/</loc>
       </url>
       <url>
+        <loc>https://autowarefoundation.github.io/openadkit/getting-started/configuration/</loc>
+      </url>
+      <url>
         <loc>https://autowarefoundation.github.io/openadkit/getting-started/troubleshooting/</loc>
       </url>
       <url>
-        <loc>https://autowarefoundation.github.io/openadkit/glossary/</loc>
-      </url>
-      <url>
         <loc>https://autowarefoundation.github.io/openadkit/kits/create-a-kit/</loc>
-      </url>
-      <url>
-        <loc>https://autowarefoundation.github.io/openadkit/kits/develop-and-debug/</loc>
       </url>
       <url>
         <loc>https://autowarefoundation.github.io/openadkit/kits/kit-guide/</loc>
@@ -71,9 +65,6 @@
       </url>
       <url>
         <loc>https://autowarefoundation.github.io/openadkit/releases/compatibility/</loc>
-      </url>
-      <url>
-        <loc>https://autowarefoundation.github.io/openadkit/releases/container-images/</loc>
       </url>
       <url>
         <loc>https://autowarefoundation.github.io/openadkit/releases/evidence/</loc>

@@ -108,6 +108,5 @@ sane_lists = {}
 toc = { permalink = true, toc_depth = 3, title = "On this page" }
 pymdownx.details = {}
 pymdownx.emoji = { emoji_index = "zensical.extensions.emoji.twemoji", emoji_generator = "zensical.extensions.emoji.to_svg" }
-pymdownx.highlight = {}
 pymdownx.snippets = { base_path = ["docs"], check_paths = true }
 pymdownx.superfences = { custom_fences = [{ name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" }] }

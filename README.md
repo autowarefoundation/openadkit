@@ -31,7 +31,7 @@
   </picture>
 </p>
 
-[Autoware](https://github.com/autowarefoundation/autoware) provides the autonomy stack; Open AD Kit makes it deployable. It packages the stack into focused container images and ready-to-run deployments, with [Autoware Safety Island](https://autowarefoundation.github.io/autoware-safety-island/) alongside, and one CLI runs them the same way on every host.
+[Autoware](https://github.com/autowarefoundation/autoware) provides the autonomy stack; Open AD Kit makes it deployable. It packages the stack into focused container images and ready-to-run deployments, with [Autoware Safety Island](https://autowarefoundation.github.io/autoware-safety-island/) alongside, and one CLI to run them.
 
 ## Quickstart
 
@@ -57,7 +57,7 @@ Open the address that `run` prints (password: `openadkit`). In RViz, set an init
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/images/readme-hero-dark.svg">
-  <img src="docs/assets/images/readme-hero-light.svg" width="100%" alt="Open AD Kit packages Autoware into component images, combines them into ready-to-run deployments with your kit on top, and one command runs them on Ubuntu, on two hosts or on in-vehicle Linux.">
+  <img src="docs/assets/images/readme-hero-light.svg" width="100%" alt="Open AD Kit packages Autoware into component images, combines them into ready-to-run deployments with your kit on top, and runs the same images on Ubuntu, on two hosts or on in-vehicle Linux.">
 </picture>
 
 ## Deployments

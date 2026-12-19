@@ -47,12 +47,12 @@ the pin and adapts the deployments to it.
 Run these before pushing. They cover most of what `.github/workflows/lint.yaml` runs; CI also validates every deployment cell from `validation_matrix.py` and checks the Bake file.
 
 Install the Python tools in a virtual environment, since Ubuntu 24.04's own
-Python refuses `pip install` (on Ubuntu, `sudo apt install python3-venv` first). The
-docs build needs Python 3.11 or newer:
+Python refuses `pip install` (on Ubuntu, `sudo apt install python3-venv` first):
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
-pip install yamllint pytest ruff mypy -r docs/requirements.txt
+pip install yamllint pytest ruff mypy
+pip install -r docs/requirements.txt   # the docs build; needs Python 3.11 or newer
 ```
 
 ```bash
@@ -112,8 +112,8 @@ a route that runs from blue to green.
 - The wordmark is `docs/assets/images/wordmark-light.svg`, and `-dark.svg`
 - Type is Plus Jakarta Sans, with JetBrains Mono for code and image names
 - The site's colours are in `docs/assets/css/extra.css`. `docs/diagrams.py`
-  holds the diagrams' and draws them from the Compose files: run it after you
-  change a deployment
+  holds the diagrams' and draws the deployments from their Compose files: run it
+  after you change one
 
 ## Test Scope
 

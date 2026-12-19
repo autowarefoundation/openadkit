@@ -53,8 +53,8 @@ to the next.
 
 ## How It Fits Together
 
-![Open AD Kit: component images, deployments with your kit on top, and the hosts one command runs them on](assets/images/readme-hero-light.svg#only-light)
-![Open AD Kit: component images, deployments with your kit on top, and the hosts one command runs them on](assets/images/readme-hero-dark.svg#only-dark)
+![Open AD Kit: component images, deployments with your kit on top, and the hosts that run them](assets/images/readme-hero-light.svg#only-light)
+![Open AD Kit: component images, deployments with your kit on top, and the hosts that run them](assets/images/readme-hero-dark.svg#only-dark)
 
 A [release](releases/index.md) ships the CLI, the pinned component images and a
 catalog of ready-to-run [deployments](deployments/index.md). A

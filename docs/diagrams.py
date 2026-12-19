@@ -40,6 +40,10 @@ THEMES = {
 
 # The Autoware pipeline, one component image each, in data-flow order.
 PIPELINE = ["sensing-perception", "localization-mapping", "planning", "control", "vehicle-system"]
+# The catalog, in the order the docs introduce it.
+DEPLOYMENTS = [
+    "planning-simulation", "scenario-simulation", "logging-simulation", "carla-simulation", "safety-island-simulation",
+]
 # What runs around the pipeline, in the order drawn. The simulator and the
 # visualizer are component images too; the others a deployment brings.
 AROUND = ["simulator", "Scenario Simulator", "CARLA", "rosbag", "Safety Island", "visualizer"]
@@ -142,6 +146,10 @@ class Svg:
         return "\n".join([*self.parts, "</svg>"]) + "\n"
 
 
+def title(name: str) -> str:
+    return name.replace("-", " ").title().replace("Carla", "CARLA")
+
+
 def overview(theme: str) -> str:
     svg = Svg(
         theme,
@@ -151,29 +159,28 @@ def overview(theme: str) -> str:
         "Open AD Kit packages Autoware into component images: sensing-perception, localization-mapping, "
         "planning, control and vehicle-system, with a simulator and a visualizer. Deployments combine them "
         "into ready-to-run stacks: Planning, Scenario, Logging, CARLA and Safety Island Simulation, and your "
-        "own kit puts your vehicle on top of one. openadkit run starts a deployment on an Ubuntu host with "
-        "Docker Compose, split over two hosts, or on in-vehicle Linux with AutoSD.",
+        "own kit puts your vehicle on top of one. The same images run on an Ubuntu host with Docker Compose, "
+        "split over two hosts, or on in-vehicle Linux with AutoSD.",
     )
     columns = {
         6: ("Component images", "Autoware, one image per function", [*PIPELINE, "simulator", "visualizer"], MONO),
         360: (
             "Deployments", "ready-to-run stacks of those images",
-            ["Planning Simulation", "Scenario Simulation", "Logging Simulation", "CARLA Simulation",
-             "Safety Island Simulation"], SANS,
+            [title(name) for name in DEPLOYMENTS], SANS,
         ),
-        710: ("Hosts", "the same command on each", [], SANS),
+        710: ("Hosts", "the same images on each", [], SANS),
     }
     route = "M14 52H980"
     svg.line(route, "road", 24)
     svg.line(route, "route", 5)
-    svg.text(543, 26, "openadkit run", font=MONO, size=14, fill="accent")
+    svg.text(360, 26, "openadkit run", font=MONO, size=14, fill="accent", anchor="start")
     for x, (name, note, items, font) in columns.items():
         svg.stop(x + 8, 52)
         svg.text(x, 108, name, size=20, weight=600, anchor="start")
         svg.text(x, 131, note, size=14, fill="muted", anchor="start")
         for row, item in enumerate(items):
             svg.text(x, 171 + row * 29, item, font=font, anchor="start")
-    svg.text(360, 316, "+ your kit: your vehicle on top", weight=600, fill="accent", anchor="start")
+    svg.text(360, 171 + len(DEPLOYMENTS) * 29, "+ your kit: your vehicle on top", weight=600, fill="accent", anchor="start")
     hosts = [("Ubuntu", "Docker Compose"), ("Two hosts", "Zenoh, experimental"),
              ("In-vehicle Linux", "AutoSD, experimental")]
     for row, (name, note) in enumerate(hosts):
@@ -202,13 +209,12 @@ def deployment(name: str, theme: str) -> str:
     unknown = on - set(PIPELINE) - set(AROUND)
     if unknown:
         raise SystemExit(f"{name}: no place in the diagram for {sorted(unknown)}")
-    title = name.replace("-", " ").title().replace("Carla", "CARLA")
     around = [box for box in AROUND if box in on]
     svg = Svg(
         theme,
         740,
         350,
-        f"What {title} runs",
+        f"What {title(name)} runs",
         f"openadkit run {name} starts {', '.join([box for box in PIPELINE if box in on] + around)}, "
         "which talk over ROS 2.",
     )
@@ -232,7 +238,7 @@ def deployment(name: str, theme: str) -> str:
         svg.stop(440, TOP + 50)
         svg.text(456, TOP + 82, "Safety Island", weight=500)
     drivers = [box for box in around if box not in ("Safety Island", "visualizer")]
-    for label, x in zip(drivers, [230] if "rosbag" in on else [370] if len(drivers) == 1 else [470, 270]):
+    for label, x in zip(drivers, [230] if "rosbag" in on else [370] if len(drivers) == 1 else [470, 270], strict=True):
         svg.stop(x, BOTTOM)
         svg.text(x, BOTTOM + 34, label, font=MONO if label in IMAGES else SANS, weight=500)
 
@@ -261,23 +267,31 @@ def scan() -> str:
 
 def diagrams() -> dict[str, str]:
     files = {"scan.svg": scan()}
-    names = sorted(path.parent.name for path in (ROOT / "deployments").glob("*/deployment.json"))
+    changed = {path.parent.name for path in (ROOT / "deployments").glob("*/deployment.json")} ^ set(DEPLOYMENTS)
+    if changed:
+        raise SystemExit(f"DEPLOYMENTS in docs/diagrams.py and deployments/ differ: {', '.join(sorted(changed))}")
     for theme in THEMES:
         files[f"readme-hero-{theme}.svg"] = overview(theme)
-        for name in names:
+        for name in DEPLOYMENTS:
             files[f"deployment-{name}-{theme}.svg"] = deployment(name, theme)
     return files
 
 
 def main() -> int:
-    stale = []
-    for name, content in diagrams().items():
+    files = diagrams()
+    check = "--check" in sys.argv[1:]
+    # A deployment that is gone leaves its diagrams behind.
+    stale = [path.name for path in OUT.glob("deployment-*.svg") if path.name not in files]
+    if not check:
+        for name in stale:
+            (OUT / name).unlink()
+        stale = []
+    for name, content in files.items():
         path = OUT / name
-        if "--check" in sys.argv[1:]:
-            if not path.is_file() or path.read_text(encoding="utf-8") != content:
-                stale.append(name)
-        else:
+        if not check:
             path.write_text(content, encoding="utf-8")
+        elif not path.is_file() or path.read_text(encoding="utf-8") != content:
+            stale.append(name)
     if stale:
         print(f"stale diagrams, run python3 docs/diagrams.py: {', '.join(stale)}", file=sys.stderr)
     return 1 if stale else 0

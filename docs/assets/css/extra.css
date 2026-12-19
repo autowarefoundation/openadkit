@@ -3,8 +3,6 @@
    (docs/diagrams.py). */
 :root,
 [data-md-color-scheme="default"] {
-  --md-primary-fg-color: #0b0f19;
-  --md-primary-bg-color: #ffffff;
   --md-accent-fg-color: #4f46e5;
   --md-accent-fg-color--transparent: #4f46e514;
   --md-typeset-a-color: #4f46e5;
@@ -14,7 +12,6 @@
 [data-md-color-scheme="slate"] {
   --md-hue: 223;
   --md-default-bg-color: #0b0f19;
-  --md-primary-fg-color: #0b0f19;
   --md-accent-fg-color: #818cf8;
   --md-accent-fg-color--transparent: #818cf821;
   --md-typeset-a-color: #818cf8;
@@ -34,12 +31,6 @@
 /* The Autoware mark is black. */
 [data-md-color-scheme="slate"] .md-logo img {
   filter: invert(1);
-}
-
-.md-typeset h1,
-.md-typeset h2 {
-  font-weight: 600;
-  letter-spacing: -0.02em;
 }
 
 .md-typeset picture img {
@@ -66,15 +57,19 @@
   content: "";
 }
 
-/* Deployment diagrams stay readable on a phone: they scroll instead of shrinking. */
+/* Diagrams stay readable on a phone: they scroll instead of shrinking. */
 @media (max-width: 44.984375em) {
-  .md-typeset p:has(> img[src*="/deployment-"]) {
+  .md-typeset p:has(> img[src*=".svg#only-"]) {
     overflow-x: auto;
   }
 
-  .md-typeset img[src*="/deployment-"] {
+  .md-typeset img[src*=".svg#only-"] {
     width: 28rem;
     max-width: none;
+  }
+
+  .md-typeset img[src*="/readme-hero-"] {
+    width: 40rem;
   }
 }
 

@@ -39,6 +39,7 @@ on:
       - '.markdownlintignore'
       - '.yamllint.yaml'
       - 'zensical.toml'
+      - 'docs/diagrams.py'
       - 'docs/macros.py'
       - 'docs/requirements.txt'
       - 'docs/assets/**'

@@ -18,12 +18,14 @@ parameters it would be given. Prints one line, RESULT and a JSON object:
   them. A later source wins.
 - A source is the parameters one file gives this node, or the ones the launch
   files pass directly. The second kind names the file when the launch files
-  read all of them from one.
+  read all of them from one. It names the section of the file that gives each
+  parameter.
 
 It reaches into launch_ros (the patched classes and their private fields), so
 an evidence cell runs it on every ROS distro.
 """
 import builtins
+import functools
 import json
 import os
 import re
@@ -75,21 +77,31 @@ def flat(mapping, prefix=""):
     return result
 
 
-def file_parameters(path, name):
-    """The parameters a file gives a node: those of every section whose node
-    name matches, where * stands for one level and ** for any. A node without
-    a name gets the sections for every node."""
+@functools.cache
+def document(path):
     try:
-        document = yaml.safe_load(real_open(path))
+        return yaml.safe_load(real_open(path))
     except (OSError, yaml.YAMLError):
-        return {}
+        return None
+
+
+def file_sections(path, name):
+    """The parameters a file gives a node, by section: those of every section
+    whose node name matches, where * stands for one level and ** for any. A
+    node without a name gets the sections for every node."""
     result = {}
-    for section, body in document.items() if isinstance(document, dict) else ():
+    content = document(path)
+    for section, body in content.items() if isinstance(content, dict) else ():
         # /**/name also stands for /name.
         pattern = re.escape("/" + str(section).lstrip("/")).replace(r"/\*\*", "(/.*)?").replace(r"\*", "[^/]*")
         if isinstance(body, dict) and (section == "/**" or (name and re.fullmatch(pattern, name))):
-            result.update(flat(body.get("ros__parameters")))
+            result[section] = flat(body.get("ros__parameters"))
     return result
+
+
+def file_parameters(path, name):
+    """The parameters a file gives a node. A later section wins."""
+    return {key: value for values in file_sections(path, name).values() for key, value in values.items()}
 
 
 def same(first, second):
@@ -187,10 +199,13 @@ for node in nodes:
             ]
             if len(files) == 1:
                 source["file"] = files[0]
-# The layer whose config override gives a parameter its value: the last one that does.
+# The section that gives a parameter its value, and the layer whose config
+# override does: the last one of each that has it.
 for node in nodes:
     for source in node["sources"]:
         values = source["values"]
+        sections = file_sections(source["file"], node["name"]) if source["file"] else {}
+        source["sections"] = {key: section for section, content in sections.items() for key in content}
         source["layers"] = {}
         share = re.search(r"/share/([^/]+/.+)", source["file"] or "")
         if share:

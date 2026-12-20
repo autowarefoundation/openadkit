@@ -505,6 +505,10 @@ def pull_missing(deployment: Deployment, selection: Selection, model: str, servi
         run_compose(deployment, selection, ["pull", "--policy", "missing", *pulled], show=True)
 
 
+def image_present(image: str) -> bool:
+    return docker(["docker", "image", "inspect", image], check=False, trace=False).returncode == 0
+
+
 def container_images(deployment: Deployment, selection: Selection) -> dict[str, str]:
     """The ID of the image each service's container runs."""
     ids = run_compose(deployment, selection, ["ps", "--all", "--quiet"]).stdout.split()

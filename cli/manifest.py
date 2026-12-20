@@ -110,6 +110,10 @@ class Unsupported(OpenADKitError):
     """A deployment that does not run on this host, ROS distro or GPU mode."""
 
 
+class UnknownName(OpenADKitError):
+    """A service or node the deployment does not have; another one of its kit may."""
+
+
 class UsageError(OpenADKitError):
     """A command line that cannot run as given; exits 2 like the parser's own errors."""
 

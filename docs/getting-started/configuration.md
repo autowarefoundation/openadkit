@@ -91,7 +91,7 @@ changed: `--set` outside a kit says to make one with `openadkit new`.
 | One deployment of the kit | The same two under the kit's `deployments/<name>/` | With one: `openadkit config <deployment> --set ...` |
 
 They are read in this order, and a later one wins. When a later file sets the
-same setting or launch argument, the command says so.
+same setting, launch argument or node parameter, the command says so.
 
 ### For One Run
 

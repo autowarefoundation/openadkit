@@ -40,6 +40,7 @@ from manifest import (
     NAME_RE,
     VERSION_RE,
     OpenADKitError,
+    UnknownName,
     Unsupported,
     UsageError,
     load_json,
@@ -443,7 +444,7 @@ def warn_unread_overrides(root: Path, deployment: Deployment, selection: Selecti
     ]
     services = launch_args.launch_services(deployment, selection) if directories else {}
     # The launch files are read in the images: without one of them a file may only look unread.
-    if not services or not all(launch_args.image_present(service.image) for service in services.values()):
+    if not services or not all(compose.image_present(service.image) for service in services.values()):
         return
     try:
         found = nodes.read(services.values())
@@ -818,7 +819,7 @@ def shown_path(root: Path, path: Path) -> str:
 
 def launch_service(deployment: Deployment, services: dict[str, launch_args.LaunchService], name: str):
     if name not in services:
-        raise UsageError(
+        raise UnknownName(
             f"{deployment.name} has no service {name} that takes launch arguments; these do: {', '.join(services)}"
         )
     return services[name]
@@ -880,7 +881,8 @@ def find_rows(
         defaults, found = probed.get(service.name, ({}, []))
         # What its command passes is known without the image, also when no launch file declares it.
         rows += [
-            ("argument", f"{service.name}:{argument}", *argument_row(service, argument, defaults.get(argument), files))
+            ("argument", f"{service.name}:{argument}",
+             *argument_row(service, argument, defaults.get(argument, (None, ""))[0], files))
             for argument in sorted({*defaults, *service.passed})
         ]
         rows += [
@@ -910,7 +912,7 @@ def node_named(deployment: Deployment, found: list[nodes.Node], name: str) -> no
     if node is None:
         close = [node.name for node in found if name.rsplit("/", 1)[-1] in node.name][:5]
         hint = f"; did you mean {', '.join(close)}" if close else ""
-        raise OpenADKitError(
+        raise UnknownName(
             f"{deployment.name} has no node {name}{hint}; list the nodes with: openadkit config {deployment.name} --service SERVICE"
         )
     return node
@@ -976,12 +978,13 @@ def config_command(root: Path, catalog: Catalog, deployment: Deployment, args: a
         return 0
     if args.service:
         service = launch_service(deployment, services, args.service)
+        included, found = nodes.probe(service)
         _print_table(("ARGUMENT", "VALUE", "SET BY", "DESCRIPTION"), [
             (name, *argument_row(service, name, default, files), description)
-            for name, (default, description) in sorted(launch_args.declared(service).items())
+            for name, (default, description) in sorted((launch_args.declared(service) | included).items())
         ])
         print()
-        _print_table(("NODE", "PARAMETERS"), [(node.name, str(len(node.parameters))) for node in nodes.probe(service)[1]])
+        _print_table(("NODE", "PARAMETERS"), [(node.name, str(len(node.parameters))) for node in found])
         print(f"\n{change_hint(catalog, deployment, f'{service.name}:ARGUMENT')}")
         print(f"list a node's parameters: openadkit config {deployment.name} --node NODE")
         return 0
@@ -1010,7 +1013,7 @@ def edit_parameters(
     directory = (deployment.root if args.kit_wide else deployment.directory) / "config"
     services = launch_args.launch_services(deployment, select(root, catalog, deployment, args))
     found = nodes.read(services.values())
-    edits: dict[str, dict[str, tuple[str | None, Any]]] = {}
+    edits: dict[str, dict[tuple[str, str], tuple[str | None, Any]]] = {}
     readers = {}
     for name, value in changes:
         node_name, _, parameter_name = name.partition(":")
@@ -1022,19 +1025,24 @@ def edit_parameters(
             )
         if parameter.override is None:
             raise OpenADKitError(f"{name}: the launch files pass it and its source was not found, so no config override changes it")
-        edits.setdefault(parameter.override, {})[parameter_name] = (value, parameter.value)
+        edits.setdefault(parameter.override, {})[parameter.section, parameter_name] = (value, parameter.value)
         readers[parameter.override] = node.service
         # An override changes the file, so it changes the parameter for every node that reads it there.
         shared = sorted({
             other.name for other in found
-            if other is not node and (theirs := other.parameters.get(parameter_name)) and theirs.file == parameter.file
+            if other is not node and (theirs := other.parameters.get(parameter_name))
+            and (theirs.file, theirs.section) == (parameter.file, parameter.section)
         })
         if shared:
             print(f"note: {parameter_name} of {parameter.source} is also read by {', '.join(shared)}", file=sys.stderr)
+        # The deployment's layer is read after the kit's.
+        if value is not None and args.kit_wide and parameter.layer == "deployment":
+            later = shown_path(root, deployment.directory / "config" / parameter.override)
+            print(f"note: {later} also sets {parameter_name}, and wins", file=sys.stderr)
     # Every file's new text first, so a refused change leaves all of them as they were.
     texts = {
-        directory / override: nodes.edit_override(readers[override], directory / override, keys)
-        for override, keys in edits.items()
+        directory / override: nodes.edit_override(readers[override], directory / override, changed)
+        for override, changed in edits.items()
     }
     for path, text in texts.items():
         if text:
@@ -1365,8 +1373,6 @@ def restart_command(args: argparse.Namespace) -> int:
     )
     if selection.shell:
         print(f"note: taken from this shell, or the one that ran it: {', '.join(sorted(selection.shell))}", file=sys.stderr)
-    state["shell"] = selection.shell
-    compose.write_run_state(project, state)
     compose.check_overlay_build(deployment, selection, catalog)
     running = set(live.running_services(project))
     model = prepare_host(deployment, selection)
@@ -1400,6 +1406,8 @@ def restart_command(args: argparse.Namespace) -> int:
     compose.build_images(deployment, selection, model, services)
     launch_args.check(deployment, selection, model)
     compose.recreate(deployment, selection, services)
+    # Only now: a restart that failed leaves what the next one gives the deployment.
+    state["shell"] = selection.shell
     state["hashes"] = (state.get("hashes") or {}) | {service: hashes[service] for service in services if service in hashes}
     compose.write_run_state(project, state)
     print(f"restarted: {', '.join(sorted(services))}")
@@ -1650,7 +1658,8 @@ def dispatch(parser: OpenADKitParser, args: argparse.Namespace) -> int:
                 raise
             except OpenADKitError as error:
                 errors.append(error)
-        raise errors[0]
+        # What is wrong with the change says one that has the service or the node.
+        raise next((error for error in errors if not isinstance(error, UnknownName)), errors[0])
     if not args.deployment and catalog.kind == "kit" and len(catalog.deployments) == 1:
         # Naming a kit's only deployment adds nothing.
         args.deployment = next(iter(catalog.deployments))

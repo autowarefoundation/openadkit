@@ -14,9 +14,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import nodes
 import settings
 from catalog import Deployment
-from compose import docker, pull_missing, run_compose, say_once
+from compose import docker, image_present, pull_missing, run_compose, say_once
 from manifest import OpenADKitError
 from settings import Selection, configuration_environment
 
@@ -112,8 +113,10 @@ def launch_services(deployment: Deployment, selection: Selection) -> dict[str, L
             if volume.get("type") == "bind" and Path(volume["source"]).exists()
         ]
         passed = dict(word.split(":=", 1) for word in resolved["command"][2:] if ":=" in word)
+        # Compose names the image of a service that only builds one after its project.
+        image = resolved.get("image") or f"{deployment.project_name(selection.role, selection.instance)}-{name}"
         found[name] = LaunchService(
-            name, resolved["image"], launch, fixed, passed,
+            name, image, launch, fixed, passed,
             resolved["command"][2:], resolved.get("environment") or {}, mounts,
         )
     return found
@@ -158,11 +161,12 @@ def parse_show_args(text: str) -> dict[str, tuple[str | None, str]]:
 
 def declared(service: LaunchService) -> dict[str, tuple[str | None, str]]:
     """The arguments the service's launch files declare, read in its image
-    with its config overrides and overlay workspace mounted."""
+    with its environment, config overrides and overlay workspace."""
+    environment = [f"--env={name}={value}" for name, value in service.environment.items()]
     volumes = [option for source, target in service.mounts for option in ("--volume", f"{source}:{target}:ro")]
     result = docker(
         # A source checkout's images are its own builds, never pulled (compose.require_local_images).
-        ["docker", "run", "--rm", "--pull", "never", *volumes, service.image,
+        ["docker", "run", "--rm", "--pull", "never", *environment, *volumes, service.image,
          "ros2", "launch", *service.launch, "--show-args"],
         check=False,
     )
@@ -172,15 +176,26 @@ def declared(service: LaunchService) -> dict[str, tuple[str | None, str]]:
     return parse_show_args(result.stdout)
 
 
-def image_present(image: str) -> bool:
-    return docker(["docker", "image", "inspect", image], check=False, trace=False).returncode == 0
+def undeclared(service: LaunchService, arguments: list[str]) -> list[str]:
+    """Those of the arguments that no launch file of the service declares.
+    --show-args misses one in a file whose path only a launch works out, such
+    as a sensor kit's, so the launch pass looks for what it does not list."""
+    known = declared(service)
+    missing = [argument for argument in arguments if argument not in known]
+    if missing:
+        try:
+            included, _ = nodes.probe(service)
+        except OpenADKitError:
+            included = {}
+        missing = [argument for argument in missing if argument not in included]
+    return missing
 
 
 def check(deployment: Deployment, selection: Selection, model: str | None = None) -> None:
     """Refuse a <SERVICE>_LAUNCH_ARGS that is not name:=value pairs or passes
     an argument the service's command already passes. Warn about an argument
     its launch files do not declare: `ros2 launch` ignores an argument nothing
-    reads, but --show-args misses one a launch file reads without declaring.
+    reads, but a launch file can read one without declaring it.
     The release's own arguments are not looked up: its evidence runs them.
 
     Given the resolved Compose model, it pulls the images it reads. Without it, it
@@ -217,10 +232,10 @@ def check(deployment: Deployment, selection: Selection, model: str | None = None
             say_once(f"note: {setting} not checked: {services[setting].image} is not pulled yet; run checks it")
             del wanted[setting]
     with ThreadPoolExecutor(max_workers=8) as pool:
-        known = dict(zip(wanted, pool.map(declared, [services[setting] for setting in wanted]), strict=True))
-    for setting, arguments in sorted(wanted.items()):
+        missing = pool.map(undeclared, [services[setting] for setting in wanted], wanted.values())
+        unread = dict(zip(wanted, missing, strict=True))
+    for setting, unknown in sorted(unread.items()):
         service = services[setting]
-        unknown = [argument for argument in arguments if argument not in known[setting]]
         if unknown:
             print(
                 f"warning: {setting}: the launch files of {service.name} declare no {', '.join(unknown)}, "

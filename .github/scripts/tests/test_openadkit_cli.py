@@ -236,6 +236,8 @@ elif args[0] == "compose" and "build" in args:
 elif args[0] == "run":
     sys.exit(int(os.environ.get("FAKE_RUN_EXIT", "0")))
 elif "up --detach" in text:
+    if os.environ.get("FAKE_UP_EXIT"):
+        sys.exit(int(os.environ["FAKE_UP_EXIT"]))
     project = args[args.index("--project-name") + 1]
     files = ",".join(args[index + 1] for index, arg in enumerate(args) if arg == "--file")
     rows = json.loads(live.read_text())
@@ -1784,6 +1786,10 @@ def test_restart_gives_the_settings_the_shell_gave_run(tmp_path):
 
     # A shell without it gets what run was given; one that gives it again wins.
     assert value() == "mine" and value(VALUE="other") == "other"
+    # A restart that is refused, or fails, leaves nothing for the next one.
+    assert run_cli(root, "restart", "nosuchservice", VALUE="refused").returncode == 1
+    assert run_cli(root, "restart", VALUE="failed", FAKE_UP_EXIT="1").returncode == 1
+    assert value() == "other"
 
 
 def test_restart_recreates_what_run_started_with_the_current_settings(tmp_path):
@@ -3484,7 +3490,8 @@ def launch_model(launch_args):
             "planning": {"image": "planning-image", "command": [
                 "ros2", "launch", "autoware_launch", "component_planning.launch.xml",
                 f"module_preset:={preset}", "data_path:=/data", *planning_args]},
-            "map": {"image": "map-image", "command": [
+            # Built by the kit, without a name for its image.
+            "map": {"build": {"context": "."}, "command": [
                 "ros2", "launch", cli_launch_args.WRAPPER, "component:=component_map", *map_args]},
             # A kit's own launch without the setting, and a service without a command.
             "probe": {"image": "probe-image", "command": ["ros2", "launch", "acme", "probe.launch.xml"]},
@@ -3505,9 +3512,13 @@ def launch_selection(tmp_path, monkeypatch, launch_args="", environment=None):
     monkeypatch.setattr(cli_settings, "setting_files", lambda deployment: [compose_file])
     monkeypatch.setattr(cli_launch_args, "declared",
                         lambda service: {"planning_input_objects_topic_name": (None, "")})
+    # What the launch pass finds: an argument of a file whose path only a launch works out.
+    monkeypatch.setattr(cli_nodes, "run_in_image", lambda service, script, arguments: {
+        "arguments": {"sensor_kit_argument": ["0.1", "no description given"]}, "nodes": []})
     monkeypatch.setattr(cli_launch_args, "image_present", lambda image: True)
     monkeypatch.setattr(cli_launch_args, "pull_missing", lambda *arguments: None)
-    deployment = types.SimpleNamespace(name="example", base=None, env_layers=(), env_files=lambda gpu: [])
+    deployment = types.SimpleNamespace(
+        name="example", base=None, env_layers=(), env_files=lambda gpu: [], project_name=lambda role, instance: "openadkit-example")
     environment = {"PLANNING_LAUNCH_ARGS": launch_args} if environment is None else environment
     # The shell passes them: what the release's own files pass is not looked up.
     monkeypatch.setenv("PLANNING_LAUNCH_ARGS", launch_args)
@@ -3523,6 +3534,7 @@ def test_launch_services_show_which_setting_passes_which_argument(tmp_path, monk
     assert planning.launch == ["autoware_launch", "component_planning.launch.xml"]
     # The wrapper includes its component, so --show-args reads the component.
     assert services["map"].launch == ["autoware_launch", "component_map.launch.xml"]
+    assert (planning.image, services["map"].image) == ("planning-image", "openadkit-example-map")
 
 
 @pytest.mark.parametrize("value, error, warning", [
@@ -3531,7 +3543,8 @@ def test_launch_services_show_which_setting_passes_which_argument(tmp_path, monk
     ("data_path:=/x", "planning already passes data_path; Open AD Kit sets it", None),
     ("oops", "'oops' is not name:=value", None),
     ("unbalanced:='x", "No closing quotation", None),
-    # --show-args misses an argument a launch file reads without declaring it.
+    # --show-args does not list it, but the launch pass finds it.
+    ("sensor_kit_argument:=0.2", None, None),
     ("no_such_argument:=1", None, "the launch files of planning declare no no_such_argument"),
 ])
 def test_launch_args_pass_only_arguments_no_setting_passes(tmp_path, monkeypatch, capsys, value, error, warning):
@@ -3635,8 +3648,7 @@ def test_a_later_settings_file_adds_launch_arguments_and_replaces_those_of_the_s
 
 
 def probed_node(service, name="/planning/planner", **parameters):
-    return cli_nodes.Node(service, name, {
-        key: cli_nodes.Parameter(value, file, layer) for key, (value, file, layer) in parameters.items()})
+    return cli_nodes.Node(service, name, {key: cli_nodes.Parameter(*fields) for key, fields in parameters.items()})
 
 
 def test_find_lists_the_settings_arguments_and_parameters_a_word_names(tmp_path, monkeypatch, capsys):
@@ -3646,7 +3658,7 @@ def test_find_lists_the_settings_arguments_and_parameters_a_word_names(tmp_path,
     node = probed_node(
         services["planning"], preset_margin=(1.5, share, "kit"), frame=("map", None, None), other=(True, "/tmp/x.yaml", None))
     monkeypatch.setattr(cli_nodes, "probe_all", lambda found: {
-        "planning": ({"module_preset": "default", "extra": None, "other_preset": "x"}, [node])})
+        "planning": ({"module_preset": ("default", ""), "extra": (None, ""), "other_preset": ("x", "")}, [node])})
     settings_rows = [("PLANNING_MODULE_PRESET", "settings.env", "default"), ("VEHICLE_MODEL", "default", "sample")]
     files = {("PLANNING_LAUNCH_ARGS", "extra"): "kit/settings.env"}
     # What sets each: a setting, the settings file that passes it, the launch files' default, or a file.
@@ -3673,13 +3685,15 @@ def test_a_probe_names_each_node_and_the_file_each_parameter_comes_from(tmp_path
         "arguments": {"module_preset": ["default", "no description given"]},
         "nodes": [
             {"name": "/planning/planner", "namespace": "/planning", "executable": "planner/Planner", "container": True, "sources": [
-                {"file": f"{share}/common.param.yaml", "values": {"margin": 1.0, "rate": 10.0}, "layers": {}},
-                {"file": f"{share}/planner.param.yaml", "values": {"margin": 2.0}, "layers": {"margin": "kit"}},
-                {"file": None, "values": {"frame": "map"}, "layers": {}}]},
+                {"file": f"{share}/common.param.yaml", "values": {"margin": 1.0, "rate": 10.0}, "layers": {},
+                 "sections": {"margin": "/**", "rate": "/planning/planner"}},
+                {"file": f"{share}/planner.param.yaml", "values": {"margin": 2.0}, "layers": {"margin": "kit"},
+                 "sections": {"margin": "/**"}},
+                {"file": None, "values": {"frame": "map"}, "layers": {}, "sections": {}}]},
             {"name": None, "namespace": "/localization", "executable": "ekf/ekf_node", "container": False, "sources": []},
         ]})
     arguments, found = cli_nodes.probe(service)
-    assert arguments == {"module_preset": "default"}
+    assert arguments == {"module_preset": ("default", "")}
     # A node the launch files give no name goes by its namespace and its executable.
     assert [node.name for node in found] == ["/planning/planner", "/localization/@ekf_node"]
     # A later source wins, as the node reads them.
@@ -3687,6 +3701,7 @@ def test_a_probe_names_each_node_and_the_file_each_parameter_comes_from(tmp_path
     assert (margin.value, margin.override, margin.source) == (
         2.0, "autoware/planning_config/config/planner.param.yaml", "planning_config/config/planner.param.yaml (kit)")
     assert rate.source == "planning_config/config/common.param.yaml"
+    assert (margin.section, rate.section) == ("/**", "/planning/planner")
     assert (frame.override, frame.source) == (None, "the launch files")
     # A service whose image is not here is left out, and named.
     monkeypatch.setattr(cli_launch_args, "image_present", lambda image: False)
@@ -3721,10 +3736,10 @@ def test_an_override_of_a_copy_no_node_reads_is_named(tmp_path, monkeypatch):
         (kit / "autoware/validator/config/validator.param.yaml", "autoware/control_config/config/validator/validator.param.yaml")]
 
 
-def edit_override_text(text, changes):
+def edit_override_text(text, changes, section="/**"):
     """The override edit as it runs in an image, here with this Python."""
     pytest.importorskip("yaml")
-    result = subprocess.run([sys.executable, "-", json.dumps([text, changes])],
+    result = subprocess.run([sys.executable, "-", json.dumps([text, [[section, name, *change] for name, change in changes.items()]])],
                             input=cli_nodes.EDIT, capture_output=True, text=True, check=True)
     return json.loads(result.stdout.removeprefix("RESULT "))
 
@@ -3746,6 +3761,10 @@ def test_an_override_edit_holds_only_the_changed_parameters():
         "cov is [1.0], so '[a, 1]' is not a value for it", "names is ['x'], so '[1]' is not a value for it"]
     # A file with nothing under its section yet, as with every line commented out.
     assert edit_override_text("/**:\n  ros__parameters:\n", {"rate": ["2", 1.0]})["text"].endswith("rate: 2.0\n")
+    # A node's own section of the file wins over /**, so its parameter is changed there, next to what the file has.
+    own = edit_override_text(one["text"], {"rate": ["2", 1.0]}, "/adapi/node/motion")["text"]
+    assert own == one["text"] + "/adapi/node/motion:\n  ros__parameters:\n    rate: 2.0\n"
+    assert edit_override_text(own, {"rate": [None, 2.0]}, "/adapi/node/motion")["text"] == one["text"]
 
 
 def test_set_writes_a_node_parameter_as_a_config_override_of_its_file(tmp_path, monkeypatch, capsys):
@@ -3757,6 +3776,9 @@ def test_set_writes_a_node_parameter_as_a_config_override_of_its_file(tmp_path, 
         probed_node(services["planning"], margin=(5.0, f"{share}/planner.param.yaml", None),
                     wheel_base=(2.7, f"{share}/vehicle.param.yaml", None), frame=("map", None, None)),
         probed_node(services["planning"], "/control/gate", wheel_base=(2.7, f"{share}/vehicle.param.yaml", None)),
+        # Two nodes with a section of their own in one file, and a parameter the deployment's override sets.
+        *(probed_node(services["planning"], name, duration=(1.0, f"{share}/api.param.yaml", None, name),
+                      speed=(1.0, f"{share}/api.param.yaml", "deployment")) for name in ("/api/motion", "/api/routing")),
     ]
     monkeypatch.setattr(cli_main, "select", lambda *arguments: None)
     monkeypatch.setattr(cli_launch_args, "launch_services", lambda deployment, selection: services)
@@ -3777,11 +3799,24 @@ def test_set_writes_a_node_parameter_as_a_config_override_of_its_file(tmp_path, 
     assert override.read_text() == "/**:\n  ros__parameters:\n    margin: 3.0\n"
     # The file changes for every node that reads the parameter from it.
     output = edit(("/planning/planner:wheel_base", "2.9"), kit_wide=False)
-    assert (kit / "deployments/custom/config/autoware/planning_config/config/vehicle.param.yaml").is_file()
+    vehicle = kit / "deployments/custom/config/autoware/planning_config/config/vehicle.param.yaml"
+    assert vehicle.is_file()
     assert "wheel_base of planning_config/config/vehicle.param.yaml is also read by /control/gate" in output.err
+    # Named for both nodes, it is still one parameter of the file.
+    edit(("/planning/planner:wheel_base", None), ("/control/gate:wheel_base", None), kit_wide=False)
+    assert not vehicle.exists()
     assert "removed config/autoware/planning_config/config/planner.param.yaml" in edit(("/planning/planner:margin", None)).out
     # Its directories go with it, up to the layer's own.
     assert not (kit / "config/autoware").exists() and (kit / "config").is_dir()
+    # Each node's value is in its own section, so the other node's stays.
+    assert "also read by" not in edit(("/api/motion:duration", "2"), ("/api/routing:duration", "3")).err
+    api = kit / "config/autoware/planning_config/config/api.param.yaml"
+    assert api.read_text() == (
+        "/api/motion:\n  ros__parameters:\n    duration: 2.0\n/api/routing:\n  ros__parameters:\n    duration: 3.0\n")
+    # The kit's change does nothing for a deployment whose own override sets the parameter.
+    masked = "deployments/custom/config/autoware/planning_config/config/api.param.yaml also sets speed, and wins"
+    assert masked in edit(("/api/motion:speed", "2")).err
+    assert "and wins" not in edit(("/api/motion:speed", "2"), kit_wide=False).err
     for change, message in (
         (("/planning/planner:frame", "odom"), "the launch files pass it and its source was not found"),
         (("/planning/planner:nope", "1"), "/planning/planner is given no parameter nope"),
@@ -3809,6 +3844,32 @@ def test_set_edits_the_kit_for_all_of_its_deployments_or_for_one(tmp_path):
     assert result.returncode == 2 and "do not combine with --set or --unset" in result.stderr
     result = run_cli(root, "config", "custom", "--set", "VALUE=1", "--set", "/node:rate=1", directory=kit)
     assert result.returncode == 2 and "in a command of their own" in result.stderr
+
+
+def test_a_kit_wide_launch_argument_needs_only_one_deployment_with_the_service(tmp_path, monkeypatch):
+    import main as cli_main
+    services = {"first": {"planning": None}, "second": {"perception": None}}
+    catalog = types.SimpleNamespace(kind="kit", deployments=services)
+    changed = []
+
+    def edit_settings(root, catalog, deployment, args, changes):
+        for name, value in changes:
+            cli_main.launch_service(deployment, services[deployment.name], name.partition(":")[0])
+            if value == "refused":
+                raise cli_manifest.OpenADKitError("second refuses it")
+        changed.append((deployment.name, args.kit_wide))
+
+    monkeypatch.setattr(cli_main, "load_catalog_around", lambda start, act: (tmp_path, catalog))
+    monkeypatch.setattr(cli_main, "get_deployment", lambda root, catalog, name: types.SimpleNamespace(name=name))
+    monkeypatch.setattr(cli_main, "edit_settings", edit_settings)
+    parser = cli_main.build_parser()
+    assert cli_main.dispatch(parser, parser.parse_args(["config", "--set", "perception:method=x"])) == 0
+    assert changed == [("second", True)]
+    with pytest.raises(cli_manifest.OpenADKitError, match="first has no service control"):
+        cli_main.dispatch(parser, parser.parse_args(["config", "--set", "control:mode=x"]))
+    # The deployment that has the service says what is wrong, not the one without it.
+    with pytest.raises(cli_manifest.OpenADKitError, match="second refuses it"):
+        cli_main.dispatch(parser, parser.parse_args(["config", "--set", "perception:method=refused"]))
 
 
 def test_launch_args_exported_in_the_shell_are_checked_too(tmp_path, monkeypatch):

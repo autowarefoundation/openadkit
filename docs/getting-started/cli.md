@@ -52,7 +52,7 @@ returns once the deployment is ready.
   deployments, for example parallel test runs on one host. Instance `N` runs in
   a network and IPC namespace of its own, so its ports, DDS traffic and shared
   memory never meet another deployment's, and has its own Compose project,
-  container names (suffix `-N`) and `results-N/`. A path your host settings
+  container names (suffix `-N`) and `results-N/`. A path your settings
   fix, such as Scenario Simulation's `OUTPUT_HOST_PATH`, is one for every
   instance: leave it at its default, or parallel scenario runs count each
   other's results. It starts without the

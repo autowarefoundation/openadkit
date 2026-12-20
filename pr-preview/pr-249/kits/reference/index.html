@@ -2375,6 +2375,7 @@ run on this host, on the ROS distro or in the GPU mode asked for.</p>
 </tbody>
 </table>
 <h3 id="resultsrunjson"><code>results/run.json</code><a class="headerlink" href="#resultsrunjson" title="Permanent link">#</a></h3>
+<p><code>restart</code> does not update this file; it describes the last <code>run</code>.</p>
 <table>
 <thead>
 <tr>
@@ -2397,7 +2398,7 @@ run on this host, on the ROS distro or in the GPU mode asked for.</p>
 </tr>
 <tr>
 <td><code>images</code></td>
-<td>The image of each service</td>
+<td>The image of each service: its reference, or for one the kit builds with <code>build:</code>, the ID of the image that was built (<code>sha256:…</code>)</td>
 </tr>
 <tr>
 <td><code>modelSha256</code></td>

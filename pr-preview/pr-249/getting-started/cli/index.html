@@ -2109,7 +2109,7 @@ returns once the deployment is ready.</p>
   deployments, for example parallel test runs on one host. Instance <code>N</code> runs in
   a network and IPC namespace of its own, so its ports, DDS traffic and shared
   memory never meet another deployment's, and has its own Compose project,
-  container names (suffix <code>-N</code>) and <code>results-N/</code>. A path your host settings
+  container names (suffix <code>-N</code>) and <code>results-N/</code>. A path your settings
   fix, such as Scenario Simulation's <code>OUTPUT_HOST_PATH</code>, is one for every
   instance: leave it at its default, or parallel scenario runs count each
   other's results. It starts without the
@@ -2177,7 +2177,9 @@ before localization starts.</p>
 config overrides and overlay workspace, and keeps to the same readiness checks.</p>
 <ul>
 <li>With no service, it recreates every service that takes config overrides or
-  an overlay workspace, and every service whose settings changed. A changed
+  an overlay workspace, every service
+  <a href="../../kits/kit-guide/#4-extra-services">the kit builds</a>, and every service
+  whose settings changed. A changed
   parameter file, a rebuilt workspace or a new <code>settings.env</code> value applies
   without restarting a simulator such as CARLA; <code>restart</code> names the services it
   left running.</li>

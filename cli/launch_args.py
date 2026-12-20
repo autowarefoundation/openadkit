@@ -16,7 +16,7 @@ from typing import Any
 
 import settings
 from catalog import Deployment
-from compose import docker, run_compose, say_once
+from compose import docker, pull_missing, run_compose, say_once
 from manifest import OpenADKitError
 from settings import Selection, configuration_environment
 
@@ -176,14 +176,15 @@ def image_present(image: str) -> bool:
     return docker(["docker", "image", "inspect", image], check=False, trace=False).returncode == 0
 
 
-def check(deployment: Deployment, selection: Selection, *, pull: bool) -> None:
+def check(deployment: Deployment, selection: Selection, model: str | None = None) -> None:
     """Refuse a <SERVICE>_LAUNCH_ARGS that is not name:=value pairs or passes
     an argument the service's command already passes. Warn about an argument
     its launch files do not declare: `ros2 launch` ignores an argument nothing
     reads, but --show-args misses one a launch file reads without declaring.
     The release's own arguments are not looked up: its evidence runs them.
 
-    Pulls the images it reads, or else skips a service whose image is missing.
+    Given the resolved Compose model, it pulls the images it reads. Without it, it
+    skips a service whose image is missing.
     """
     release = {path for layer in (deployment.base or deployment).env_layers for path in layer.files(selection.gpu)}
     # What a kit or the shell passes.
@@ -209,10 +210,8 @@ def check(deployment: Deployment, selection: Selection, *, pull: bool) -> None:
                 problems.append(f"{setting}: {service.name} already passes {argument}; {hint}")
             else:
                 wanted.setdefault(setting, []).append(argument)
-    if wanted and pull:
-        run_compose(
-            deployment, selection, ["pull", "--policy", "missing", *sorted(services[s].name for s in wanted)], show=True
-        )
+    if model is not None:
+        pull_missing(deployment, selection, model, {services[setting].name for setting in wanted})
     for setting in sorted(wanted):
         if not image_present(services[setting].image):
             say_once(f"note: {setting} not checked: {services[setting].image} is not pulled yet; run checks it")

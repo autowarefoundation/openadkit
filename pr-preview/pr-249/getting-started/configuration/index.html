@@ -2044,6 +2044,9 @@ setting the shell gave wins over a later change in a kit.</p>
 </ul>
 <h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">#</a></h2>
 <ul>
+<li>The pinned release runs a kit, so in a kit that pins v2.2.0 or older,
+  <code>openadkit config</code> prints the Compose model and takes no <code>--find</code> or
+  <code>--set</code>. Pin a newer release to use them.</li>
 <li>A value with a backslash, or with both kinds of quote, is not written by
   <code>--set</code>: edit the file.</li>
 <li>A <code>&lt;SERVICE&gt;_LAUNCH_ARGS</code> line that is built on other settings, such as

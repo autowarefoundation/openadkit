@@ -1912,7 +1912,7 @@ finds it by name and writes the change to the right file.</p>
 </tr>
 <tr>
 <td>Node parameter</td>
-<td><code>&lt;node&gt;:&lt;parameter&gt;</code>, with the node's full name</td>
+<td><code>&lt;service&gt;:&lt;node&gt;:&lt;parameter&gt;</code>, such as <code>planning:motion_velocity_planner:obstacle_stop.stop_planning.stop_margin</code></td>
 <td>A <a href="../../kits/kit-guide/#2-config-overrides">config override</a> of the file the node reads it from</td>
 </tr>
 </tbody>
@@ -1921,22 +1921,26 @@ finds it by name and writes the change to the right file.</p>
 <div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>config<span class="w"> </span>planning-simulation<span class="w">                     </span><span class="c1"># every setting, the file that sets it and its value</span>
 openadkit<span class="w"> </span>config<span class="w"> </span>planning-simulation<span class="w"> </span>--find<span class="w"> </span>stop_margin<span class="w">  </span><span class="c1"># everything with "stop_margin" in its name</span>
 openadkit<span class="w"> </span>config<span class="w"> </span>planning-simulation<span class="w"> </span>--service<span class="w"> </span>planning<span class="w">  </span><span class="c1"># planning's launch arguments and nodes</span>
-openadkit<span class="w"> </span>config<span class="w"> </span>planning-simulation<span class="w"> </span>--node<span class="w"> </span>&lt;node&gt;<span class="w">       </span><span class="c1"># a node's parameters and the file each comes from</span>
+openadkit<span class="w"> </span>config<span class="w"> </span>planning-simulation<span class="w"> </span>--node<span class="w"> </span>planning:motion_velocity_planner<span class="w">  </span><span class="c1"># a node's parameters and the file each comes from</span>
 </code></pre></div>
 <p><code>--find</code> answers with the kind, the name to pass to <code>--set</code>, the value and
 what sets it:</p>
-<div class="highlight"><pre><span></span><code>KIND       NAME                                                                    VALUE  SET BY
-parameter  /planning/.../motion_velocity_planner:obstacle_stop.stop_planning.stop_margin  5.0    autoware_planning_config/config/.../obstacle_stop.param.yaml
+<div class="highlight"><pre><span></span><code>KIND       NAME                                                                      VALUE  SET BY
+parameter  planning:motion_velocity_planner:obstacle_stop.stop_planning.stop_margin  5.0    autoware_planning_config/config/.../obstacle_stop.param.yaml
 </code></pre></div>
 <p>The launch arguments, the nodes and their parameters are read from each
 service's image: the CLI evaluates the service's launch files there without
 starting a process. It takes a few seconds, needs no running deployment, and
 skips a service whose image is not pulled yet.</p>
 <ul>
-<li><strong>A node is named in full</strong>, as <code>--service</code> and <code>--find</code> print it.</li>
+<li><strong>A node is named by its service and the end of its name</strong> that no other
+  node of the service has, as <code>--service</code> and <code>--find</code> print it, such as
+  <code>planning:motion_velocity_planner</code>. Where several nodes share an end, the
+  name keeps more of it: <code>sensing:left/velodyne_ros_wrapper_node</code>. The full
+  name works too: <code>planning:/planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner</code>.</li>
 <li><strong>A node without a name in the launch files</strong> takes its name from its code.
-  It is listed by its namespace and its executable, such as
-  <code>/localization/pose_twist_fusion_filter/@autoware_ekf_localizer_node</code>.</li>
+  It is listed by its executable, such as
+  <code>localization:@autoware_ekf_localizer_node</code>.</li>
 <li><strong>A parameter can come from no file:</strong> the launch files pass it directly,
   such as a frame or a topic name. It shows as set by <code>the launch files</code>. When
   the launch files read a whole group of them from one file, that file is
@@ -1952,7 +1956,7 @@ a command without a deployment changes the kit, for all of its deployments,
 and one with a deployment changes that deployment only.</p>
 <div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>config<span class="w"> </span>--set<span class="w"> </span><span class="nv">VEHICLE_MODEL</span><span class="o">=</span>my_vehicle<span class="w">                            </span><span class="c1"># every deployment of the kit</span>
 openadkit<span class="w"> </span>config<span class="w"> </span>--set<span class="w"> </span>control:lateral_controller_mode<span class="o">=</span>pure_pursuit
-openadkit<span class="w"> </span>config<span class="w"> </span>--set<span class="w"> </span>&lt;node&gt;:obstacle_stop.stop_planning.stop_margin<span class="o">=</span><span class="m">3</span>.0
+openadkit<span class="w"> </span>config<span class="w"> </span>--set<span class="w"> </span>planning:motion_velocity_planner:obstacle_stop.stop_planning.stop_margin<span class="o">=</span><span class="m">3</span>.0
 openadkit<span class="w"> </span>config<span class="w"> </span>&lt;deployment&gt;<span class="w"> </span>--set<span class="w"> </span>planning:module_preset<span class="o">=</span>mine<span class="w">           </span><span class="c1"># this deployment only</span>
 openadkit<span class="w"> </span>config<span class="w"> </span>--unset<span class="w"> </span>control:lateral_controller_mode
 openadkit<span class="w"> </span>restart<span class="w">                                                          </span><span class="c1"># apply a change to the running deployment</span>

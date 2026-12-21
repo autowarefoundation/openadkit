@@ -3432,32 +3432,6 @@ def test_a_kit_deployment_cannot_take_a_release_deployments_name(tmp_path):
     assert result.returncode != 0 and "kit deployment example has the name of a deployment of" in result.stderr
 
 
-def test_show_args_gives_each_arguments_default_and_description():
-    text = """Arguments (pass arguments as '<name>:=<value>'):
-
-    'module_preset':
-        no description given
-        (default: 'default')
-
-    'planning_setting':
-        planning setting diffusion_planner / rule_based
-        (default: 'rule_based')
-
-    'param_path':
-        no description given
-        (default: LaunchConfig('config_dir') + '/x.param.yaml')
-
-    'vehicle_model':
-        vehicle model
-"""
-    assert cli_launch_args.parse_show_args(text) == {
-        "module_preset": ("default", ""),
-        "planning_setting": ("rule_based", "planning setting diffusion_planner / rule_based"),
-        "param_path": ("LaunchConfig('config_dir') + '/x.param.yaml'", ""),
-        "vehicle_model": (None, "vehicle model"),
-    }
-
-
 def test_settings_file_edits_keep_the_other_lines(tmp_path):
     path = tmp_path / "example.env"
     path.write_text("# mine\nA=1\nB=2\nA=3\n")
@@ -3492,7 +3466,7 @@ def launch_model(launch_args):
                 f"module_preset:={preset}", "data_path:=/data", *planning_args]},
             # Built by the kit, without a name for its image.
             "map": {"build": {"context": "."}, "command": [
-                "ros2", "launch", cli_launch_args.WRAPPER, "component:=component_map", *map_args]},
+                "ros2", "launch", "/openadkit/launch/component.launch.py", "component:=component_map", *map_args]},
             # A kit's own launch without the setting, and a service without a command.
             "probe": {"image": "probe-image", "command": ["ros2", "launch", "acme", "probe.launch.xml"]},
             "visualizer": {"image": "visualizer-image"},
@@ -3510,11 +3484,9 @@ def launch_selection(tmp_path, monkeypatch, launch_args="", environment=None):
     monkeypatch.setattr(cli_launch_args, "configuration_environment",
                         lambda deployment, gpu: {"PLANNING_MODULE_PRESET": "default"})
     monkeypatch.setattr(cli_settings, "setting_files", lambda deployment: [compose_file])
-    monkeypatch.setattr(cli_launch_args, "declared",
-                        lambda service: {"planning_input_objects_topic_name": (None, "")})
-    # What the launch pass finds: an argument of a file whose path only a launch works out.
+    # What the launch files the service includes declare, as it runs.
     monkeypatch.setattr(cli_nodes, "run_in_image", lambda service, script, arguments: {
-        "arguments": {"sensor_kit_argument": ["0.1", "no description given"]}, "nodes": []})
+        "arguments": {"planning_input_objects_topic_name": [None, "no description given"]}, "nodes": []})
     monkeypatch.setattr(cli_launch_args, "image_present", lambda image: True)
     monkeypatch.setattr(cli_launch_args, "pull_missing", lambda *arguments: None)
     deployment = types.SimpleNamespace(
@@ -3531,9 +3503,6 @@ def test_launch_services_show_which_setting_passes_which_argument(tmp_path, monk
     planning = services["planning"]
     assert planning.setting == "PLANNING_LAUNCH_ARGS"
     assert planning.fixed == {"module_preset": "PLANNING_MODULE_PRESET", "data_path": None}
-    assert planning.launch == ["autoware_launch", "component_planning.launch.xml"]
-    # The wrapper includes its component, so --show-args reads the component.
-    assert services["map"].launch == ["autoware_launch", "component_map.launch.xml"]
     assert (planning.image, services["map"].image) == ("planning-image", "openadkit-example-map")
 
 
@@ -3543,8 +3512,6 @@ def test_launch_services_show_which_setting_passes_which_argument(tmp_path, monk
     ("data_path:=/x", "planning already passes data_path; Open AD Kit sets it", None),
     ("oops", "'oops' is not name:=value", None),
     ("unbalanced:='x", "No closing quotation", None),
-    # --show-args does not list it, but the launch pass finds it.
-    ("sensor_kit_argument:=0.2", None, None),
     ("no_such_argument:=1", None, "the launch files of planning declare no no_such_argument"),
 ])
 def test_launch_args_pass_only_arguments_no_setting_passes(tmp_path, monkeypatch, capsys, value, error, warning):
@@ -3556,6 +3523,19 @@ def test_launch_args_pass_only_arguments_no_setting_passes(tmp_path, monkeypatch
         cli_launch_args.check(deployment, selection, "{}")
     stderr = capsys.readouterr().err
     assert warning in stderr if warning else "warning" not in stderr
+
+
+def test_launch_args_are_not_checked_when_the_launch_files_cannot_be_read(tmp_path, monkeypatch, capsys):
+    deployment, selection = launch_selection(tmp_path, monkeypatch, "no_such_argument:=1")
+
+    def unreadable(*arguments):
+        raise cli_manifest.OpenADKitError("the launch files could not be evaluated")
+
+    monkeypatch.setattr(cli_nodes, "run_in_image", unreadable)
+    cli_launch_args.check(deployment, selection, "{}")
+    stderr = capsys.readouterr().err
+    assert "note: PLANNING_LAUNCH_ARGS not checked: could not read the launch files of planning" in stderr
+    assert "warning" not in stderr
 
 
 def test_a_launch_argument_the_command_passes_is_not_set_as_a_launch_argument(tmp_path, monkeypatch):

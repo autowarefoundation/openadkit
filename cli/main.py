@@ -1000,7 +1000,7 @@ def config_command(root: Path, catalog: Catalog, deployment: Deployment, args: a
         included, found = nodes.probe(service)
         _print_table(("ARGUMENT", "VALUE", "SET BY", "DESCRIPTION"), [
             (name, *argument_row(service, name, default, files), description)
-            for name, (default, description) in sorted((launch_args.declared(service) | included).items())
+            for name, (default, description) in sorted(included.items())
         ])
         print()
         _print_table(("NODE", "PARAMETERS"), [(node.label, str(len(node.parameters))) for node in found])

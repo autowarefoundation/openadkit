@@ -2051,6 +2051,11 @@ setting the shell gave wins over a later change in a kit.</p>
   no warning, when the name was written there by hand.</li>
 <li>A config override file the command edits is written again as YAML, without
   the comments it had.</li>
+<li>Without a deployment, a change is checked against the first deployment of
+  the kit that has the name: the launch files of the others are not read.</li>
+<li>A hand-written override with a wildcard section, such as <code>/adapi/node/*</code>,
+  can hold a value that the node's own section in the image replaces. <code>--set</code>
+  edits that section and does not say so.</li>
 <li>To try a node parameter on the running deployment only, set it with
   <code>openadkit shell &lt;service&gt; ros2 param set &lt;node&gt; &lt;parameter&gt; &lt;value&gt;</code>. Only a
   node that applies parameter changes uses the new value, and a restart drops

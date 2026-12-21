@@ -114,7 +114,7 @@ or in `deployments/<name>/` for one deployment. For example,
     update_rate: 20.0
 ```
 
-`openadkit config --set <node>:<parameter>=<value>` finds the file and writes
+`openadkit config --set <service>:<node>:<parameter>=<value>` finds the file and writes
 the override for you; see [Configuration](../getting-started/configuration.md).
 
 On each start the images' entrypoint merges the overrides over the package's

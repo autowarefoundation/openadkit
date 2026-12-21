@@ -8,7 +8,7 @@ finds it by name and writes the change to the right file.
 | --- | --- | --- |
 | Setting | `VEHICLE_MODEL` | A [settings file](cli.md#settings) |
 | Launch argument | `<service>:<argument>`, such as `planning:module_preset` | The service's `<SERVICE>_LAUNCH_ARGS` setting, in a settings file |
-| Node parameter | `<node>:<parameter>`, with the node's full name | A [config override](../kits/kit-guide.md#2-config-overrides) of the file the node reads it from |
+| Node parameter | `<service>:<node>:<parameter>`, such as `planning:motion_velocity_planner:obstacle_stop.stop_planning.stop_margin` | A [config override](../kits/kit-guide.md#2-config-overrides) of the file the node reads it from |
 
 ## Find
 
@@ -16,15 +16,15 @@ finds it by name and writes the change to the right file.
 openadkit config planning-simulation                     # every setting, the file that sets it and its value
 openadkit config planning-simulation --find stop_margin  # everything with "stop_margin" in its name
 openadkit config planning-simulation --service planning  # planning's launch arguments and nodes
-openadkit config planning-simulation --node <node>       # a node's parameters and the file each comes from
+openadkit config planning-simulation --node planning:motion_velocity_planner  # a node's parameters and the file each comes from
 ```
 
 `--find` answers with the kind, the name to pass to `--set`, the value and
 what sets it:
 
 ```text
-KIND       NAME                                                                    VALUE  SET BY
-parameter  /planning/.../motion_velocity_planner:obstacle_stop.stop_planning.stop_margin  5.0    autoware_planning_config/config/.../obstacle_stop.param.yaml
+KIND       NAME                                                                      VALUE  SET BY
+parameter  planning:motion_velocity_planner:obstacle_stop.stop_planning.stop_margin  5.0    autoware_planning_config/config/.../obstacle_stop.param.yaml
 ```
 
 The launch arguments, the nodes and their parameters are read from each
@@ -32,10 +32,14 @@ service's image: the CLI evaluates the service's launch files there without
 starting a process. It takes a few seconds, needs no running deployment, and
 skips a service whose image is not pulled yet.
 
-- **A node is named in full**, as `--service` and `--find` print it.
+- **A node is named by its service and the end of its name** that no other
+  node of the service has, as `--service` and `--find` print it, such as
+  `planning:motion_velocity_planner`. Where several nodes share an end, the
+  name keeps more of it: `sensing:left/velodyne_ros_wrapper_node`. The full
+  name works too: `planning:/planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner`.
 - **A node without a name in the launch files** takes its name from its code.
-  It is listed by its namespace and its executable, such as
-  `/localization/pose_twist_fusion_filter/@autoware_ekf_localizer_node`.
+  It is listed by its executable, such as
+  `localization:@autoware_ekf_localizer_node`.
 - **A parameter can come from no file:** the launch files pass it directly,
   such as a frame or a topic name. It shows as set by `the launch files`. When
   the launch files read a whole group of them from one file, that file is
@@ -55,7 +59,7 @@ and one with a deployment changes that deployment only.
 ```bash
 openadkit config --set VEHICLE_MODEL=my_vehicle                            # every deployment of the kit
 openadkit config --set control:lateral_controller_mode=pure_pursuit
-openadkit config --set <node>:obstacle_stop.stop_planning.stop_margin=3.0
+openadkit config --set planning:motion_velocity_planner:obstacle_stop.stop_planning.stop_margin=3.0
 openadkit config <deployment> --set planning:module_preset=mine           # this deployment only
 openadkit config --unset control:lateral_controller_mode
 openadkit restart                                                          # apply a change to the running deployment

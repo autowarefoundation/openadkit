@@ -111,6 +111,31 @@ class Node:
     # Its full name, or its namespace and @executable when the launch files give it no name.
     name: str
     parameters: dict[str, Parameter]
+    # The shortest end of its name that no other node of its service has (short_name).
+    short: str | None = None
+
+    @property
+    def label(self) -> str:
+        """How a command names it: SERVICE:NODE."""
+        return f"{self.service.name}:{self.short or self.name}"
+
+
+def find_node(found: list[Node], name: str) -> list[Node]:
+    """The nodes a name stands for: the node with that full name, or else each
+    node whose name ends with it after a slash."""
+    exact = [node for node in found if node.name == name]
+    return exact or [node for node in found if node.name.endswith(f"/{name}")]
+
+
+def short_name(node: Node, found: list[Node]) -> str:
+    """The shortest end of the node's name that stands for it alone among the
+    nodes found, or else its full name."""
+    parts = node.name.split("/")
+    for start in range(len(parts) - 1, 0, -1):
+        end = "/".join(parts[start:])
+        if find_node(found, end) == [node]:
+            return end
+    return node.name
 
 
 def run_in_image(service: LaunchService, script: str, arguments: list[str]) -> Any:
@@ -142,6 +167,8 @@ def probe(service: LaunchService) -> tuple[dict[str, tuple[str | None, str]], li
         }
         name = entry["name"] or f"{entry['namespace']}/@{entry['executable'].rsplit('/', 1)[-1]}"
         nodes.append(Node(service, name, parameters))
+    for node in nodes:
+        node.short = short_name(node, nodes)
     return {
         name: (default, "" if description == "no description given" else description)
         for name, (default, description) in result["arguments"].items()

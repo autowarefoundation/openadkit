@@ -3648,7 +3648,8 @@ def test_a_later_settings_file_adds_launch_arguments_and_replaces_those_of_the_s
 
 
 def probed_node(service, name="/planning/planner", **parameters):
-    return cli_nodes.Node(service, name, {key: cli_nodes.Parameter(*fields) for key, fields in parameters.items()})
+    return cli_nodes.Node(service, name, {key: cli_nodes.Parameter(*fields) for key, fields in parameters.items()},
+                          name.rsplit("/", 1)[-1])
 
 
 def test_find_lists_the_settings_arguments_and_parameters_a_word_names(tmp_path, monkeypatch, capsys):
@@ -3666,7 +3667,7 @@ def test_find_lists_the_settings_arguments_and_parameters_a_word_names(tmp_path,
         ("setting", "PLANNING_MODULE_PRESET", "default", "settings.env"),
         ("argument", "planning:module_preset", "default", "PLANNING_MODULE_PRESET"),
         ("argument", "planning:other_preset", "x", "default"),
-        ("parameter", "/planning/planner:preset_margin", "1.5", "planning_config/config/planner.param.yaml (kit)"),
+        ("parameter", "planning:planner:preset_margin", "1.5", "planning_config/config/planner.param.yaml (kit)"),
     ]
     assert cli_main.find_rows(services, settings_rows, files, "extra") == [
         ("argument", "planning:extra", "1", "kit/settings.env")]
@@ -3696,6 +3697,7 @@ def test_a_probe_names_each_node_and_the_file_each_parameter_comes_from(tmp_path
     assert arguments == {"module_preset": ("default", "")}
     # A node the launch files give no name goes by its namespace and its executable.
     assert [node.name for node in found] == ["/planning/planner", "/localization/@ekf_node"]
+    assert [node.label for node in found] == ["planning:planner", "planning:@ekf_node"]
     # A later source wins, as the node reads them.
     margin, rate, frame = (found[0].parameters[name] for name in ("margin", "rate", "frame"))
     assert (margin.value, margin.override, margin.source) == (
@@ -3794,34 +3796,34 @@ def test_set_writes_a_node_parameter_as_a_config_override_of_its_file(tmp_path, 
         cli_main.edit_parameters(kit, None, deployment, types.SimpleNamespace(kit_wide=kit_wide), list(changes))
         return capsys.readouterr()
 
-    edit(("/planning/planner:margin", "3"))
+    edit(("planning:planner:margin", "3"))
     override = kit / "config/autoware/planning_config/config/planner.param.yaml"
     assert override.read_text() == "/**:\n  ros__parameters:\n    margin: 3.0\n"
     # The file changes for every node that reads the parameter from it.
-    output = edit(("/planning/planner:wheel_base", "2.9"), kit_wide=False)
+    output = edit(("planning:planner:wheel_base", "2.9"), kit_wide=False)
     vehicle = kit / "deployments/custom/config/autoware/planning_config/config/vehicle.param.yaml"
     assert vehicle.is_file()
-    assert "wheel_base of planning_config/config/vehicle.param.yaml is also read by /control/gate" in output.err
+    assert "wheel_base of planning_config/config/vehicle.param.yaml is also read by planning:gate" in output.err
     # Named for both nodes, it is still one parameter of the file.
-    edit(("/planning/planner:wheel_base", None), ("/control/gate:wheel_base", None), kit_wide=False)
+    edit(("planning:planner:wheel_base", None), ("planning:/control/gate:wheel_base", None), kit_wide=False)
     assert not vehicle.exists()
-    assert "removed config/autoware/planning_config/config/planner.param.yaml" in edit(("/planning/planner:margin", None)).out
+    assert "removed config/autoware/planning_config/config/planner.param.yaml" in edit(("planning:planner:margin", None)).out
     # Its directories go with it, up to the layer's own.
     assert not (kit / "config/autoware").exists() and (kit / "config").is_dir()
     # Each node's value is in its own section, so the other node's stays.
-    assert "also read by" not in edit(("/api/motion:duration", "2"), ("/api/routing:duration", "3")).err
+    assert "also read by" not in edit(("planning:motion:duration", "2"), ("planning:routing:duration", "3")).err
     api = kit / "config/autoware/planning_config/config/api.param.yaml"
     assert api.read_text() == (
         "/api/motion:\n  ros__parameters:\n    duration: 2.0\n/api/routing:\n  ros__parameters:\n    duration: 3.0\n")
     # The kit's change does nothing for a deployment whose own override sets the parameter.
     masked = "deployments/custom/config/autoware/planning_config/config/api.param.yaml also sets speed, and wins"
-    assert masked in edit(("/api/motion:speed", "2")).err
-    assert "and wins" not in edit(("/api/motion:speed", "2"), kit_wide=False).err
+    assert masked in edit(("planning:motion:speed", "2")).err
+    assert "and wins" not in edit(("planning:motion:speed", "2"), kit_wide=False).err
     for change, message in (
-        (("/planning/planner:frame", "odom"), "the launch files pass it and its source was not found"),
-        (("/planning/planner:nope", "1"), "/planning/planner is given no parameter nope"),
-        (("/planner:margin", "1"), "custom has no node /planner; did you mean /planning/planner"),
-        (("/planning/planner:margin", "fast"), "margin is 5.0, so 'fast' is not a value for it"),
+        (("planning:planner:frame", "odom"), "the launch files pass it and its source was not found"),
+        (("planning:planner:nope", "1"), "planning:planner is given no parameter nope"),
+        (("planning:plan:margin", "1"), "custom has no node planning:plan; did you mean planning:planner"),
+        (("planning:planner:margin", "fast"), "margin is 5.0, so 'fast' is not a value for it"),
     ):
         with pytest.raises(cli_manifest.OpenADKitError, match=re.escape(message)):
             edit(change)
@@ -3842,8 +3844,36 @@ def test_set_edits_the_kit_for_all_of_its_deployments_or_for_one(tmp_path):
     assert result.returncode == 1 and "custom has no setting VALUS" in result.stderr
     result = run_cli(root, "config", "custom", "--set", "VALUE=1", "--find", "x", directory=kit)
     assert result.returncode == 2 and "do not combine with --set or --unset" in result.stderr
-    result = run_cli(root, "config", "custom", "--set", "VALUE=1", "--set", "/node:rate=1", directory=kit)
+    result = run_cli(root, "config", "custom", "--set", "VALUE=1", "--set", "app:node:rate=1", directory=kit)
     assert result.returncode == 2 and "in a command of their own" in result.stderr
+
+
+def test_a_node_is_named_by_its_service_and_the_shortest_end_of_its_name(tmp_path, monkeypatch):
+    import main as cli_main
+    services = cli_launch_args.launch_services(*launch_selection(tmp_path, monkeypatch))
+    names = ["/sensing/lidar/left/driver", "/sensing/lidar/right/driver", "/a/b", "/x/a/b", "/localization/@ekf"]
+    found = [probed_node(services["planning"], name) for name in names]
+    # The end of a name that no other node of the service has, or else the full name.
+    for node in found:
+        node.short = cli_nodes.short_name(node, found)
+    assert [node.short for node in found] == ["left/driver", "right/driver", "/a/b", "x/a/b", "@ekf"]
+    deployment = types.SimpleNamespace(name="custom")
+
+    def named(name):
+        return cli_main.node_named(deployment, services, found, name).name
+
+    assert named("planning:left/driver") == named("planning:/sensing/lidar/left/driver") == "/sensing/lidar/left/driver"
+    # A full name stands for its node also where it ends another node's name.
+    assert named("planning:/a/b") == "/a/b"
+    with pytest.raises(cli_manifest.OpenADKitError, match="planning:driver stands for several nodes: planning:left/driver, planning:right/driver"):
+        named("planning:driver")
+    with pytest.raises(cli_manifest.UnknownName, match="custom has no service perception"):
+        named("perception:driver")
+    with pytest.raises(cli_manifest.UsageError, match="name one as SERVICE:NODE"):
+        named("driver")
+    # As ROS names it, with the full name and without the service.
+    with pytest.raises(cli_manifest.UsageError, match="name a node parameter as SERVICE:NODE:PARAMETER"):
+        cli_main.launch_service(deployment, services, "/sensing/lidar/left/driver")
 
 
 def test_a_kit_wide_launch_argument_needs_only_one_deployment_with_the_service(tmp_path, monkeypatch):

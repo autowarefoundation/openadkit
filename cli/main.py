@@ -578,13 +578,15 @@ def config_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--find", metavar="WORD", help="list the settings, launch arguments and node parameters whose name contains WORD"
     )
-    parser.add_argument("--node", metavar="NODE", help="list the parameters this node is given and the file each comes from")
+    parser.add_argument(
+        "--node", metavar="SERVICE:NODE", help="list the parameters this node is given and the file each comes from"
+    )
     parser.add_argument(
         "--service", metavar="SERVICE", help="list the launch arguments this service accepts and what sets them"
     )
     parser.add_argument(
         "--set", action="append", default=[], metavar="NAME=VALUE",
-        help="set a setting, a launch argument named SERVICE:ARGUMENT, or a node parameter named NODE:PARAMETER: "
+        help="set a setting, a launch argument named SERVICE:ARGUMENT, or a node parameter named SERVICE:NODE:PARAMETER: "
         "for the deployment, or without one for all of the kit's",
     )
     parser.add_argument(
@@ -818,6 +820,8 @@ def shown_path(root: Path, path: Path) -> str:
 
 
 def launch_service(deployment: Deployment, services: dict[str, launch_args.LaunchService], name: str):
+    if name.startswith("/"):
+        raise UsageError(f"name a node parameter as SERVICE:NODE:PARAMETER, as --find prints it, not {name}:...")
     if name not in services:
         raise UnknownName(
             f"{deployment.name} has no service {name} that takes launch arguments; these do: {', '.join(services)}"
@@ -886,7 +890,7 @@ def find_rows(
             for argument in sorted({*defaults, *service.passed})
         ]
         rows += [
-            ("parameter", f"{node.name}:{name}", shown_value(parameter.value), parameter.source)
+            ("parameter", f"{node.label}:{name}", shown_value(parameter.value), parameter.source)
             for node in found for name, parameter in sorted(node.parameters.items())
         ]
     return [row for row in rows if word.lower() in row[1].lower()]
@@ -906,16 +910,30 @@ def parameter_rows(node: nodes.Node, running: dict[str, Any] | None) -> list[tup
     return rows
 
 
-def node_named(deployment: Deployment, found: list[nodes.Node], name: str) -> nodes.Node:
-    """A node by its full name."""
-    node = next((node for node in found if node.name == name), None)
-    if node is None:
-        close = [node.name for node in found if name.rsplit("/", 1)[-1] in node.name][:5]
+def split_node_name(name: str) -> tuple[str, str]:
+    service, colon, node = name.partition(":")
+    if not colon:
+        raise UsageError(f"{name!r} is not a node's name; name one as SERVICE:NODE, as --find prints it")
+    return service, node
+
+
+def node_named(
+    deployment: Deployment, services: dict[str, launch_args.LaunchService], found: list[nodes.Node], name: str
+) -> nodes.Node:
+    """A node named SERVICE:NODE, by the end of its name or by its full name."""
+    service_name, node_name = split_node_name(name)
+    service = launch_service(deployment, services, service_name)
+    theirs = [node for node in found if node.service.name == service.name]
+    matching = nodes.find_node(theirs, node_name)
+    if len(matching) > 1:
+        raise OpenADKitError(f"{name} stands for several nodes: {', '.join(node.label for node in matching)}; name one of them")
+    if not matching:
+        close = [node.label for node in theirs if node_name.rsplit("/", 1)[-1] in node.name][:5]
         hint = f"; did you mean {', '.join(close)}" if close else ""
         raise UnknownName(
-            f"{deployment.name} has no node {name}{hint}; list the nodes with: openadkit config {deployment.name} --service SERVICE"
+            f"{deployment.name} has no node {name}{hint}; list them with: openadkit config {deployment.name} --service {service.name}"
         )
-    return node
+    return matching[0]
 
 
 def change_hint(catalog: Catalog, deployment: Deployment, name: str) -> str:
@@ -946,9 +964,9 @@ def config_command(root: Path, catalog: Catalog, deployment: Deployment, args: a
             if not separator:
                 raise UsageError(f"--set takes NAME=VALUE, got {item!r}")
             changes.append((name, value))
-        # A node's name starts with its namespace. Its parameters are written to other
-        # files than settings are, so one command changes one or the other, whole.
-        parameters = [change for change in changes if change[0].startswith("/")]
+        # A node parameter is named SERVICE:NODE:PARAMETER. Its parameters are written to
+        # other files than settings are, so one command changes one or the other, whole.
+        parameters = [change for change in changes if change[0].count(":") == 2]
         if parameters and len(parameters) < len(changes):
             raise UsageError("change node parameters in a command of their own, apart from settings and launch arguments")
         (edit_parameters if parameters else edit_settings)(root, catalog, deployment, args, changes)
@@ -963,8 +981,9 @@ def config_command(root: Path, catalog: Catalog, deployment: Deployment, args: a
         print(f"\n{change_hint(catalog, deployment, 'NAME')}")
         return 0
     if args.node:
-        found = nodes.read(services.values())
-        node = node_named(deployment, found, args.node)
+        # Only its service's launch files are read.
+        service = launch_service(deployment, services, split_node_name(args.node)[0])
+        node = node_named(deployment, services, nodes.probe(service)[1], args.node)
         # A node the launch files give no name has one that only its code knows.
         project = deployment.project_name(selection.role)
         running = None
@@ -974,7 +993,7 @@ def config_command(root: Path, catalog: Catalog, deployment: Deployment, args: a
         _print_table(headers, parameter_rows(node, running))
         if running is not None:
             print("\nRUNNING: empty where the running node has the value, or else what it has")
-        print(f"\n{change_hint(catalog, deployment, f'{node.name}:PARAMETER')}")
+        print(f"\n{change_hint(catalog, deployment, f'{node.label}:PARAMETER')}")
         return 0
     if args.service:
         service = launch_service(deployment, services, args.service)
@@ -984,9 +1003,9 @@ def config_command(root: Path, catalog: Catalog, deployment: Deployment, args: a
             for name, (default, description) in sorted((launch_args.declared(service) | included).items())
         ])
         print()
-        _print_table(("NODE", "PARAMETERS"), [(node.name, str(len(node.parameters))) for node in found])
+        _print_table(("NODE", "PARAMETERS"), [(node.label, str(len(node.parameters))) for node in found])
         print(f"\n{change_hint(catalog, deployment, f'{service.name}:ARGUMENT')}")
-        print(f"list a node's parameters: openadkit config {deployment.name} --node NODE")
+        print(f"list a node's parameters: openadkit config {deployment.name} --node SERVICE:NODE")
         return 0
     _print_table(("SETTING", "SET IN", "VALUE"), setting_rows(root, catalog, deployment, selection))
     print()
@@ -1007,7 +1026,7 @@ def config_command(root: Path, catalog: Catalog, deployment: Deployment, args: a
 def edit_parameters(
     root: Path, catalog: Catalog, deployment: Deployment, args: argparse.Namespace, changes: list[tuple[str, str | None]]
 ) -> None:
-    """--set and --unset for a node parameter, named NODE:PARAMETER: edit the
+    """--set and --unset for a node parameter, named SERVICE:NODE:PARAMETER: edit the
     config override of the file the node reads it from, of the deployment or
     of the kit."""
     directory = (deployment.root if args.kit_wide else deployment.directory) / "config"
@@ -1016,12 +1035,12 @@ def edit_parameters(
     edits: dict[str, dict[tuple[str, str], tuple[str | None, Any]]] = {}
     readers = {}
     for name, value in changes:
-        node_name, _, parameter_name = name.partition(":")
-        node = node_named(deployment, found, node_name)
+        node_name, _, parameter_name = name.rpartition(":")
+        node = node_named(deployment, services, found, node_name)
         parameter = node.parameters.get(parameter_name)
         if parameter is None:
             raise OpenADKitError(
-                f"{node.name} is given no parameter {parameter_name}; list them with: openadkit config {deployment.name} --node {node.name}"
+                f"{node.label} is given no parameter {parameter_name}; list them with: openadkit config {deployment.name} --node {node.label}"
             )
         if parameter.override is None:
             raise OpenADKitError(f"{name}: the launch files pass it and its source was not found, so no config override changes it")
@@ -1029,7 +1048,7 @@ def edit_parameters(
         readers[parameter.override] = node.service
         # An override changes the file, so it changes the parameter for every node that reads it there.
         shared = sorted({
-            other.name for other in found
+            other.label for other in found
             if other is not node and (theirs := other.parameters.get(parameter_name))
             and (theirs.file, theirs.section) == (parameter.file, parameter.section)
         })

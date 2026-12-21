@@ -1039,7 +1039,7 @@ def edit_parameters(
         node = node_named(deployment, services, found, node_name)
         parameter = node.parameters.get(parameter_name)
         if parameter is None:
-            raise OpenADKitError(
+            raise UnknownName(
                 f"{node.label} is given no parameter {parameter_name}; list them with: openadkit config {deployment.name} --node {node.label}"
             )
         if parameter.override is None:
@@ -1123,19 +1123,24 @@ def edit_settings(
             removals.append(name)
     unknown = sorted(set(assignments).difference(settings.known_settings(deployment, catalog.pinned)))
     if unknown:
-        raise OpenADKitError(
+        raise UnknownName(
             f"{deployment.name} has no setting {', '.join(unknown)}; list them with: openadkit config {deployment.name}"
         )
+    changed = frozenset(assignments) | frozenset(removals)
+    # A change that a service's launch files cannot be read with is refused, if they could be before it.
+    reached = launch_args.reaches_launch(deployment, set(changed))
+    if reached:
+        if selection is None:
+            selection = select(root, catalog, deployment, args)
+            services = launch_args.launch_services(deployment, selection)
+        unchanged = {service.name: service for service in services.values()}
     before = path.read_text() if path.is_file() else None
     settings.edit_settings_file(path, assignments, removals)
-    if any(name.endswith("_LAUNCH_ARGS") for name in assignments):
+    if reached:
         try:
-            # A selection made above holds the settings as they were before the edit.
-            selection = (
-                select(root, catalog, deployment, args) if selection is None
-                else settings.resolve(deployment, catalog, args.ros_distro, args.gpu, role=args.role)
-            )
-            launch_args.check(deployment, selection)
+            # The selection above holds the settings as they were before the edit.
+            selection = settings.resolve(deployment, catalog, args.ros_distro, args.gpu, role=args.role)
+            launch_args.check(deployment, selection, changed=changed, before=unchanged)
         except BaseException:
             if before is None:
                 path.unlink()
@@ -1673,12 +1678,10 @@ def dispatch(parser: OpenADKitParser, args: argparse.Namespace) -> int:
         for name in catalog.deployments:
             try:
                 return handler(root, catalog, get_deployment(root, catalog, name), args)
-            except UsageError:
-                raise
-            except OpenADKitError as error:
+            except (UnknownName, Unsupported) as error:
+                # Another deployment may have the name; any other refusal is the change's.
                 errors.append(error)
-        # What is wrong with the change says one that has the service or the node.
-        raise next((error for error in errors if not isinstance(error, UnknownName)), errors[0])
+        raise next((error for error in errors if isinstance(error, UnknownName)), errors[0])
     if not args.deployment and catalog.kind == "kit" and len(catalog.deployments) == 1:
         # Naming a kit's only deployment adds nothing.
         args.deployment = next(iter(catalog.deployments))

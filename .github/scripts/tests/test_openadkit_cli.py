@@ -3525,17 +3525,47 @@ def test_launch_args_pass_only_arguments_no_setting_passes(tmp_path, monkeypatch
     assert warning in stderr if warning else "warning" not in stderr
 
 
-def test_launch_args_are_not_checked_when_the_launch_files_cannot_be_read(tmp_path, monkeypatch, capsys):
-    deployment, selection = launch_selection(tmp_path, monkeypatch, "no_such_argument:=1")
+def test_launch_files_that_cannot_be_read_are_named_with_why(tmp_path, monkeypatch, capsys):
+    deployment, selection = launch_selection(tmp_path, monkeypatch, "lateral_controller_mode:=foo")
 
     def unreadable(*arguments):
-        raise cli_manifest.OpenADKitError("the launch files could not be evaluated")
+        raise cli_manifest.OpenADKitError("No such file or directory: 'lateral/foo.param.yaml'")
 
     monkeypatch.setattr(cli_nodes, "run_in_image", unreadable)
     cli_launch_args.check(deployment, selection, "{}")
     stderr = capsys.readouterr().err
-    assert "note: PLANNING_LAUNCH_ARGS not checked: could not read the launch files of planning" in stderr
-    assert "warning" not in stderr
+    assert "warning: could not read the launch files of planning: No such file or directory: 'lateral/foo.param.yaml'" in stderr
+    assert "declare no" not in stderr
+
+
+def test_a_change_the_launch_files_cannot_be_read_with_is_refused(tmp_path, monkeypatch, capsys):
+    deployment, selection = launch_selection(tmp_path, monkeypatch, environment={})
+    monkeypatch.delenv("PLANNING_LAUNCH_ARGS")
+    before = {service.name: service for service in cli_launch_args.launch_services(deployment, selection).values()}
+    read = []
+
+    def check(changed, fails):
+        def run_in_image(service, script, arguments):
+            read.append(service.name)
+            if fails(service):
+                raise cli_manifest.OpenADKitError("No such file or directory: 'foo.param.yaml'")
+            return {"arguments": {}, "nodes": []}
+
+        monkeypatch.setattr(cli_nodes, "run_in_image", run_in_image)
+        read.clear()
+        cli_launch_args.check(deployment, selection, changed=frozenset(changed), before=before)
+        return capsys.readouterr().err
+
+    # A setting that planning's command passes: its launch files are read again, and could be before.
+    with pytest.raises(cli_manifest.OpenADKitError, match=re.escape(
+            "could not read the launch files of planning: No such file or directory: 'foo.param.yaml'; "
+            "they could before this change")):
+        check({"PLANNING_MODULE_PRESET"}, lambda service: service is not before["planning"])
+    # They could not be read before it either, such as without their data: the change is not why.
+    assert "warning: could not read the launch files of planning" in check({"PLANNING_MODULE_PRESET"}, lambda service: True)
+    # A setting no launch argument reads reaches no launch files.
+    check({"MAP_PATH"}, lambda service: True)
+    assert read == []
 
 
 def test_a_launch_argument_the_command_passes_is_not_set_as_a_launch_argument(tmp_path, monkeypatch):
@@ -3866,7 +3896,7 @@ def test_a_kit_wide_launch_argument_needs_only_one_deployment_with_the_service(t
         for name, value in changes:
             cli_main.launch_service(deployment, services[deployment.name], name.partition(":")[0])
             if value == "refused":
-                raise cli_manifest.OpenADKitError("second refuses it")
+                raise cli_manifest.OpenADKitError(f"{deployment.name} refuses it")
         changed.append((deployment.name, args.kit_wide))
 
     monkeypatch.setattr(cli_main, "load_catalog_around", lambda start, act: (tmp_path, catalog))
@@ -3880,6 +3910,13 @@ def test_a_kit_wide_launch_argument_needs_only_one_deployment_with_the_service(t
     # The deployment that has the service says what is wrong, not the one without it.
     with pytest.raises(cli_manifest.OpenADKitError, match="second refuses it"):
         cli_main.dispatch(parser, parser.parse_args(["config", "--set", "perception:method=refused"]))
+    # What the first one that has it refuses is not left to the next.
+    services["third"] = {"planning": None}
+    catalog.deployments = {"third": None, "second": None}
+    changed.clear()
+    with pytest.raises(cli_manifest.OpenADKitError, match="third refuses it"):
+        cli_main.dispatch(parser, parser.parse_args(["config", "--set", "planning:mode=refused"]))
+    assert changed == []
 
 
 def test_launch_args_exported_in_the_shell_are_checked_too(tmp_path, monkeypatch):

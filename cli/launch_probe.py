@@ -8,7 +8,8 @@ the config overrides are applied:
 The launch system evaluates the launch files as it would for a run: includes,
 conditions and substitutions. Only the last step is replaced: a process is not
 started and a composable node is not loaded, but written down with the
-parameters it would be given. Prints one line, RESULT and a JSON object:
+parameters it would be given. Prints one line, RESULT and a JSON object, or
+else exits with what the launch system says is wrong:
 
 - arguments: each launch argument the files declare, with its default and
   description.
@@ -27,6 +28,7 @@ an evidence cell runs it on every ROS distro.
 import builtins
 import functools
 import json
+import logging
 import os
 import re
 import sys
@@ -175,6 +177,19 @@ declare_argument, DeclareLaunchArgument.execute = DeclareLaunchArgument.execute,
 start_node, Node.execute = Node.execute, start
 LoadComposableNodes.execute = load
 
+class Errors(logging.Handler):
+    """What the launch system logs as an error, such as a file it cannot find."""
+
+    def __init__(self):
+        super().__init__(logging.ERROR)
+        self.messages = []
+
+    def emit(self, record):
+        self.messages.append(" ".join(record.getMessage().split()))
+
+
+errors = Errors()
+logging.getLogger("launch").addHandler(errors)
 words = sys.argv[1:]
 launch_file = [word for word in words if ":=" not in word]
 passed = [tuple(word.split(":=", 1)) for word in words if ":=" in word]
@@ -184,7 +199,10 @@ service = launch.LaunchService(argv=[f"{name}:={value}" for name, value in passe
 service.include_launch_description(launch.LaunchDescription([
     IncludeLaunchDescription(AnyLaunchDescriptionSource(path), launch_arguments=passed)]))
 if service.run() != 0:
-    sys.exit("the launch files could not be evaluated")
+    reason = errors.messages[-1].partition("(see debug for traceback): ")[2] if errors.messages else ""
+    # Without the search path of a package not found, or the object a substitution is.
+    reason = re.sub(r", searching: \[.*?\]|, expanded from '<[^']*>'", "", reason).strip('"')
+    sys.exit(reason or "the launch files could not be evaluated")
 
 # A group passed directly comes from a file when every value of it equals that
 # file's. One parameter alone would match many files by chance.

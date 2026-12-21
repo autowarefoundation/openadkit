@@ -118,6 +118,14 @@ setting the shell gave wins over a later change in a kit.
 - **A launch argument** of a kit or the shell: `validate`, `run` and `restart`
   refuse one that the service's command already passes, and warn about one the
   launch files do not declare.
+- **A value the launch files cannot be read with,** such as a controller that
+  has no parameter file or a vehicle whose package is not built: `--set` reads
+  the launch files of each service that the changed setting or argument
+  reaches, without starting them. It refuses the change when they could be read
+  before it, and names what the launch system says is wrong. `validate`, `run`
+  and `restart` warn about it.
+- **A node parameter's type:** `--set` refuses a value of another type than
+  the parameter's, such as text for a number. Its range is not checked.
 - **A config override of a file no node reads:** a parameter file can exist in
   two packages while the nodes are given one. `validate` names an override of
   the other copy, with the file the nodes read.

@@ -111,7 +111,7 @@ class Unsupported(OpenADKitError):
 
 
 class UnknownName(OpenADKitError):
-    """A service or node the deployment does not have; another one of its kit may."""
+    """A setting, service, node or parameter the deployment does not have; another one of its kit may."""
 
 
 class UsageError(OpenADKitError):

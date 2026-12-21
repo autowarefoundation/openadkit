@@ -446,11 +446,12 @@ def warn_unread_overrides(root: Path, deployment: Deployment, selection: Selecti
     # The launch files are read in the images: without one of them a file may only look unread.
     if not services or not all(compose.image_present(service.image) for service in services.values()):
         return
-    try:
-        found = nodes.read(services.values())
-    except OpenADKitError as error:
-        print(f"note: the config overrides are not checked: {error}", file=sys.stderr)
+    probed = nodes.probe_all(services.values())
+    # So does a service whose launch files cannot be read; probe_all names it.
+    if len(probed) < len(services):
+        print("note: the config overrides are not checked", file=sys.stderr)
         return
+    found = [node for _, theirs in probed.values() for node in theirs]
     for path, instead in nodes.unread_overrides(directories, found):
         print(
             f"warning: {shown_path(root, path)} changes nothing: no node of {deployment.name} reads that file; "
@@ -964,9 +965,10 @@ def config_command(root: Path, catalog: Catalog, deployment: Deployment, args: a
             if not separator:
                 raise UsageError(f"--set takes NAME=VALUE, got {item!r}")
             changes.append((name, value))
-        # A node parameter is named SERVICE:NODE:PARAMETER. Its parameters are written to
+        # A node parameter is named SERVICE:NODE:PARAMETER, where a node the launch files give
+        # no name goes by its plugin, as @pkg::Plugin. Its parameters are written to
         # other files than settings are, so one command changes one or the other, whole.
-        parameters = [change for change in changes if change[0].count(":") == 2]
+        parameters = [change for change in changes if change[0].count(":") >= 2]
         if parameters and len(parameters) < len(changes):
             raise UsageError("change node parameters in a command of their own, apart from settings and launch arguments")
         (edit_parameters if parameters else edit_settings)(root, catalog, deployment, args, changes)

@@ -176,7 +176,9 @@ def probe(service: LaunchService) -> tuple[dict[str, tuple[str | None, str]], li
 
 
 def probe_all(services: Iterable[LaunchService]) -> dict[str, tuple[dict[str, tuple[str | None, str]], list[Node]]]:
-    """probe() for every service whose image is here, by service name."""
+    """probe() for every service whose image is here, by service name. One
+    whose launch files cannot be read is named and left out, so the others'
+    nodes are still found."""
     present = []
     for service in services:
         if image_present(service.image):
@@ -184,7 +186,14 @@ def probe_all(services: Iterable[LaunchService]) -> dict[str, tuple[dict[str, tu
         else:
             print(f"note: the launch files of {service.name} are not read: {service.image} is not pulled yet", file=sys.stderr)
     with ThreadPoolExecutor(max_workers=8) as pool:
-        return dict(zip((service.name for service in present), pool.map(probe, present), strict=True))
+        futures = {service.name: pool.submit(probe, service) for service in present}
+    found: dict[str, tuple[dict[str, tuple[str | None, str]], list[Node]]] = {}
+    for name, future in futures.items():
+        try:
+            found[name] = future.result()
+        except OpenADKitError as error:
+            print(f"note: the launch files of {name} are not read: {error.__cause__ or error}", file=sys.stderr)
+    return found
 
 
 def read(services: Iterable[LaunchService]) -> list[Node]:

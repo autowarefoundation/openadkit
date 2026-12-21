@@ -30,7 +30,8 @@ parameter  planning:motion_velocity_planner:obstacle_stop.stop_planning.stop_mar
 The launch arguments, the nodes and their parameters are read from each
 service's image: the CLI evaluates the service's launch files there without
 starting a process. It takes a few seconds, needs no running deployment, and
-skips a service whose image is not pulled yet.
+skips a service whose image is not pulled yet or whose launch files cannot be
+read, and names it.
 
 - **A node is named by its service and the end of its name** that no other
   node of the service has, as `--service` and `--find` print it, such as

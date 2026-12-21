@@ -3722,6 +3722,38 @@ def test_a_probe_names_each_node_and_the_file_each_parameter_comes_from(tmp_path
     assert "the launch files of planning are not read: planning-image is not pulled yet" in capsys.readouterr().err
 
 
+def test_a_service_whose_launch_files_cannot_be_read_leaves_the_others(tmp_path, monkeypatch, capsys):
+    import main as cli_main
+    services = cli_launch_args.launch_services(*launch_selection(tmp_path, monkeypatch))
+    monkeypatch.setattr(cli_nodes, "image_present", lambda image: True)
+    read = "/opt/autoware/control_config/share/control_config/config/validator/validator.param.yaml"
+
+    def run_in_image(service, script, arguments):
+        if service.name == "map":
+            raise cli_manifest.OpenADKitError("No such file or directory: 'map.param.yaml'")
+        return {"arguments": {}, "nodes": [{"name": "/planning/planner", "namespace": "/planning", "executable": "planner/Planner",
+                                            "container": True, "sources": [{"file": read, "values": {"rate": 1.0}, "layers": {}, "sections": {}}]}]}
+
+    monkeypatch.setattr(cli_nodes, "run_in_image", run_in_image)
+    # --find and a parameter's --set still find the other services' nodes.
+    assert [node.label for node in cli_nodes.read(services.values())] == ["planning:planner"]
+    assert "note: the launch files of map are not read: No such file or directory: 'map.param.yaml'" in capsys.readouterr().err
+    # map's nodes may read an override that only looks unread, so validate does not name it.
+    kit = tmp_path / "kit/config"
+    (kit / "autoware/validator/config").mkdir(parents=True)
+    (kit / "autoware/validator/config/validator.param.yaml").write_text("/**:\n  ros__parameters: {}\n")
+    deployment = types.SimpleNamespace(
+        name="custom", base=object(), overlay_paths={"OPENADKIT_CONFIG_KIT": kit, "OPENADKIT_CONFIG_DEPLOYMENT": None})
+    monkeypatch.setattr(cli_launch_args, "launch_services", lambda deployment, selection: services)
+    monkeypatch.setattr(cli_compose, "image_present", lambda image: True)
+    cli_main.warn_unread_overrides(tmp_path, deployment, None)
+    stderr = capsys.readouterr().err
+    assert "note: the config overrides are not checked" in stderr and "changes nothing" not in stderr
+    monkeypatch.setattr(cli_nodes, "run_in_image", lambda service, script, arguments: run_in_image(services["planning"], script, arguments))
+    cli_main.warn_unread_overrides(tmp_path, deployment, None)
+    assert "kit/config/autoware/validator/config/validator.param.yaml changes nothing" in capsys.readouterr().err
+
+
 def test_a_running_node_shows_where_its_values_differ(tmp_path, monkeypatch):
     import main as cli_main
     service = cli_launch_args.launch_services(*launch_selection(tmp_path, monkeypatch))["planning"]
@@ -3884,6 +3916,21 @@ def test_a_node_is_named_by_its_service_and_the_shortest_end_of_its_name(tmp_pat
     # As ROS names it, with the full name and without the service.
     with pytest.raises(cli_manifest.UsageError, match="name a node parameter as SERVICE:NODE:PARAMETER"):
         cli_main.launch_service(deployment, services, "/sensing/lidar/left/driver")
+
+
+def test_a_node_named_by_its_plugin_takes_its_parameters_from_set(tmp_path, monkeypatch):
+    import main as cli_main
+    services = cli_launch_args.launch_services(*launch_selection(tmp_path, monkeypatch))
+    # A composable node the launch files give no name goes by its plugin, whose name holds colons.
+    found = [probed_node(services["planning"], "/localization/@autoware::ekf::Ekf", rate=(1.0, "/x.yaml", None))]
+    assert cli_main.node_named(types.SimpleNamespace(name="custom"), services, found, "planning:@autoware::ekf::Ekf") is found[0]
+    called = []
+    monkeypatch.setattr(cli_main, "edit_parameters", lambda *arguments: called.append("parameters"))
+    monkeypatch.setattr(cli_main, "edit_settings", lambda *arguments: called.append("settings"))
+    for name in ("planning:planner:margin", "planning:@autoware::ekf::Ekf:rate", "planning:module_preset", "VALUE"):
+        args = types.SimpleNamespace(set=[f"{name}=1"], unset=[], service=None, find=None, node=None)
+        cli_main.config_command(tmp_path, types.SimpleNamespace(kind="kit"), None, args)
+    assert called == ["parameters", "parameters", "settings", "settings"]
 
 
 def test_a_kit_wide_launch_argument_needs_only_one_deployment_with_the_service(tmp_path, monkeypatch):

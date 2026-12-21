@@ -135,6 +135,9 @@ setting the shell gave wins over a later change in a kit.
 
 ## Limits
 
+- The pinned release runs a kit, so in a kit that pins v2.2.0 or older,
+  `openadkit config` prints the Compose model and takes no `--find` or
+  `--set`. Pin a newer release to use them.
 - A value with a backslash, or with both kinds of quote, is not written by
   `--set`: edit the file.
 - A `<SERVICE>_LAUNCH_ARGS` line that is built on other settings, such as

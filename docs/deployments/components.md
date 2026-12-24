@@ -16,6 +16,9 @@ only those it needs, as services that talk over ROS 2.
 | `api` | `vehicle-system` | Serves the [Autoware AD API](https://autowarefoundation.github.io/autoware-documentation/main/design/autoware-architecture-v1/interfaces/ad-api/) |
 | `simulator` | `simulator` | Simulates the vehicle |
 | `simulated-perception` | `simulator` | Simulates what perception would see |
+| `carla-interface` | `simulator` | Connects Autoware to CARLA. Only the amd64 image has the CARLA client |
+| `mrm-state-relay`, `traffic-light-relay` | `simulator` | Pass two topics between Autoware and Scenario Simulator |
+| `rosbag` | `sensing-perception` | Plays the recording of Logging Simulation |
 | `visualizer` | `visualizer` | Shows [RViz in the browser](../getting-started/configuration.md#visualizer) |
 
 The AD API is the way in from outside: use it to initialize localization, set a

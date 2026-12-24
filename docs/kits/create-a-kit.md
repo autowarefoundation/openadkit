@@ -18,6 +18,7 @@ own vehicle](#use-your-vehicle).
 
 ```text
 my-kit/
+├── .github/workflows/      # tests the kit on GitHub Actions
 ├── openadkit.json          # the release it extends, and its deployments
 ├── settings.env            # settings
 ├── config/autoware/        # parameters
@@ -114,9 +115,13 @@ The deployments are entries in `openadkit.json`:
 }
 ```
 
-Remove the entry and the directory of one you do not use. For a new one, add an
-entry; it needs a directory only for files of its own. The name is yours, but
-not that of a deployment of the release.
+Remove the entry and the directory of one you do not use: `openadkit fetch`
+without a name downloads the data of all of them. For a new one, add an entry;
+it needs a directory only for files of its own.
+
+The name is yours, but not that of a deployment of the release. Use it in one
+kit only: kits on the same host would share its host settings file and its
+results.
 
 ## Check Your Kit
 
@@ -124,6 +129,9 @@ not that of a deployment of the release.
 openadkit validate                                  # every deployment
 openadkit run my-kit-planning-simulation --verify   # the base's test
 ```
+
+On GitHub, the kit's [workflow](kit-guide.md#on-github-actions) does both for
+each deployment.
 
 To go deeper, see the [Kit Guide](kit-guide.md) for each way to change the base,
 and for upgrades and debugging, and [Manifest and Output](reference.md) for

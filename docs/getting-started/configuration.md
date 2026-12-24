@@ -68,8 +68,9 @@ openadkit fetch planning-simulation --force     # repair: download again
 openadkit clean planning-simulation             # delete, after asking
 ```
 
-`fetch` includes the data of the GPU mode. `clean` also deletes what other
-deployments share, and names them before it asks.
+`fetch` includes the data of the GPU mode; `validate` checks it only with
+`--gpu`. `clean` also deletes what other deployments share, and names them
+before it asks.
 
 ### Use Your Own
 

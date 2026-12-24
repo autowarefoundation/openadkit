@@ -433,12 +433,20 @@ def note_shell_settings(selection: Selection) -> Selection:
     return selection
 
 
-def warn_host_settings(root: Path, deployment: Deployment) -> None:
+def warn_old_settings(root: Path, deployment: Deployment) -> None:
+    """Name what an older release's settings files hold that is elsewhere now."""
+    moved = settings.moved_settings(deployment)
+    warn_host_settings(root, deployment, moved)
+    warn_moved_settings(root, deployment, moved)
+
+
+def warn_host_settings(root: Path, deployment: Deployment, moved: dict[str, str]) -> None:
     """Say that the host settings file is deprecated, and where its settings go."""
     host_file = deployment.host_settings
     if not host_file.is_file():
         return
-    names = ", ".join(dict.fromkeys(settings.defined_names(host_file)))
+    # warn_moved_settings says where the others go.
+    names = ", ".join(name for name in dict.fromkeys(settings.defined_names(host_file)) if name not in moved)
     kept = (
         f"{KIT_DEPLOYMENTS_DIRECTORY}/{deployment.name}/settings.env of this kit" if deployment.base
         else "the settings.env of a kit (openadkit new)"
@@ -448,6 +456,26 @@ def warn_host_settings(root: Path, deployment: Deployment) -> None:
         f"warning: the host settings file {shown_path(root, host_file)} is deprecated, "
         f"and v3.0.0 will not read it: {move}"
     )
+
+
+def warn_moved_settings(root: Path, deployment: Deployment, moved: dict[str, str]) -> None:
+    """Name each setting of a kit's or this host's files that is a launch
+    argument now: nothing reads it, so it would change nothing without a word."""
+    for path in deployment.env_files(True):
+        found = {name: moved[name] for name in settings.defined_names(path) if name in moved}
+        if not found:
+            continue
+        # The files `config` writes: the kit's and the deployment's. Any other needs a kit first.
+        of_kit = deployment.base is not None and path.name == "settings.env" and path.parent in (deployment.root, deployment.directory)
+        words = [f"--unset {name}" for name in found] if of_kit else []
+        words += [f"--set {argument}=VALUE" for argument in found.values()]
+        if of_kit and path.parent == deployment.directory:
+            words.insert(0, deployment.name)
+        compose.say_once(
+            f"warning: {shown_path(root, path)} sets {', '.join(found)}, which changes nothing: "
+            + ", ".join(f"{name} is now the launch argument {argument}" for name, argument in found.items())
+            + f". {'Change it' if of_kit else 'Set it in a kit'} with: openadkit config {' '.join(words)}"
+        )
 
 
 def warn_unread_overrides(root: Path, deployment: Deployment, selection: Selection) -> None:
@@ -774,7 +802,7 @@ def select(root: Path, catalog: Catalog, deployment: Deployment, args: argparse.
         warn_unread_kit_files(root, tuple(catalog.deployments))
     if getattr(args, "ws", None):
         deployment.use_workspace(Path(args.ws).expanduser().resolve())
-    warn_host_settings(root, deployment)
+    warn_old_settings(root, deployment)
     compose.ensure_runtime_user()
     return note_shell_settings(settings.resolve(
         deployment, catalog, getattr(args, "ros_distro", None), getattr(args, "gpu", False),
@@ -1141,6 +1169,10 @@ def edit_settings(
             assignments[name] = shlex.join(held)
         else:
             removals.append(name)
+    # Its own check: a name that one of the deployment's files still sets counts as known below.
+    moved = {name: argument for name, argument in settings.moved_settings(deployment).items() if name in assignments}
+    if moved:
+        raise UnknownName(", ".join(f"{name} is a launch argument now: set {argument}" for name, argument in moved.items()))
     unknown = sorted(set(assignments).difference(settings.known_settings(deployment, catalog.pinned)))
     if unknown:
         raise UnknownName(
@@ -1319,7 +1351,7 @@ def clean_command(root: Path, catalog: Catalog, deployment: Deployment, args: ar
     if not deployment.data:
         print("no data resources declared")
         return 0
-    warn_host_settings(root, deployment)
+    warn_old_settings(root, deployment)
     selection = note_shell_settings(settings.resolve(deployment, catalog, data_only=True))
     installed = data.check_installed_data(deployment, selection)
     compose.require_stopped(deployment)
@@ -1409,7 +1441,7 @@ def restart_command(args: argparse.Namespace) -> int:
     deployment = get_deployment(root, catalog, state["deployment"])
     if state["workspace"]:
         deployment.use_workspace(Path(state["workspace"]))
-    warn_host_settings(root, deployment)
+    warn_old_settings(root, deployment)
     # The settings the shell gave `run`, unless this shell gives them again: they stay until `stop`.
     for name, value in state.get("shell", {}).items():
         os.environ.setdefault(name, value)

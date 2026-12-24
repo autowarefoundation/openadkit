@@ -204,6 +204,16 @@ def test_every_ros2_launch_service_takes_its_launch_args_setting(compose_context
         assert services["carla-interface"].fixed["timeout"] == "CARLA_LOAD_TIMEOUT"
 
 
+def test_every_moved_setting_names_a_launch_argument_the_deployments_pass(compose_context):
+    passed = {
+        (setting, argument) for name in compose_context.deployments
+        for setting, words in settings.launch_arguments(catalog.get_deployment(ROOT, compose_context, name), False).items()
+        for argument in words
+    }
+    moved = [name.split(":") for name in settings.MOVED_SETTINGS.values()]
+    assert {(launch_args.passthrough_setting(service), argument) for service, argument in moved} <= passed
+
+
 def test_a_gpu_settings_file_replaces_a_launch_argument_and_keeps_the_others(compose_context):
     # Compose alone would replace PLANNING_LAUNCH_ARGS whole with what settings.gpu.env gives it.
     deployment = catalog.get_deployment(ROOT, compose_context, "planning-simulation")

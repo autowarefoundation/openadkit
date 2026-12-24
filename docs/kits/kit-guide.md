@@ -190,6 +190,34 @@ Each release tests every extension point on an [example
 kit](https://github.com/autowarefoundation/openadkit/tree/main/.github/scripts/evidence/example-kit).
 It is also a good one to copy from.
 
+### On GitHub Actions
+
+A kit made from an installed release also has a workflow,
+`.github/workflows/openadkit.yaml`. On each pull request and push to `main`, it
+has one job for each deployment of the kit and each ROS distro that deployment
+supports. The job builds the workspace, validates the deployment and runs it
+with `--verify`, on the release the kit pins. It uploads the results and the
+service logs.
+
+- **The kit is the root of its repository:** GitHub runs workflows only from
+  there.
+- **Fewer jobs:** [remove the
+  deployments](create-a-kit.md#add-or-remove-a-deployment) you do not use, or
+  narrow their `rosDistros`.
+- **No verify step:** the job of such a deployment fails, so give it one, as
+  above.
+- **GPU:** the runners have none. A deployment that requires one is only built
+  and validated.
+- **Private repositories:** the standard runner has half the cores and memory it
+  has in a public one, so Planning and Logging Simulation can time out. Set
+  `runs-on` of the `kit` job to a larger runner.
+- **A runner of your own** must be a fresh machine for each job. A job removes
+  the images it does not use and leaves its deployment running, and the next job
+  cannot start beside it.
+
+The workflow is the kit's own: `openadkit upgrade` and a new `extends` do not
+change it.
+
 ## Debug a Node
 
 [`openadkit logs`, `shell` and

@@ -143,10 +143,14 @@ setting the shell gave wins over a later change in a kit.
   `--set`. Pin a newer release to use them.
 - A value with a backslash, or with both kinds of quote, is not written by
   `--set`: edit the file.
+- A kit can replace a launch argument its base passes, but not drop it: the
+  `<SERVICE>_LAUNCH_ARGS` of all files merge by argument name.
+- `--find`, `--service` and `--node` miss a node that an event handler starts:
+  the launch files are read without starting a process.
 - A `<SERVICE>_LAUNCH_ARGS` line that is built on other settings, such as
   `${VEHICLE_MODEL}`, is not edited by argument: edit the file.
 - A settings file of a kit that sets a name the deployment does not use gets
-  no warning, when the name was written there by hand.
+  no warning, unless it is a setting of v2.2.0 that is a launch argument now.
 - A config override file the command edits is written again as YAML, without
   the comments it had.
 - Without a deployment, a change is checked against the first deployment of

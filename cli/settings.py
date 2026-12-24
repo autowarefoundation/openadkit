@@ -47,6 +47,39 @@ SHELL = Path("the shell")
 # A value a settings file holds without quotes.
 PLAIN_VALUE = re.compile(r"[A-Za-z0-9_./:@%+,=-]*")
 
+# The settings of v2.2.0 and older that only renamed one launch argument of one
+# service, by the launch argument each is now, as `config --set` takes it.
+MOVED_SETTINGS = {
+    "CHECK_EXTERNAL_EMERGENCY_HEARTBEAT": "control:check_external_emergency_heartbeat",
+    "LATERAL_CONTROLLER_MODE": "control:lateral_controller_mode",
+    "LONGITUDINAL_CONTROLLER_MODE": "control:longitudinal_controller_mode",
+    "CONTROL_MODULE_PRESET": "control:module_preset",
+    "LANELET2_MAP_FILE": "map:lanelet2_map_file",
+    "POINTCLOUD_MAP_FILE": "map:pointcloud_map_file",
+    "LIDAR_DETECTION_MODEL": "perception:lidar_detection_model",
+    "OCCUPANCY_GRID_MAP_METHOD": "perception:occupancy_grid_map_method",
+    "ENABLE_ALL_MODULES_AUTO_MODE": "planning:enable_all_modules_auto_mode",
+    "IS_SIMULATION_MODE": "planning:is_simulation",
+    "PLANNING_MODULE_PRESET": "planning:module_preset",
+    "PLANNING_SETTING": "planning:planning_setting",
+    "LAUNCH_SENSING_DRIVER": "sensing:launch_sensing_driver",
+    "LAUNCH_DUMMY_PERCEPTION": "simulated-perception:launch_dummy_perception",
+    "LAUNCH_OCCUPANCY_GRID_MAP": "simulated-perception:launch_occupancy_grid_map",
+    "PERCEPTION_ENABLE_DETECTION_FAILURE": "simulated-perception:perception/enable_detection_failure",
+    "PERCEPTION_ENABLE_OBJECT_RECOGNITION": "simulated-perception:perception/enable_object_recognition",
+    "PERCEPTION_USE_BASE_LINK_Z": "simulated-perception:perception/use_base_link_z",
+    "SENSING_VISIBLE_RANGE": "simulated-perception:sensing/visible_range",
+    "USE_POINTCLOUD_CONTAINER": "simulated-perception:use_pointcloud_container",
+    "INITIAL_ENGAGE_STATE": "simulator:initial_engage_state",
+    "LAUNCH_DUMMY_DOORS": "simulator:launch_dummy_doors",
+    "LAUNCH_DUMMY_VEHICLE": "simulator:launch_dummy_vehicle",
+    "LAUNCH_SCENARIO_SIMULATOR_V2_ADAPTER": "simulator:launch_scenario_simulator_v2_adapter",
+    "LOCALIZATION_SIM_MODE": "simulator:localization_sim_mode",
+    "LAUNCH_DUMMY_DIAG_PUBLISHER": "system:launch_dummy_diag_publisher",
+    "LAUNCH_SYSTEM_MONITOR": "system:launch_system_monitor",
+    "LAUNCH_VEHICLE_INTERFACE": "vehicle:launch_vehicle_interface",
+}
+
 
 def defined_names(path: Path) -> list[str]:
     """The settings an env file assigns, in order."""
@@ -92,6 +125,16 @@ def known_settings(deployment: Deployment, pinned: bool = False) -> dict[str, st
     return {
         name: default for name, default in known.items()
         if name != "ROS_DISTRO" and not name.startswith("OPENADKIT_") and not (pinned and name.endswith("_IMAGE"))
+    }
+
+
+def moved_settings(deployment: Deployment) -> dict[str, str]:
+    """MOVED_SETTINGS, without one that a kit's own files still read, such as
+    its Compose file: there it sets what it always did."""
+    texts = [path.read_text(errors="ignore") for path in setting_files(deployment)]
+    return {
+        name: argument for name, argument in MOVED_SETTINGS.items()
+        if not any(re.search(rf"(?<!\$)\$\{{?{name}\b", text) for text in texts)
     }
 
 

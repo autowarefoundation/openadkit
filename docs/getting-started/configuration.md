@@ -116,6 +116,9 @@ setting the shell gave wins over a later change in a kit.
 ## What Is Checked
 
 - **A setting name the deployment does not use** is refused by `--set`.
+- **A setting of v2.2.0 that is a launch argument now,** such as
+  `LATERAL_CONTROLLER_MODE`: `validate`, `run` and `restart` name the launch
+  argument to set instead, and `--set` refuses the old name.
 - **A launch argument** of a kit or the shell: `validate`, `run` and `restart`
   refuse one that the service's command already passes, and warn about one the
   launch files do not declare.

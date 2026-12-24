@@ -3904,6 +3904,28 @@ def test_set_edits_the_kit_for_all_of_its_deployments_or_for_one(tmp_path):
     assert result.returncode == 2 and "in a command of their own" in result.stderr
 
 
+def test_validate_names_the_launch_argument_a_moved_setting_is_now(tmp_path):
+    root, _ = runtime_tree(tmp_path)
+    kit = extending_kit(tmp_path, root)
+    fake_docker(tmp_path)
+    (kit / "settings.env").write_text("LATERAL_CONTROLLER_MODE=pure_pursuit\n")
+    host_settings(root, "LANELET2_MAP_FILE=my.osm\nPLANNING_SETTING=mine\n", name="custom")
+    # A name the kit's own files read is the kit's: it does what it always did.
+    with (kit / "deployments/custom/compose.yaml").open("a") as own:
+        own.write("    command: plan ${PLANNING_SETTING}\n")
+    result = run_cli(root, "validate", "custom", directory=kit)
+    assert result.returncode == 0, result.stderr
+    assert [line for line in result.stderr.splitlines() if "which changes nothing" in line] == [
+        "warning: settings.env sets LATERAL_CONTROLLER_MODE, which changes nothing: LATERAL_CONTROLLER_MODE is now the "
+        "launch argument control:lateral_controller_mode. Change it with: openadkit config "
+        "--unset LATERAL_CONTROLLER_MODE --set control:lateral_controller_mode=VALUE",
+        "warning: ~/.config/openadkit/custom.env sets LANELET2_MAP_FILE, which changes nothing: LANELET2_MAP_FILE is now the "
+        "launch argument map:lanelet2_map_file. Set it in a kit with: openadkit config --set map:lanelet2_map_file=VALUE",
+    ]
+    result = run_cli(root, "config", "--set", "LATERAL_CONTROLLER_MODE=mpc", directory=kit)
+    assert result.returncode == 1 and "is a launch argument now: set control:lateral_controller_mode" in result.stderr
+
+
 def test_a_node_is_named_by_its_service_and_the_shortest_end_of_its_name(tmp_path, monkeypatch):
     import main as cli_main
     services = cli_launch_args.launch_services(*launch_selection(tmp_path, monkeypatch))

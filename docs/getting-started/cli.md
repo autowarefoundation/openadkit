@@ -213,6 +213,11 @@ To keep a change, make a kit with `openadkit new`: its `settings.env` is read
 after the deployment's. See the [Kit Guide](../kits/kit-guide.md#1-settings).
 The release's own files are not yours to edit: an upgrade replaces them.
 
+!!! warning "The host settings file is deprecated"
+
+    2.x still reads `~/.config/openadkit/<deployment>.env`, after every other
+    file, with a warning. v3.0.0 will not: move its settings to a kit or the shell.
+
 A setting is a host path, an option of Open AD Kit's own services, or a value
 that several services share, such as `VEHICLE_MODEL`. A launch argument of one
 service is in that service's `<SERVICE>_LAUNCH_ARGS` setting, where a file read
@@ -225,6 +230,7 @@ one command, see [Configuration](configuration.md).
 
 | Directory | Default | With `OPENADKIT_HOME` |
 | --- | --- | --- |
+| Host settings files (deprecated) | `~/.config/openadkit` (or under `XDG_CONFIG_HOME`) | `settings/` |
 | Run records, which `restart` reads | `~/.local/state/openadkit` (or under `XDG_STATE_HOME`) | `state/` |
 | Installed releases | `~/.local/share/openadkit` (or under `XDG_DATA_HOME`) | `releases/` |
 | Results and recordings | `~/openadkit-output/<deployment>/{results,recordings}` | `output/` |

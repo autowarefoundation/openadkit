@@ -47,7 +47,7 @@ What a kit made with `openadkit new` builds on:
 - The kit's layout: `settings.env`, `config/autoware/` and `overlay_ws/` at its
   root for every deployment, and `deployments/<name>/` for the `settings.env`,
   `config/autoware/` and `compose.yaml` of one. They apply in the order base,
-  kit, deployment.
+  kit, deployment, host settings file.
 - `deployments/shared/services/autoware.yaml`, the service a kit's own services
   extend: the host network, the DDS settings, the config overrides, the overlay
   workspace and the healthcheck that fails when a process of the service's
@@ -71,6 +71,8 @@ See [Create a Kit](../kits/create-a-kit.md) and the
 - `OPENADKIT_HOME` and the directories under it.
 - A setting given in the shell wins over the settings files, and `restart`
   gives it again.
+- The host settings file `~/.config/openadkit/<deployment>.env`, with the
+  settings below. It is deprecated: 2.x reads it with a warning, v3.0.0 will not.
 - The `results` and `recordings` directories under the output directory.
 - These settings of a deployment's `settings.env`, of a kit's and of the
   shell: the data destination variables, `VEHICLE_MODEL`, `SENSOR_MODEL`,

@@ -1995,7 +1995,7 @@ This page lists what that promise covers. Within one major version:</p>
 <li>The kit's layout: <code>settings.env</code>, <code>config/autoware/</code> and <code>overlay_ws/</code> at its
   root for every deployment, and <code>deployments/&lt;name&gt;/</code> for the <code>settings.env</code>,
   <code>config/autoware/</code> and <code>compose.yaml</code> of one. They apply in the order base,
-  kit, deployment.</li>
+  kit, deployment, host settings file.</li>
 <li><code>deployments/shared/services/autoware.yaml</code>, the service a kit's own services
   extend: the host network, the DDS settings, the config overrides, the overlay
   workspace and the healthcheck that fails when a process of the service's
@@ -2018,6 +2018,8 @@ This page lists what that promise covers. Within one major version:</p>
 <li><code>OPENADKIT_HOME</code> and the directories under it.</li>
 <li>A setting given in the shell wins over the settings files, and <code>restart</code>
   gives it again.</li>
+<li>The host settings file <code>~/.config/openadkit/&lt;deployment&gt;.env</code>, with the
+  settings below. It is deprecated: 2.x reads it with a warning, v3.0.0 will not.</li>
 <li>The <code>results</code> and <code>recordings</code> directories under the output directory.</li>
 <li>These settings of a deployment's <code>settings.env</code>, of a kit's and of the
   shell: the data destination variables, <code>VEHICLE_MODEL</code>, <code>SENSOR_MODEL</code>,

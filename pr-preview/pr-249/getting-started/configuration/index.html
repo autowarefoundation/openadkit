@@ -2025,6 +2025,9 @@ setting the shell gave wins over a later change in a kit.</p>
 <h2 id="what-is-checked">What Is Checked<a class="headerlink" href="#what-is-checked" title="Permanent link">#</a></h2>
 <ul>
 <li><strong>A setting name the deployment does not use</strong> is refused by <code>--set</code>.</li>
+<li><strong>A setting of v2.2.0 that is a launch argument now,</strong> such as
+  <code>LATERAL_CONTROLLER_MODE</code>: <code>validate</code>, <code>run</code> and <code>restart</code> name the launch
+  argument to set instead, and <code>--set</code> refuses the old name.</li>
 <li><strong>A launch argument</strong> of a kit or the shell: <code>validate</code>, <code>run</code> and <code>restart</code>
   refuse one that the service's command already passes, and warn about one the
   launch files do not declare.</li>
@@ -2049,10 +2052,14 @@ setting the shell gave wins over a later change in a kit.</p>
   <code>--set</code>. Pin a newer release to use them.</li>
 <li>A value with a backslash, or with both kinds of quote, is not written by
   <code>--set</code>: edit the file.</li>
+<li>A kit can replace a launch argument its base passes, but not drop it: the
+  <code>&lt;SERVICE&gt;_LAUNCH_ARGS</code> of all files merge by argument name.</li>
+<li><code>--find</code>, <code>--service</code> and <code>--node</code> miss a node that an event handler starts:
+  the launch files are read without starting a process.</li>
 <li>A <code>&lt;SERVICE&gt;_LAUNCH_ARGS</code> line that is built on other settings, such as
   <code>${VEHICLE_MODEL}</code>, is not edited by argument: edit the file.</li>
 <li>A settings file of a kit that sets a name the deployment does not use gets
-  no warning, when the name was written there by hand.</li>
+  no warning, unless it is a setting of v2.2.0 that is a launch argument now.</li>
 <li>A config override file the command edits is written again as YAML, without
   the comments it had.</li>
 <li>Without a deployment, a change is checked against the first deployment of

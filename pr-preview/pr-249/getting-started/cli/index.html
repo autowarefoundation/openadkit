@@ -2236,6 +2236,11 @@ a path or a password of this host:</p>
 <p>To keep a change, make a kit with <code>openadkit new</code>: its <code>settings.env</code> is read
 after the deployment's. See the <a href="../../kits/kit-guide/#1-settings">Kit Guide</a>.
 The release's own files are not yours to edit: an upgrade replaces them.</p>
+<div class="admonition warning">
+<p class="admonition-title">The host settings file is deprecated</p>
+<p>2.x still reads <code>~/.config/openadkit/&lt;deployment&gt;.env</code>, after every other
+file, with a warning. v3.0.0 will not: move its settings to a kit or the shell.</p>
+</div>
 <p>A setting is a host path, an option of Open AD Kit's own services, or a value
 that several services share, such as <code>VEHICLE_MODEL</code>. A launch argument of one
 service is in that service's <code>&lt;SERVICE&gt;_LAUNCH_ARGS</code> setting, where a file read
@@ -2253,6 +2258,11 @@ one command, see <a href="../configuration/">Configuration</a>.</p>
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>Host settings files (deprecated)</td>
+<td><code>~/.config/openadkit</code> (or under <code>XDG_CONFIG_HOME</code>)</td>
+<td><code>settings/</code></td>
+</tr>
 <tr>
 <td>Run records, which <code>restart</code> reads</td>
 <td><code>~/.local/state/openadkit</code> (or under <code>XDG_STATE_HOME</code>)</td>

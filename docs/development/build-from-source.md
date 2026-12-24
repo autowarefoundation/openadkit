@@ -123,7 +123,7 @@ export OPENADKIT_BUILD={{ registry }}:<build tag>    # for example 123456789-1
 ./openadkit run planning-simulation
 ```
 
-A single `*_IMAGE` setting in the host settings file still replaces one image.
+A single `*_IMAGE` setting in the shell still replaces one image.
 
 Other useful targets:
 

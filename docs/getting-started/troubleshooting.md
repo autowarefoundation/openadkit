@@ -33,8 +33,8 @@ a vehicle, one failed node must not take its whole service down mid-drive.
   again.
 - `run` and `restart` fail when a node dies while the deployment starts, and
   name the service. A map loader that dies there usually
-  cannot find a file: check `MAP_PATH` and the file names in
-  `LANELET2_MAP_FILE` and `POINTCLOUD_MAP_FILE`.
+  cannot find a file: check `MAP_PATH` and the file names in the launch
+  arguments `map:lanelet2_map_file` and `map:pointcloud_map_file`.
 - The `api` service reports a dead node within three minutes, the others within
   ten seconds: its check also covers Autoware's readiness and runs less often.
 - A component that fails to load into a running container is not a process that
@@ -115,12 +115,11 @@ nstat -az UdpRcvbufErrors     # a growing count means drops
 ### ROS 2 nodes on another machine cannot see the stack
 
 DDS stays on loopback by default. To reach other hosts, set
-`CYCLONEDDS_NETWORK_INTERFACE` to the exact LAN or VPN interface name in your
-[host settings file](cli.md#settings)
-(`~/.config/openadkit/<deployment>.env`):
+`CYCLONEDDS_NETWORK_INTERFACE` to the exact LAN or VPN interface name in the
+shell ([Settings](cli.md#settings)):
 
 ```bash
-CYCLONEDDS_NETWORK_INTERFACE=eth0
+CYCLONEDDS_NETWORK_INTERFACE=eth0 openadkit run planning-simulation
 ```
 
 The other host's nodes also need the stack's ROS domain, `ROS_DOMAIN_ID=1`,

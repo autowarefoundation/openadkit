@@ -69,10 +69,13 @@ See [Create a Kit](../kits/create-a-kit.md) and the
 ### Settings and Paths
 
 - `OPENADKIT_HOME` and the directories under it.
-- The host settings file `~/.config/openadkit/<deployment>.env`, and the
-  `results` and `recordings` directories under the output directory.
-- These settings of a deployment's `settings.env` and of the host settings
-  file: the data destination variables, `VEHICLE_MODEL`, `SENSOR_MODEL`,
+- A setting given in the shell wins over the settings files, and `restart`
+  gives it again.
+- The host settings file `~/.config/openadkit/<deployment>.env`, with the
+  settings below. It is deprecated: 2.x reads it with a warning, v3.0.0 will not.
+- The `results` and `recordings` directories under the output directory.
+- These settings of a deployment's `settings.env`, of a kit's and of the
+  shell: the data destination variables, `VEHICLE_MODEL`, `SENSOR_MODEL`,
   `VEHICLE_ID`, `CYCLONEDDS_NETWORK_INTERFACE`, and the visualizer's
   `REMOTE_DISPLAY`, `REMOTE_PASSWORD`, `RVIZ_CONFIG`, `RVIZ_GPU`,
   `WEBSOCKIFY_BIND`, `NOVNC_CERT` and `NOVNC_KEY`.
@@ -126,7 +129,7 @@ release:
   does not depend on them: what it builds on stays [covered](#kits). In v2.0.0
   this page covered the options too.
 - Human-readable output: messages, tables and their wording.
-- The output of `openadkit config`, which is Docker Compose's resolved model.
+- The output of `openadkit compose`, which is Docker Compose's resolved model.
 - A release's own manifests, `openadkit.json` and `deployment.json`, which its
   packaging writes and its own CLI reads.
 - Services that are not Autoware's, such as a simulator's, and Autoware

@@ -31,7 +31,7 @@ services:
       # the Zenoh session up but routing no topics. The CLI sets the selected
       # distro.
       - ROS_DISTRO=${ROS_DISTRO:-humble}
-      # From the host settings file or the shell. The empty defaults keep
+      # From the shell, or a kit's settings. The empty defaults keep
       # `stop`, `status` and `logs` working without them; the command below
       # fails when it needs a listen endpoint.
       - ZENOH_LISTEN=${ZENOH_LISTEN:-}

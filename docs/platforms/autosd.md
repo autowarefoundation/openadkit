@@ -17,12 +17,12 @@ kernel and provides:
 
 ## Generate a Deployment
 
-Compose stays the single source. `openadkit config` prints a deployment's resolved
+Compose stays the single source. `openadkit compose` prints a deployment's resolved
 Compose model, and `platforms/autosd/quadlet.py` translates it:
 
 ```bash
 openadkit fetch planning-simulation
-openadkit config planning-simulation \
+openadkit compose planning-simulation \
   | python3 platforms/autosd/quadlet.py --output out --without visualizer \
       --root-password-hash "$(openssl passwd -6 password)"
 ```
@@ -31,7 +31,7 @@ Use the `openadkit` of an installed release, and `platforms/autosd` from a
 clone of the repository at the same tag (the release bundle does not include
 it): the release's CLI puts the image digests in the model, so the result is
 pinned. A source checkout names the tags of a local build instead. Kits work
-the same way, such as `openadkit config ./my-kit/deployments/<name>`.
+the same way, such as `openadkit compose ./my-kit/deployments/<name>`.
 
 | Output | Contents |
 |--------|----------|

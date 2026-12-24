@@ -65,7 +65,7 @@ and blocks the release.
   time: the ego drives late, and the bundled samples take about three times as
   long as on a 16-vCPU host. The Scenario Simulation cells therefore run at
   half speed (`GLOBAL_REAL_TIME_FACTOR=0.5`, with `GLOBAL_TIMEOUT=400`
-  wall-clock seconds) through the cell's host settings file, so they test the
+  wall-clock seconds), given in the cell's shell, so they test the
   scenarios rather than the runner's size. The Logging Simulation cells replay
   the rosbag at a tenth of its speed (`ROSBAG_RATE=0.1`) for the same reason.
 

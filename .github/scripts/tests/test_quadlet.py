@@ -242,10 +242,10 @@ def test_an_existing_output_is_not_replaced(tmp_path):
         quadlet.write(model(tmp_path), output, [])
 
 
-def test_planning_simulation_translates_from_openadkit_config(tmp_path):
+def test_planning_simulation_translates_from_openadkit_compose(tmp_path):
     """Every service of the real deployment has a translation, through the real command."""
     result = subprocess.run(
-        [str(ROOT / "openadkit"), "config", "planning-simulation"],
+        [str(ROOT / "openadkit"), "compose", "planning-simulation"],
         capture_output=True, text=True, timeout=60, cwd=ROOT,
         # CI installs Compose v5 into ~/.docker, which the new HOME would hide.
         env={**os.environ, "HOME": str(tmp_path), "DOCKER_CONFIG": os.environ.get("DOCKER_CONFIG", str(Path.home() / ".docker"))},

@@ -4,7 +4,8 @@ set -uo pipefail
 
 # Run one evidence cell against a staged kit (run from the kit root):
 #   L0: ./openadkit validate, in a kit for each of its deployments; in one cell
-#       per distro, launch_arguments.py and kit_template.py too
+#       per distro, launch_arguments.py and kit_template.py too, and the launch
+#       pass of `config`
 #   L1: ./openadkit run, which returns once the deployment's healthchecks pass
 #   L2: the deployment's verify step (./openadkit run --verify): the drive to
 #       the goal, or the scenario samples, plus a domain-isolation check when the
@@ -57,29 +58,26 @@ fi
 
 mkdir -p "${out}"
 # Keep everything the CLI writes with this cell's evidence instead of the
-# runner's home: results, run records and host settings, and the downloaded
-# data (left out of the uploaded artifact). A host settings file, or an
-# inherited kit selection, would change the deployment, its data, or its DDS
-# settings under the cell.
+# runner's home: results and run records, and the downloaded data (left out of
+# the uploaded artifact). An inherited kit selection would change the
+# deployment, its data, or its DDS settings under the cell.
 export OPENADKIT_HOME="${out}/home"
 # Cell logs show every docker command the CLI runs.
 export OPENADKIT_VERBOSE=1
 unset OPENADKIT_KIT OPENADKIT_DELEGATED
-settings_dir="${OPENADKIT_HOME}/settings"
 output_dir="${OPENADKIT_HOME}/output"
-mkdir -p "${settings_dir}"
 scenario_output="${output_dir}/${deployment}/results"
 # A 4-vCPU runner cannot run Autoware main in real time: the ego drives late
 # and the samples take three times as long as on 16 vCPUs, past the wall-clock
 # timeout. Half speed gives Autoware the CPU a larger host has per simulated
 # second, so the cell checks the scenarios rather than the runner's size.
 if [ "${scenario}" = true ]; then
-    printf '%s\n' GLOBAL_REAL_TIME_FACTOR=0.5 GLOBAL_TIMEOUT=400 >"${settings_dir}/${deployment}.env"
+    export GLOBAL_REAL_TIME_FACTOR=0.5 GLOBAL_TIMEOUT=400
 fi
 # The same holds for a replayed recording: at a tenth of its speed sensing and
 # perception keep up, and the rosbag waits longer for a slow start.
 if [ "${deployment}" = logging-simulation ]; then
-    printf '%s\n' ROSBAG_RATE=0.1 ROSBAG_READY_TIMEOUT=300 >"${settings_dir}/${deployment}.env"
+    export ROSBAG_RATE=0.1 ROSBAG_READY_TIMEOUT=300
 fi
 
 # Several roles on one host: each gets its own project, logs and Zenoh endpoint.
@@ -123,7 +121,7 @@ role_cli() {
 start_quadlet() {
     local tree="${out}/quadlet" units
     "${cli}" fetch "${deployment}" || return 1
-    "${cli}" config "${deployment}" --ros-distro "${distro}" |
+    "${cli}" compose "${deployment}" --ros-distro "${distro}" |
         python3 "${script_dir}/../../../platforms/autosd/quadlet.py" --output "${tree}" --without visualizer || return 1
     # Only the two trees, and without their owner or modes: cp -a would give
     # the runner's /, /etc and /usr those of the generated tree.
@@ -199,8 +197,12 @@ fi
 # launch argument the catalog deployments pass.
 if [ "$(field launch_arguments)" = all ]; then
     python3 "${script_dir}/launch_arguments.py" "${cli}" "${distro}" 2>&1 | tee "${out}/launch-arguments.log" || l0_rc=1
+    # `openadkit config` reads every service's nodes from its launch files (cli/launch_probe.py),
+    # which reaches into launch_ros: a ROS update that breaks it fails here, on this distro.
+    "${cli}" config "${deployment}" --ros-distro "${distro}" --find frame >"${out}/config-find.log" 2>&1 &&
+        grep -q '^parameter ' "${out}/config-find.log" && ! grep -q 'are not read' "${out}/config-find.log" || l0_rc=1
     # The vehicle and sensor kit of `openadkit new` start as the sample ones of these images.
-    vehicle_image=$("${cli}" config planning-simulation --ros-distro "${distro}" | jq -er '.services.vehicle.image') &&
+    vehicle_image=$("${cli}" compose planning-simulation --ros-distro "${distro}" | jq -er '.services.vehicle.image') &&
         docker run --rm -i -v "${PWD}/cli/templates/kit/overlay_ws/src:/template:ro" "${vehicle_image}" python3 - <"${script_dir}/kit_template.py" 2>&1 |
         tee "${out}/kit-template.log" || l0_rc=1
 fi

@@ -1529,8 +1529,9 @@ openadkit<span class="w"> </span>validate<span class="w"> </span>planning-simula
 openadkit<span class="w"> </span>fetch<span class="w"> </span>planning-simulation<span class="w"> </span>--force<span class="w">     </span><span class="c1"># repair: download again</span>
 openadkit<span class="w"> </span>clean<span class="w"> </span>planning-simulation<span class="w">             </span><span class="c1"># delete, after asking</span>
 </code></pre></div>
-<p><code>fetch</code> includes the data of the GPU mode. <code>clean</code> also deletes what other
-deployments share, and names them before it asks.</p>
+<p><code>fetch</code> includes the data of the GPU mode; <code>validate</code> checks it only with
+<code>--gpu</code>. <code>clean</code> also deletes what other deployments share, and names them
+before it asks.</p>
 <h3 id="use-your-own">Use Your Own<a class="headerlink" href="#use-your-own" title="Permanent link">&para;</a></h3>
 <p>Point the setting at your directory, such as <code>MAP_PATH</code> at a map or
 <code>ROSBAG_PATH</code> at a recording. The CLI uses a directory with your files as it is:

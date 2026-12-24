@@ -959,6 +959,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Test Your Kit">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#on-github-actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On GitHub Actions
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1453,6 +1470,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Test Your Kit">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#on-github-actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On GitHub Actions
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1698,6 +1732,32 @@ yours:</p>
 <p>Each release tests every extension point on an <a href="https://github.com/autowarefoundation/openadkit/tree/main/.github/scripts/evidence/example-kit">example
 kit</a>.
 It is also a good one to copy from.</p>
+<h3 id="on-github-actions">On GitHub Actions<a class="headerlink" href="#on-github-actions" title="Permanent link">&para;</a></h3>
+<p>A kit made from an installed release also has a workflow,
+<code>.github/workflows/openadkit.yaml</code>. On each pull request and push to <code>main</code>, it
+has one job for each deployment of the kit and each ROS distro that deployment
+supports. The job builds the workspace, validates the deployment and runs it
+with <code>--verify</code>, on the release the kit pins. It uploads the results and the
+service logs.</p>
+<ul>
+<li><strong>The kit is the root of its repository:</strong> GitHub runs workflows only from
+  there.</li>
+<li><strong>Fewer jobs:</strong> <a href="../create-a-kit/#add-or-remove-a-deployment">remove the
+  deployments</a> you do not use, or
+  narrow their <code>rosDistros</code>.</li>
+<li><strong>No verify step:</strong> the job of such a deployment fails, so give it one, as
+  above.</li>
+<li><strong>GPU:</strong> the runners have none. A deployment that requires one is only built
+  and validated.</li>
+<li><strong>Private repositories:</strong> the standard runner has half the cores and memory it
+  has in a public one, so Planning and Logging Simulation can time out. Set
+  <code>runs-on</code> of the <code>kit</code> job to a larger runner.</li>
+<li><strong>A runner of your own</strong> must be a fresh machine for each job. A job removes
+  the images it does not use and leaves its deployment running, and the next job
+  cannot start beside it.</li>
+</ul>
+<p>The workflow is the kit's own: <code>openadkit upgrade</code> and a new <code>extends</code> do not
+change it.</p>
 <h2 id="debug-a-node">Debug a Node<a class="headerlink" href="#debug-a-node" title="Permanent link">&para;</a></h2>
 <p><a href="../../getting-started/cli/#look-into-a-running-deployment"><code>openadkit logs</code>, <code>shell</code> and
 <code>record</code></a> work on your

@@ -1417,6 +1417,7 @@ The command mentions packages that are not built; you need them only for <a href
 own vehicle</a>.</p>
 <h2 id="what-is-in-it">What Is in It<a class="headerlink" href="#what-is-in-it" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>my-kit/
+├── .github/workflows/      # tests the kit on GitHub Actions
 ├── openadkit.json          # the release it extends, and its deployments
 ├── settings.env            # settings
 ├── config/autoware/        # parameters
@@ -1486,13 +1487,18 @@ Vehicle</a> turns them into yours.</p>
 <span class="w">  </span><span class="nt">"my-kit-carla-simulation"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"base"</span><span class="p">:</span><span class="w"> </span><span class="s2">"carla-simulation"</span><span class="w"> </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>Remove the entry and the directory of one you do not use. For a new one, add an
-entry; it needs a directory only for files of its own. The name is yours, but
-not that of a deployment of the release.</p>
+<p>Remove the entry and the directory of one you do not use: <code>openadkit fetch</code>
+without a name downloads the data of all of them. For a new one, add an entry;
+it needs a directory only for files of its own.</p>
+<p>The name is yours, but not that of a deployment of the release. Use it in one
+kit only: kits on the same host would share its host settings file and its
+results.</p>
 <h2 id="check-your-kit">Check Your Kit<a class="headerlink" href="#check-your-kit" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>openadkit<span class="w"> </span>validate<span class="w">                                  </span><span class="c1"># every deployment</span>
 openadkit<span class="w"> </span>run<span class="w"> </span>my-kit-planning-simulation<span class="w"> </span>--verify<span class="w">   </span><span class="c1"># the base's test</span>
 </code></pre></div>
+<p>On GitHub, the kit's <a href="../kit-guide/#on-github-actions">workflow</a> does both for
+each deployment.</p>
 <p>To go deeper, see the <a href="../kit-guide/">Kit Guide</a> for each way to change the base,
 and for upgrades and debugging, and <a href="../reference/">Manifest and Output</a> for
 every field of <code>openadkit.json</code>.</p>

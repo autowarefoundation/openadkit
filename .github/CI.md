@@ -1,4 +1,7 @@
-# CI ownership
+# CI
+
+How the pipeline is put together, for who changes it. [RELEASING.md](RELEASING.md) is how to
+make a release.
 
 The pipeline is **build → scan + runtime evidence → validate → package → publish**.
 Workflows own triggers, job ordering, runners and permissions. Scripts own the
@@ -92,7 +95,30 @@ inherited with a fork's `gh-pages`, is not comparable and also uses the
 default-branch head as the baseline. PR previews do not replace the production
 marker.
 
+## Testing a pull request
+
+- **It changes an image's inputs:** the affected images build, amd64 only, for both
+  distros. A branch of this repository then runs the amd64 evidence cells on them
+  before merge. A fork's pull request cannot push images: it stops at the build and
+  scan, and the cells run after merge.
+- **It changes no image,** such as a deployment setting or the CLI: the cells run
+  against the latest successful build of its base branch.
+- **Another branch or commit:** dispatch `evidence.yaml` with `source_ref`.
+
+The cells take the deployments, the CLI and the checks from the tested commit, and the
+images from the build. A pull request's run is never release evidence.
+
 ## Evidence runs
+
+| Level | What a cell checks |
+| --- | --- |
+| L0 | The manifests and Compose files are valid. One cell per distro also checks that the launch files read every argument the deployments pass, and that the vehicle of `openadkit new` still matches the images' sample one |
+| L1 | `openadkit run` returns. After the other checks no service is unhealthy, and one turns so when a node of it is killed |
+| L2 | The deployment's verify step passes, and split roles stay apart |
+| L3 | The example kit only: change its package, build, restart, and see the change |
+
+A deployment that CI cannot run carries `evidence.exempt` with the reason in its
+`deployment.json`. Adding one is a reviewed change, never a way to hide a failing cell.
 
 - **Input:** `build_tag`, `<run_id>-<run_attempt>`, whose `build-metadata-<build_tag>`
   artifact must be available in the repository.

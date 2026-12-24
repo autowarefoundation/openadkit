@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the documentation-site links in the repository's Markdown against a built site.
 
-MkDocs checks the links between its pages in strict mode. It cannot check the
+Zensical checks the links between its pages in strict mode. It cannot check the
 absolute links that READMEs and .github/*.md make to the published site, so a
 page that moves leaves them broken. Run this after a docs build; lint.yaml does.
 """
@@ -17,9 +17,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def site_url(root: Path) -> str:
-    match = re.search(r"^site_url:\s*(\S+)", (root / "mkdocs.yaml").read_text(encoding="utf-8"), re.MULTILINE)
+    match = re.search(r'^site_url = "(\S+)"', (root / "zensical.toml").read_text(encoding="utf-8"), re.MULTILINE)
     if not match:
-        raise SystemExit("mkdocs.yaml has no site_url")
+        raise SystemExit("zensical.toml has no site_url")
     return match.group(1).rstrip("/") + "/"
 
 
@@ -44,7 +44,7 @@ def broken_links(files: list[Path], site: Path, url: str) -> list[str]:
 def main() -> int:
     site = ROOT / "site"
     if not (site / "index.html").is_file():
-        raise SystemExit("no built site; run: mkdocs build")
+        raise SystemExit("no built site; run: zensical build")
     tracked = subprocess.run(
         ["git", "-C", str(ROOT), "ls-files", "*.md"], capture_output=True, text=True, check=True
     ).stdout.split()

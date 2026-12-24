@@ -1,58 +1,43 @@
-# Supported Platforms
-
-[Deployments](../deployments/index.md) run on Ubuntu with Docker Compose, for
-development and simulation. **Platforms** are edge targets on automotive
-operating systems such as AutoSD.
-
-- [AutoSD](autosd.md) — the upstream preview of Red Hat In-Vehicle OS:
-  Quadlet units for Podman and systemd, generated from Compose (experimental)
-
-## Support Matrix
-
-A **supported** path is built and shipped by every release and covered by
-[Compatibility](../releases/compatibility.md); the notes say where CI evidence
-does not reach it. An **experimental** one works but may change in a minor
-release. An **unsupported** one is not built or tested here.
-
-A path that fails its build or validation gate is dropped or marked here, not
-documented as if it worked.
-
-| Path | Tier | Notes |
-|------|------|-------|
-| Ubuntu 22.04 and 24.04 + Docker Compose deployments | **Supported** | Compose validated in CI |
-| Component images, amd64 + arm64 | **Supported** | Built, scanned and run in the evidence cells for both. `sensing-perception-cuda` and `planning-cuda` are amd64-only; only the amd64 `simulator` carries the CARLA client |
-| Jazzy images | **Supported** | A release needs the Humble and the Jazzy evidence cells to pass; Humble is the default |
-| CARLA Simulation | **Supported** | Humble, amd64, NVIDIA GPU; exempt from CI evidence, checked by hand |
-| [AutoSD](autosd.md) with Podman and Quadlet | **Experimental** | Component images, generated from Compose; Planning Simulation only |
-| [EWAOL](https://ewaol.docs.arm.com/en/latest/) | **Unsupported** | Arm's Yocto framework; no assets in this repository |
-
-Other Linux distributions may work but are not tested.
+# Platforms
 
 ## Host Requirements
 
-For deployments, simulation and development:
+Ubuntu 22.04 or 24.04, on amd64 or arm64. Other Linux distributions may work but
+are not tested.
 
-| Resource | Minimum | Recommended |
-|----------|---------|-------------|
+| | Minimum | Recommended |
+|---|---------|-------------|
 | CPU | 8 cores | 16 cores |
 | RAM | 16 GB | 32 GB |
-| GPU | None | NVIDIA with 2 GB+ VRAM for Planning Simulation's GPU mode, 4 GB+ for Logging Simulation's; 8 GB+ for CARLA Simulation, 16 GB recommended |
-| Storage | 50 GB | 100 GB+ SSD |
+| Disk | 50 GB | 100 GB SSD |
 
-Images are published for **amd64** and **arm64**. The GPU modes and CARLA
-Simulation are amd64-only: the CUDA images do not fall back to CPU, so hosts
-without an NVIDIA GPU, and all arm64 hosts, run the CPU images.
+A GPU is optional, except for CARLA Simulation. It must be from NVIDIA, on
+amd64:
 
-On a host below the recommended size Autoware may not keep up in real time;
-Scenario Simulation can then run slower than real time with
-[`GLOBAL_REAL_TIME_FACTOR`](../deployments/scenario-simulation.md#settings).
+| For | GPU memory |
+|-----|------------|
+| Planning Simulation with `--gpu` | 2 GB |
+| Logging Simulation with `--gpu` | 4 GB |
+| CARLA Simulation | 8 GB, 16 GB recommended |
+
+## Support
+
+| What | Level | Notes |
+|------|-------|-------|
+| Docker Compose on Ubuntu | **Supported** | |
+| Humble and Jazzy images, amd64 and arm64 | **Supported** | Humble is the default |
+| CARLA Simulation, and Logging Simulation with `--gpu` | **Supported** | amd64 only, checked by hand |
+| [Planning Simulation with `--gpu`](../deployments/planning-simulation.md#gpu-mode) | **Experimental** | amd64 only, checked by hand |
+| [Split-host roles](../deployments/split-host.md) | **Experimental** | |
+| [Instances](../getting-started/cli.md#several-at-once) | **Experimental** | |
+| [AutoSD](autosd.md) with Podman | **Experimental** | Planning Simulation only |
+
+- **Supported:** each release ships it and keeps it
+  [compatible](../releases/compatibility.md).
+- **Experimental:** it works, but may change in a minor release.
 
 ## Boards
 
-| Board | Architecture | Support |
-|-------|--------------|---------|
-| R-Car X5H | arm64 | AutoSD 10 image in [openadkit-rcar-x5h](https://github.com/autowarefoundation/openadkit-rcar-x5h), its own repository; board tests are manual |
-
-No board is part of the release evidence: the
-[evidence cells](../releases/evidence.md) run on hosted amd64 and arm64
-runners.
+| Board | Status |
+|-------|--------|
+| R-Car X5H (arm64) | An AutoSD 10 image, in its own repository: [openadkit-rcar-x5h](https://github.com/autowarefoundation/openadkit-rcar-x5h). Tested by hand |

@@ -1,135 +1,126 @@
 # Troubleshooting
 
---8<-- "includes/cli-command-context.md"
+Start with these three. They name most problems, and the command that fixes
+them:
 
-## A Deployment Fails to Start
+```bash
+openadkit status                         # what runs, and what is wrong
+openadkit logs <service>                 # what it printed
+openadkit validate <deployment> --data   # configuration and downloads
+```
 
-1. Check that Docker is running: `docker info`.
-2. Check the configuration and the data: `openadkit validate <deployment> --data`.
-3. See which services are up: `openadkit status`.
-4. Read the logs: `openadkit logs --follow`.
-
-If `run` fails after the containers are created, they stay so you can read
-their logs, running or not; `openadkit status` lists them. Remove them with
-`openadkit stop`, which another deployment needs before it can start.
-
-## A Service Is Unhealthy
-
-`openadkit status` lists a service as `unhealthy` and names the process that
-died, for example `multi_object_tracker_node-4 died with exit code -9`.
-
-`ros2 launch` keeps running when one of its nodes dies, so the container stays
-up and the service's other nodes keep working. Nothing restarts the service: on
-a vehicle, one failed node must not take its whole service down mid-drive.
-
-1. Read why the node died: `openadkit logs <service>`.
-2. Start the service again: `openadkit restart <service>`.
-
-- When the process is a component container, such as
-  `component_container_mt-1`, one of the nodes it hosts crashed it. The logs
-  name that node.
-- A service whose launch file starts one process ends with it: `status` then
-  shows the service as exited, and `openadkit restart <service>` starts it
-  again.
-- `run` and `restart` fail when a node dies while the deployment starts, and
-  name the service. A map loader that dies there usually
-  cannot find a file: check `MAP_PATH` and the file names in
-  `LANELET2_MAP_FILE` and `POINTCLOUD_MAP_FILE`.
-- The `api` service reports a dead node within three minutes, the others within
-  ten seconds: its check also covers Autoware's readiness and runs less often.
-- A component that fails to load into a running container is not a process that
-  died, and does not show here. It shows in the logs.
+A start that fails leaves its containers, so you can read their logs. `openadkit
+stop` removes them.
 
 ## Docker
 
 ### Permission denied
 
-Your user must be in the `docker` group. Log out and back in after
-`openadkit setup`, or run `newgrp docker`. Do not run `openadkit` with `sudo`.
+Your user is not in the `docker` group yet. Run `newgrp docker`, or log out and
+back in after `openadkit setup`. Do not run `openadkit` with `sudo`.
 
 ### Docker Compose is too old
 
-`openadkit setup` stops when Docker is installed but Docker Compose 5.0 or
-newer is missing. Install Docker's `docker-compose-plugin`
-([instructions](https://docs.docker.com/compose/install/linux/)) and rerun
-setup. Ubuntu's own `docker-compose-v2` package is too old.
+Open AD Kit needs Docker Compose 5.0 or newer, and Ubuntu's `docker-compose-v2`
+package is older. Install Docker's
+[`docker-compose-plugin`](https://docs.docker.com/compose/install/linux/), then
+run `openadkit setup` again.
+
+### The GPU is not found
+
+Check that `nvidia-smi` works on the host; if not, install the NVIDIA driver.
+Then run `openadkit setup --gpu`.
+
+## Services
+
+### A service is unhealthy
+
+Usually one of its nodes died, and `openadkit status` names it, for example
+`multi_object_tracker_node-4 died with exit code -9`. The service's other nodes
+keep running, and nothing restarts the service by itself.
+
+```bash
+openadkit logs <service>
+openadkit restart <service>
+```
+
+- If the name is a container such as `component_container_mt-1`, the logs name
+  the node in it that crashed.
+- If `api` says `not ready`, Autoware is not up yet: look for another service
+  that is unhealthy or stopped.
+- If the map service fails at the start, check `MAP_PATH`, `LANELET2_MAP_FILE`
+  and `POINTCLOUD_MAP_FILE`.
+- A component that fails to load does not make its service unhealthy: look for
+  it in the logs.
+
+### Autoware is too slow for the host
+
+Compare the host with the
+[requirements](../platforms/index.md#host-requirements). To save CPU, run with
+`--no-visualizer`. Scenario Simulation can also [run slower than real
+time](../deployments/scenario-simulation.md#settings).
+
+In Logging Simulation, `--gpu` moves object detection to an NVIDIA GPU.
 
 ## Data
 
-### Missing or incomplete maps, rosbags, or models
+### Missing or incomplete
 
 ```bash
-openadkit validate <deployment> --data
-openadkit fetch <deployment>            # missing or outdated data
-openadkit fetch <deployment> --force    # incomplete data
+openadkit fetch <deployment>            # missing
+openadkit fetch <deployment> --force    # incomplete
 ```
 
-Add `--gpu` to `validate` to include the data of a GPU mode, such as Logging
-Simulation's CenterPoint models. See [Downloaded Data](cli.md#downloaded-data).
+## Visualizer
 
-## GPU
+### The page stays blank
 
-### NVIDIA Container Toolkit not detected
-
-- Install it with `openadkit setup --gpu`.
-- Check the GPU: `nvidia-smi` and `nvidia-ctk --version`.
-- Restart Docker: `sudo systemctl restart docker`.
-
-### Perception is slow
-
-The default perception image runs on CPU. For CUDA perception, run Logging
-Simulation with `--gpu` on an amd64 host with an NVIDIA GPU. The CUDA image does
-not fall back to CPU.
-
-## Visualizer and Network
-
-### Blank visualizer
-
-Wait 10 to 30 seconds after `run`, then reload the page. If it stays blank,
-check `openadkit logs --follow`.
+Wait 30 seconds after `run` and reload. Then read `openadkit logs visualizer`.
 
 ### noVNC says "failed to connect"
 
-Open the page over `http://`. The visualizer serves plain HTTP unless you give
-it a certificate (`NOVNC_CERT`, `NOVNC_KEY`); with one, open it over
-`https://`.
+Open the page with `http://`, not `https://`, unless you set a
+[certificate](configuration.md#visualizer).
 
-### Port 6080 already in use
+### Port 6080 is in use
 
-Port 6080 serves the visualizer. Stop the service that holds the port. The
-deployments use host networking, so a `ports:` mapping in `compose.yaml`
-has no effect.
+Stop the program that uses it. The deployments use the host's network, so a
+`ports:` mapping in a Compose file has no effect.
 
-### Point clouds arrive at a lower rate than they are published
+## Network
 
-Large messages need large UDP buffers between the containers.
-`deployments/shared/cyclonedds.xml` requests them, and `openadkit setup` raises
-the kernel limits that cap them (`/etc/sysctl.d/99-openadkit-dds.conf`). Check
-the limit and whether the kernel drops packets:
+### ROS 2 nodes on another machine see nothing
 
-```bash
-sysctl net.core.rmem_max      # 2147483647 after setup
-nstat -az UdpRcvbufErrors     # a growing count means drops
-```
-
-### ROS 2 nodes on another machine cannot see the stack
-
-DDS stays on loopback by default. To reach other hosts, set
-`CYCLONEDDS_NETWORK_INTERFACE` to the exact LAN or VPN interface name in your
-[host settings file](cli.md#settings)
-(`~/.config/openadkit/<deployment>.env`):
+ROS 2 traffic stays on the host by default. To open it, name the host's network
+interface in the [settings](configuration.md#settings):
 
 ```bash
 CYCLONEDDS_NETWORK_INTERFACE=eth0
 ```
 
-The other host's nodes also need the stack's ROS domain, `ROS_DOMAIN_ID=1`,
-and Cyclone DDS (`RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`). This applies to single-host runs; a
-split-host role always keeps DDS on loopback and reaches the other host through
-its Zenoh bridge. `ROS_DOMAIN_ID` separates traffic but provides no
-authentication or encryption.
+The nodes on the other machine need the same middleware and domain:
 
-## Getting Help
+```bash
+export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+export ROS_DOMAIN_ID=1
+```
 
-- [GitHub Issues](https://github.com/autowarefoundation/openadkit/issues)
-- [Autoware Foundation Discord](https://discord.gg/Q94UsPvReQ)
+The traffic has no authentication or encryption, so use a network you trust. A
+[split-host](../deployments/split-host.md) deployment ignores this setting: its
+bridge connects the hosts.
+
+### Point clouds arrive slowly
+
+Large messages need large UDP buffers. `openadkit setup` raises the kernel's
+limits; check them, and whether packets are lost:
+
+```bash
+sysctl net.core.rmem_max     # 2147483647 after setup
+nstat -az UdpRcvbufErrors    # a growing count means losses
+```
+
+## Still Stuck?
+
+Ask on the [Autoware Discord](https://discord.gg/Q94UsPvReQ), or open a [GitHub
+issue](https://github.com/autowarefoundation/openadkit/issues) with the output
+of `openadkit version --json` and the logs.

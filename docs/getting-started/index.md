@@ -1,15 +1,10 @@
 # Quickstart
 
-From zero to a running Autoware planning simulation in about 10 minutes. No GPU is required.
+From nothing to a driving Autoware in about 10 minutes.
 
-## Prerequisites
-
-- **Ubuntu 22.04 (Jammy) or 24.04 (Noble)** with `sudo` access
-- 8 CPU cores, 16 GB of RAM and 50 GB of storage or more; see
-  [Host Requirements](../platforms/index.md#host-requirements)
-- `curl` for the release installer; `python3` and `tar` are preinstalled on
-  supported Ubuntu releases
-- A web browser: the visualizer runs in it, so no display server is needed
+You need Ubuntu 22.04 or 24.04 with `sudo`, 8 CPU cores, 16 GB of RAM and 50 GB
+of disk. You do not need a GPU or ROS: everything runs in containers. If `curl`
+is missing, run `sudo apt install curl` first.
 
 ## 1. Install {: #install }
 
@@ -18,44 +13,34 @@ curl -fsSL https://github.com/autowarefoundation/openadkit/releases/latest/downl
   | bash -s -- install
 ```
 
-The installer verifies the release bundle, installs it to
-`~/.local/share/openadkit` and puts `openadkit` in `~/.local/bin`. If that
-directory is not on your `PATH`, it prints the command to add it. The bundle
-holds the CLI and the deployments; images and sample data are pulled on demand.
+This puts `openadkit` in `~/.local/bin`. If that directory is not on your
+`PATH`, the installer prints the line that adds it.
 
-??? note "Pin a version, or check the files first"
-    For a reproducible install, replace `latest` with a release version and
-    pass the same version to `install`:
+??? note "Install a fixed version, or check the files first"
+    Name the version in both places:
 
     ```bash
     curl -fsSL https://github.com/autowarefoundation/openadkit/releases/download/vX.Y.Z/openadkit \
       | bash -s -- install --version vX.Y.Z
     ```
 
-    To check the files yourself before running them, see
-    [Verify a Release](../releases/verification.md).
+    To check where the files come from before you run them, see [Verify a
+    Release](../releases/verification.md).
 
 ## 2. Set Up the Host {: #set-up-the-host }
 
 ```bash
 openadkit setup
+newgrp docker
 ```
 
-Run setup as your normal user; it asks for `sudo` only for host changes:
+`setup` installs Docker if the host has none, adds you to the `docker` group and
+raises the kernel's UDP buffer limits, which sensor data needs. Run it as your
+normal user; it asks for `sudo` itself. `newgrp docker` applies the new group to
+this terminal, and your next login applies it everywhere.
 
-- missing packages such as `git` and `curl`
-- Docker, when the host has none; it never replaces an existing engine
-- your user's membership of the `docker` group
-- the kernel's UDP buffer limits, which DDS needs for sensor data
-  (`/etc/sysctl.d/99-openadkit-dds.conf`)
-
-It then runs a test container to confirm that Docker works; `--no-check` skips
-that on a host that cannot pull it. Add `--gpu` for NVIDIA deployments: it also
-installs the NVIDIA Container Toolkit and the OpenGL/Vulkan libraries CARLA
-needs, and tests the GPU in a container. It does not install the NVIDIA driver:
-install one first, so that `nvidia-smi` works on the host.
-
---8<-- "includes/docker-group-activation.md"
+For the deployments that use an NVIDIA GPU, install the NVIDIA driver and run
+`openadkit setup --gpu`.
 
 ## 3. Run Planning Simulation {: #run-planning-simulation }
 
@@ -63,40 +48,47 @@ install one first, so that `nvidia-smi` works on the host.
 openadkit run planning-simulation
 ```
 
-`run` downloads and verifies the sample map, pulls missing images, starts the
-services, and returns once Autoware is ready.
-
-Add `--ros-distro jazzy` to select Jazzy; Humble is the default.
+The first run downloads the images and a sample map. The command returns once
+Autoware is ready, and prints the address of the visualizer.
 
 ## 4. Open the Visualizer {: #open-the-visualizer }
 
---8<-- "includes/visualizer-remote-access.md"
+Open <http://localhost:6080/vnc.html?resize=remote&autoconnect=true> in your
+browser. The password is `openadkit`.
 
-To open RViz on your own desktop instead of the browser, see
-[Visualizer](../deployments/components.md#visualizer).
+If Autoware runs on another machine, forward its port first, then open the same
+address on yours:
+
+```bash
+ssh -L 6080:localhost:6080 <user>@<host>
+```
 
 ## 5. Drive {: #drive }
 
-In RViz, follow the [Autoware planning simulation instructions](https://docs.autoware.org/main/simulation/planning-simulation/lane-driving/#2-set-an-initial-pose-for-the-ego-vehicle) to:
+In RViz, the window you see in the browser:
 
-1. Set an **initial pose** for the ego vehicle
-2. Set a **goal pose** on the map; Autoware plans the route
-3. Press **AUTO** in the **OperationMode** section of the AutowareStatePanel; the
-   vehicle drives the route
+1. Click **2D Pose Estimate**, then click a lane on the map and drag in its
+   direction: the vehicle appears.
+2. Click **2D Goal Pose** and do the same further along the road: Autoware plans
+   the route.
+3. Press **AUTO** in the AutowareStatePanel: the vehicle drives.
 
-## When You Are Done
+[Autoware's
+guide](https://docs.autoware.org/main/simulation/planning-simulation/lane-driving/#2-set-an-initial-pose-for-the-ego-vehicle)
+shows these steps in pictures.
+
+## 6. Stop {: #stop }
 
 ```bash
 openadkit stop
 ```
 
-`stop` removes the containers. The images and the sample map stay on the host,
-so the next `run` starts faster.
+The images and the map stay on the host, so the next run starts faster.
 
-## Next Steps
+## Next
 
-- [Deployments](../deployments/index.md) — scenario testing, rosbag replay, CARLA and Safety Island
-- [CLI & Maintenance](cli.md) — runtime controls, settings, upgrades and cleanup
-- [Create a Kit](../kits/create-a-kit.md) — your packages, parameters and services on top of a deployment
-- [Components](../deployments/components.md) — the images behind what you just ran
-- [Troubleshooting](troubleshooting.md) — when something does not start
+- [Try another deployment](../deployments/index.md): scenarios, recorded data,
+  CARLA, Safety Island
+- [Put your own vehicle on it](../kits/create-a-kit.md)
+- [Look into what runs](cli.md#look-into-a-running-deployment), or [fix what
+  does not](troubleshooting.md)

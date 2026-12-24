@@ -21,7 +21,7 @@ Open AD Kit is licensed under **Apache License 2.0**. All contributions are acce
    certifies the [Developer Certificate of Origin](https://developercertificate.org/);
    a PR without it is not merged
 3. **Run the [local checks](#local-checks)** that match your change, and
-   preview docs with `mkdocs serve`. The docs site is built from `main` with
+   preview docs with `zensical serve`. The docs site is built from `main` with
    each stable release, so a docs change reaches it with the next one
 4. **Open a PR** against `main` with a clear description. Its title follows
    [Conventional Commits](https://www.conventionalcommits.org/) (`feat(cli): ...`,
@@ -30,7 +30,7 @@ Open AD Kit is licensed under **Apache License 2.0**. All contributions are acce
 
 Maintainers can branch in this repository instead of a fork. Such a PR also
 runs the evidence cells on its own images before merge; see
-[Testing a Pull Request](https://autowarefoundation.github.io/openadkit/development/build-from-source/#testing-a-pull-request).
+[Testing a pull request](.github/CI.md#testing-a-pull-request).
 
 ## Branches
 
@@ -51,7 +51,8 @@ Python refuses `pip install` (on Ubuntu, `sudo apt install python3-venv` first):
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
-pip install yamllint pytest ruff mypy -r docs/requirements.txt
+pip install yamllint pytest ruff mypy
+pip install -r docs/requirements.txt   # the docs build; needs Python 3.11 or newer
 ```
 
 ```bash
@@ -74,7 +75,7 @@ git ls-files '**/Dockerfile*' | xargs hadolint --config .hadolint.yaml
 yamllint -c .yamllint.yaml \
   .github/workflows/ .github/actions/ .github/ISSUE_TEMPLATE/ \
   .github/dependabot.yaml \
-  deployments/ platforms/ mkdocs.yaml docs/
+  deployments/ platforms/ docs/
 
 # Markdown
 npx --yes markdownlint-cli --config .markdownlint.yaml '**/*.md' '!site/**' '!.git/**'
@@ -90,59 +91,65 @@ bash .github/scripts/tests/test_setup_helpers.sh
 
 # Documentation (local build, from the repository root), then the links
 # READMEs make to the docs site
-mkdocs build
+zensical build
 python3 .github/scripts/check_site_links.py
 ```
 
+## Look
+
+The docs site, the diagrams and the README share one look, taken from how RViz
+draws a drive, in Autoware's colours: dark ground, the dots of a lidar scan and
+a route that runs from blue to green.
+
+| | Light | Dark |
+|---|---|---|
+| Ground | `#ffffff` | `#0b0f19` |
+| Route: a gradient | `#4f46e5`, `#0b96dc`, `#10a862` | `#818cf8`, `#38bdf8`, `#34d399` |
+| Accent: links and text | `#4f46e5` | `#818cf8` |
+
+- The gradient marks what runs; the rest stays neutral
+- The texture is the scan's dotted rings, `docs/assets/images/scan.svg`
+- The wordmark is `docs/assets/images/wordmark-light.svg`, and `-dark.svg`
+- Type is Plus Jakarta Sans, with JetBrains Mono for code and image names
+- The site's colours are in `docs/assets/css/extra.css`. `docs/diagrams.py`
+  holds the diagrams' and draws the deployments from their Compose files: run it
+  after you change one
+
 ## Test Scope
 
-The `.github/scripts/tests/` suite is risk-focused, not exhaustive. Keep regression
-coverage for managed-data deletion/replacement, checksums and unsafe archives,
-failed install/upgrade recovery, immutable image pins, split-role isolation, and
-the `PASSED` evidence release gate. Share release inputs through
-`release_fixtures.py`; do not import one test module from another.
+The `.github/scripts/tests/` suite covers risks, not every case. Keep regression
+coverage for what deletes or replaces data, checksums and unsafe archives, failed
+installs and upgrades, image pins, the isolation of split roles, and the release
+gate. Help wording, every option combination and every GPU and role combination are
+left out on purpose.
 
-Help wording, exhaustive schema-error and option combinations, terminal signals,
-upgrade-check/rollback UX, one-shot services, bind-mount preparation, post-start
-crash/timeout diagnostics, and all GPU/role data combinations are deliberately
-not covered. Release draft recreation and every alias/retry variant are also
-outside this focused suite. Data-transfer tests use
-local files rather than a network server. Docker lifecycle calls use stubs; real
-Compose checks render models but do not run containers. These tests do not
-replace hosted build/scan/evidence or real two-host SIL acceptance.
+Docker lifecycle calls are stubs, and Compose checks render models without running
+containers: the evidence cells do that. Share release inputs through
+`release_fixtures.py`; do not import one test module from another.
 
 ## Testing Deployments
 
-Before merging deployment-related changes, verify the Compose files. A
-deployment carries one complete `settings.env` for Compose interpolation (a kit
-deployment carries only its differences). A deployment with a
-`compose.gpu.yaml` also carries `settings.gpu.env`, loaded after `settings.env`
-when `--gpu` is set. The shared `deployments/shared/runtime.env` is loaded inside
-containers via `env_file:` and is not passed on the command line.
+Run the deployment you changed, and its test:
 
 ```bash
-# Validate the manifest and Compose configuration
-./openadkit validate planning-simulation
-
-# Test the full deployment flow
-./openadkit run planning-simulation
+./openadkit run planning-simulation --verify
 ```
 
-Put local overrides in the host settings file,
-`~/.config/openadkit/<deployment>.env`.
+This runs your local images, or those of
+[a CI build](https://autowarefoundation.github.io/openadkit/development/build-from-source/#run-a-ci-build-instead).
+
+A deployment's `settings.env` is complete: Compose reads nothing else for it, except
+`settings.gpu.env` with `--gpu` and the host settings file. `deployments/shared/runtime.env`
+is loaded inside the containers instead.
 
 To test a split-host (`--role`) topology, follow [Split-host Simulation](https://autowarefoundation.github.io/openadkit/deployments/split-host/).
 
 ## Releasing
 
-Every build of `main` (or of a `release/X.Y` branch) is scanned and runs the
-evidence cells. A release promotes one of those builds: run `release.yaml` on
-the same branch with a version and the `build_tag` of a build whose scan and
-evidence passed. The
-[Release Process](https://autowarefoundation.github.io/openadkit/development/release-process/)
-lists what must be in place, and the
-[Evidence Policy](https://autowarefoundation.github.io/openadkit/releases/evidence/)
-what the gate accepts.
+A release promotes a build of `main` whose scan and
+[evidence](https://autowarefoundation.github.io/openadkit/releases/evidence/) passed.
+[RELEASING.md](.github/RELEASING.md) has the steps, and
+[CI.md](.github/CI.md) how the pipeline is put together.
 
 ## Breaking Changes
 

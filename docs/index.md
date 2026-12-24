@@ -3,67 +3,53 @@ hide:
   - toc
 ---
 
-# Open AD Kit
+# From one command to a driving Autoware
 
-<p class="oak-hero-lead">
-The deployment layer for the <a href="https://github.com/autowarefoundation/autoware">Autoware</a> ecosystem: packaging its software into reproducible deployments, built for the path from simulation to in-vehicle systems.
-</p>
+```bash
+openadkit run planning-simulation
+```
 
-Autoware provides the autonomy stack; Open AD Kit makes it deployable. It splits
-the stack along the driving pipeline into focused container images, so a
-deployment runs only what its task needs, and keeps each deployment the same
-from one host to the next. A [release](releases/index.md) ships the CLI, the
-pinned component images and a catalog of ready-to-run
-[deployments](deployments/index.md). A [kit](kits/create-a-kit.md) holds your
-packages, config overrides and services on top of one of them.
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/images/cover-still.webp">
+  <img src="assets/images/cover.webp" width="1120" height="502" alt="Planning Simulation in RViz: the ego vehicle follows its planned route, drawn in green on the point cloud map. The recording is sped up 2.5 times.">
+</picture>
 
-It also integrates [Autoware Safety Island](https://autowarefoundation.github.io/autoware-safety-island/),
-which runs on real-time operating systems and automotive hardware in a vehicle;
-Safety Island Simulation runs its POSIX build in a container. Open AD Kit is not
-an OTA service, a Kubernetes stack or a fork of upstream workloads, and it makes
-no ASIL or NCAP certification claim.
+Open AD Kit is the deployment layer for the
+[Autoware](https://github.com/autowarefoundation/autoware) ecosystem. It
+packages the autonomy stack into container images and combines them into
+deployments that run with one command. Your own vehicle goes on top, without a
+fork and without building Autoware.
 
-![Open AD Kit: component images, deployments with your kit on top, and the hosts one command runs them on](assets/images/readme-hero-light.svg#only-light)
-![Open AD Kit: component images, deployments with your kit on top, and the hosts one command runs them on](assets/images/readme-hero-dark.svg#only-dark)
+<div class="grid cards" markdown>
 
-## Start Here { .oak-eyebrow }
+- :lucide-rocket: **[Quickstart](getting-started/index.md)**
 
-<div class="oak-card-grid oak-card-grid--start" markdown="1">
+    Autoware driving on your Ubuntu machine in about 10 minutes. No GPU needed.
 
-<div class="oak-card" markdown="1">
+- :lucide-route: **[Deployments](deployments/index.md)**
 
-:material-rocket-launch-outline:{ .oak-card-icon }
+    Five simulations, ready to run: planning, scenarios, recorded data, CARLA
+    and Safety Island.
 
-<p class="oak-card-title" role="heading" aria-level="3">Try it locally</p>
-<p>Run Planning Simulation on Ubuntu in about 10 minutes. No GPU, no build from source.</p>
-<a href="getting-started/" class="md-button md-button--primary">Quickstart</a>
-</div>
+- :lucide-car-front: **[Create a Kit](kits/create-a-kit.md)**
 
-<div class="oak-card" markdown="1">
-
-:material-cube-outline:{ .oak-card-icon }
-
-<p class="oak-card-title" role="heading" aria-level="3">Run a deployment</p>
-<p>Five ready-to-run simulations: planning, scenario, logging, CARLA and Safety Island.</p>
-<a href="deployments/" class="md-button">Deployments</a>
-</div>
-
-<div class="oak-card" markdown="1">
-
-:material-layers-plus:{ .oak-card-icon }
-
-<p class="oak-card-title" role="heading" aria-level="3">Start your own kit</p>
-<p>A kit holds your packages, parameters and services on top of a deployment. One CLI builds, runs and restarts it.</p>
-<a href="kits/create-a-kit/" class="md-button">Create a Kit</a>
-</div>
-
-<div class="oak-card" markdown="1">
-
-:material-server-outline:{ .oak-card-icon }
-
-<p class="oak-card-title" role="heading" aria-level="3">Run on a platform</p>
-<p>Support tiers, host requirements and boards, and AutoSD images.</p>
-<a href="platforms/" class="md-button">Platforms</a>
-</div>
+    Your vehicle, parameters, packages and services, in a project of your own.
 
 </div>
+
+## How It Fits Together
+
+![Open AD Kit: component images, deployments with your kit on top, and the hosts that run them](assets/images/readme-hero-light.svg#only-light)
+![Open AD Kit: component images, deployments with your kit on top, and the hosts that run them](assets/images/readme-hero-dark.svg#only-dark)
+
+- A **[component](deployments/components.md)** is a container image with one or
+  more Autoware functions, such as `planning`.
+- A **[deployment](deployments/index.md)** is the components, settings and data
+  for one task, such as Planning Simulation.
+- A **[kit](kits/create-a-kit.md)** is your project: only what you change, on
+  top of the deployments.
+- A **[release](releases/index.md)** is one version of it all: the CLI, the
+  pinned images and the deployments.
+
+Every deployment is a simulation. Open AD Kit makes no safety-certification or
+production-readiness claim.

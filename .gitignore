@@ -24,7 +24,7 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 
-# MkDocs
+# Docs site
 /site/
 
 # rviz Screen Capture

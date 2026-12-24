@@ -1,62 +1,46 @@
 # AutoSD
 
 !!! warning "Experimental"
-    Running Open AD Kit on AutoSD with Podman and Quadlet may change in a minor
-    release. See [Compatibility](../releases/compatibility.md#experimental).
+    Open AD Kit on AutoSD may change in a minor release. It covers Planning
+    Simulation.
 
-AutoSD (Automotive Stream Distribution) is the public, in-development preview of
-**Red Hat In-Vehicle OS**. It is built on CentOS Stream with an automotive
-kernel and provides:
+AutoSD is the public preview of **Red Hat In-Vehicle OS**: CentOS Stream with a
+real-time kernel, atomic updates, and containers run by Podman and systemd
+instead of Docker. You turn a deployment into systemd units, and build them into
+a disk image.
 
-- **Mixed criticality**: safety-critical containers in the root partition,
-  non-critical ones in an isolated QM partition
-- **Atomic updates**: immutable OSTree images with A/B updates and rollback
-- **Real-time kernel** for deterministic scheduling
-- **Container-native runtime**: Podman, Quadlet (systemd container units), and
-  BlueChi orchestration, with no Docker daemon
+## 1. Generate the Units {: #generate-a-deployment }
 
-## Generate a Deployment
-
-Compose stays the single source. `openadkit config` prints a deployment's resolved
-Compose model, and `platforms/autosd/quadlet.py` translates it:
+`platforms/autosd/quadlet.py` translates the Compose model that `openadkit
+config` prints. It is in the repository, not in the release, so clone the tag of
+your release:
 
 ```bash
+git clone --branch vX.Y.Z https://github.com/autowarefoundation/openadkit.git
+cd openadkit
 openadkit fetch planning-simulation
 openadkit config planning-simulation \
   | python3 platforms/autosd/quadlet.py --output out --without visualizer \
-      --root-password-hash "$(openssl passwd -6 password)"
+      --root-password-hash "$(openssl passwd -6 <your-password>)"
 ```
 
-Use the `openadkit` of an installed release, and `platforms/autosd` from a
-clone of the repository at the same tag (the release bundle does not include
-it): the release's CLI puts the image digests in the model, so the result is
-pinned. A source checkout names the tags of a local build instead. Kits work
-the same way, such as `openadkit config ./my-kit/deployments/<name>`.
+| Output | What it is |
+|--------|------------|
+| `out/rootfs/etc/containers/systemd/` | A [Quadlet](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html) unit for each service |
+| `out/rootfs/usr/share/openadkit/` | The files and data the services mount |
+| `out/image.aib.yml` | The manifest of the disk image, with the root password you chose |
 
-| Output | Contents |
-|--------|----------|
-| `out/rootfs/etc/containers/systemd/` | A Quadlet unit per service, named after its container |
-| `out/rootfs/usr/share/openadkit/` | The bind-mounted files and data, by mount target |
-| `out/image.aib.yml` | Automotive Image Builder manifest that embeds the images and `rootfs/`; written only with `--root-password-hash`, since an image has no default password |
+The script stops at anything it cannot translate, such as a writable mount. The
+visualizer is one of them, so it stays out. The units run as root on the host's
+network, and do not use AutoSD's isolated QM partition.
 
-A Compose field or value the script does not translate stops it instead of
-being dropped. It covers what Planning Simulation uses; writable mounts, for
-example, have no translation. A mount of the login session, such as the
-visualizer's X11 cookie, stops it too, so leave the visualizer out.
+A kit's deployment works too: `openadkit config ./my-kit/deployments/<name>`.
 
-The units run as root with the deployment's host networking. They use the
-component images, and are not mapped onto AutoSD's root and QM partitions.
+## 2. Build the Image {: #building-an-autosd-image }
 
-!!! warning "Evidence scope"
-    Evidence runs these units under Podman and systemd on Ubuntu 24.04 and drives
-    the ego to its goal. CI does not build or boot the image below. An image
-    built from these units was driven once by hand: it booted in QEMU with
-    SELinux enforcing and no outside network, and the ego arrived at its goal.
-
-## Build an Image {: #building-an-autosd-image }
-
-You need Podman and QEMU; the runner does not work with Docker. Download the
-Automotive Image Builder runner and build its container:
+You need Podman and QEMU. Download the runner of [Automotive Image
+Builder](https://gitlab.com/CentOS/automotive/src/automotive-image-builder), and
+build its container:
 
 ```bash
 curl -fL -o auto-image-builder.sh \
@@ -65,12 +49,7 @@ chmod +x auto-image-builder.sh
 sudo bash ./auto-image-builder.sh build-builder --distro autosd10-sig
 ```
 
-Run the runner from the directory you ran `quadlet.py` in: the runner mounts
-that directory, and the manifest names its large files by their path in it. For
-the same reason, `quadlet.py` with `--root-password-hash` stops when `--output`
-is outside that directory. `/var/tmp` goes on disk because the runner's own is
-in memory and too small for this image. The arguments are the manifest, the
-container image name, and the disk image to write:
+Then build the disk image, in the directory where you ran `quadlet.py`:
 
 ```bash
 sudo mkdir -p /var/tmp/aib-work
@@ -84,18 +63,20 @@ sudo AIB_PODMAN_OPTIONS="-v /var/tmp/aib-work:/var/tmp" bash ./auto-image-builde
 sudo chown "$(logname)" disk.qcow2
 ```
 
-To run Automotive Image Builder directly instead, use an RPM-based host (Fedora,
-CentOS, or RHEL) with Automotive Image Builder, OSBuild, and QEMU installed.
+`/var/tmp/aib-work` gives the builder space on disk; its own is in memory and
+too small.
 
-## Run the Image
-
-Run it with Automotive Image Builder's runner, `air`:
+## 3. Run It {: #run-the-image }
 
 ```bash
 air disk.qcow2
 ```
 
-The Autoware stack needs at least 16 GB of memory in the virtual machine. Log in
-as `root` with the password you hashed in
-[Generate a Deployment](#generate-a-deployment), here `password`, which is for
-this demo only.
+`air` is Automotive Image Builder's runner for virtual machines. Give the
+machine at least 16 GB of memory, and log in as `root` with your password.
+
+## What Is Tested
+
+Each release runs the units under Podman on Ubuntu 24.04 and drives to the goal.
+The disk image is not part of that: one was booted and driven by hand in QEMU,
+with SELinux on and no network.

@@ -1,9 +1,8 @@
-# Release Process
+# Releasing
 
 For maintainers. A release promotes an existing CI build of its branch; nothing
-is rebuilt. The [Evidence Policy](../releases/evidence.md) says what a build
-must pass and [What the Gate Checks](#what-the-gate-checks) how a release checks it, and [Compatibility](../releases/compatibility.md) what a version
-number promises.
+is rebuilt. [Evidence](https://autowarefoundation.github.io/openadkit/releases/evidence/) says what a build must pass, and
+[Compatibility](https://autowarefoundation.github.io/openadkit/releases/compatibility/) what a version number promises.
 
 ## Before You Release
 
@@ -37,8 +36,7 @@ number promises.
 - **A passing scan** of `scan-images` exists for that `build_tag` on the same
   branch; it runs after the build.
 - **A successful `evidence` run** on the same branch passed every cell for that
-  same build; it runs after the build. See the
-  [Evidence Policy](../releases/evidence.md).
+  same build; it runs after the build.
 - **Highlights** for a minor or major release are in
   `.github/release-highlights/vX.Y.Z.md`. The notes of that release and of its
   candidates open with a table of the Autoware release, ROS 2 distros and
@@ -48,7 +46,7 @@ number promises.
 
 ## Workflow
 
-Run [`release.yaml`](https://github.com/autowarefoundation/openadkit/blob/main/.github/workflows/release.yaml)
+Run [`release.yaml`](workflows/release.yaml)
 on the build's branch with the version and `build_tag`. A `release/X.Y` branch
 releases with its own workflows and scripts, so a later `main` cannot change
 how an older line is validated. Its jobs run in order:
@@ -59,7 +57,7 @@ flowchart LR
 ```
 
 1. **validate**: runs the release gates in
-   [`validate_release.sh`](https://github.com/autowarefoundation/openadkit/blob/main/.github/scripts/validate_release.sh)
+   [`validate_release.sh`](scripts/validate_release.sh)
    (version format, the build run and its age, scan results,
    metadata and file integrity, image coverage, passing evidence, registry
    digests, Git tag and workflow files). A build older than 90 days cannot be
@@ -69,10 +67,9 @@ flowchart LR
 3. **publish**: writes the notes and metadata from the validated plan, attests
    the bundle, installer and metadata, and creates the draft with its
    assets. It then creates the image release tags and, for stable releases, the
-   latest aliases (see
-   [Tag Reference](../releases/container-images.md#tag-reference)), and
-   publishes the draft, which creates the Git tag. A published release cannot
-   be changed: a bad one is followed by the next version.
+   latest aliases, and publishes the draft, which creates the Git tag. A
+   published release cannot be changed: a bad one is followed by the next
+   version.
 4. **deploy-docs**: publishes the docs site from `main` when the latest
    aliases moved. If it fails after a publish, re-run only the failed job or
    dispatch `deploy-docs`: re-running all jobs stops at the draft step, since
@@ -110,9 +107,9 @@ the input.
 - **Autoware:** pin the latest stable Autoware release at the release cut. If
   it has a blocking issue, keep the previous verified pin and explain the
   exception, date and follow-up in the release notes. A fix that is already
-  upstream can be
-  [backported](#backporting-an-autoware-fix)
-  instead.
+  upstream can be [backported](#backporting-an-autoware-fix) instead. `DEVEL_IMAGE`
+  and `DEVEL_GPU_IMAGE` in `openadkit.json` belong to that release too: move them
+  with the pin.
 - **ROS distro:** `defaultRosDistro` in the promoted `openadkit.json` selects
   the default, and the evidence cells of every declared distro must pass. The
   gate never switches from Humble to Jazzy or drops a failing distro by itself:
@@ -135,14 +132,12 @@ the release plan. The list of changes comes from GitHub's generated notes since
 the previous release.
 Missing metrics are shown as `-`, never replaced with zeroes.
 
-See [Verify a Release](../releases/verification.md) to check a release yourself.
-
 ## The Docs Site
 
 The site is built from `main` each time the newest stable release is
 published. A push to `main` does not publish it: a docs change reaches the site with the next stable release, and a
 pull request shows its own preview. To publish a fix in between, dispatch
-[`deploy-docs.yaml`](https://github.com/autowarefoundation/openadkit/blob/main/.github/workflows/deploy-docs.yaml),
+[`deploy-docs.yaml`](workflows/deploy-docs.yaml),
 which builds the site from `main`; do that only while `main` documents nothing
 the latest release lacks.
 

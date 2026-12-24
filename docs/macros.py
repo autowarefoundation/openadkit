@@ -1,17 +1,12 @@
-"""mkdocs-macros module — single-source repeated reference facts.
+"""The docs macros — single-source repeated reference facts.
 
-The registry prefix and default ROS distro title come from openadkit.json, the
-release manifest the release reads them from, so the published docs cannot
-contradict the release. The image table is generated from the image inventory
-(.github/image-inventory.json) so the docs cannot drift from what CI builds.
+The registry prefix comes from openadkit.json, the release manifest the release
+reads it from, so the published docs cannot contradict the release. The image
+table is generated from the image inventory (.github/image-inventory.json) so the
+docs cannot drift from what CI builds.
 
-Used by the `macros` plugin configured in mkdocs.yaml. Reference in any page
-under docs/ as `{{ registry }}`, `{{ default_distro_title }}`, or
-`{{ image_table() }}`.
-
-Parameterless shared blocks live as plain markdown under docs/includes/ and are
-inserted with pymdownx snippets (`--8<--`) — keep markdown in markdown files,
-not in Python strings.
+Used by the `macros` plugin configured in zensical.toml. Reference in any page
+under docs/ as `{{ registry }}` or `{{ image_table() }}`.
 """
 
 import json
@@ -37,20 +32,19 @@ def define_env(env):
             "release manifest imageRepository must be a non-empty string"
         )
     env.variables["registry"] = registry
-    env.variables["default_distro_title"] = manifest["defaultRosDistro"].capitalize()
 
     @env.macro
     def image_table():
         """Markdown table of the released images, generated from the image inventory.
 
-        The ROS Distros column reflects the per-image `ros_distros` override in
+        The ROS distros column reflects the per-image `ros_distros` override in
         the inventory when present, otherwise the inventory-wide `ros_distros` list.
         """
         data = _load_json(INVENTORY, "image inventory")
         global_distros = data["ros_distros"]
         rows = [
-            "| Target | Image | ROS Distros | Platforms |",
-            "|-----------|-------|-------------|-----------|",
+            "| Image | ROS distros | Architectures |",
+            "|-------|-------------|---------------|",
         ]
         for img in data["images"]:
             if not img.get("release", True):
@@ -58,7 +52,5 @@ def define_env(env):
             target = img["target"]
             distros = ", ".join(img.get("ros_distros", global_distros))
             arches = ", ".join(p.rsplit("/", 1)[-1] for p in img["platforms"])
-            rows.append(
-                f"| `{target}` | `{registry}:{target}-<distro>` | {distros} | {arches} |"
-            )
+            rows.append(f"| `{target}` | {distros} | {arches} |")
         return "\n".join(rows)

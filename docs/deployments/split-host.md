@@ -1,167 +1,95 @@
 # Split-host Simulation
 
 !!! warning "Experimental"
-    Split-host roles may change in a minor release. See
-    [Compatibility](../releases/compatibility.md#experimental).
+    Split-host roles may change in a minor release.
 
-Run the Autoware stack on one lab machine and the simulator on another, bridged
-over Zenoh. A deployment keeps its name and declares its **roles** in
-`deployment.json`; each machine starts one role with `--role`:
+Run Autoware on one machine and the simulator on another. Two deployments have
+the **roles** for it:
 
-- `scenario-simulation`: `--role autoware` on one host, `--role scenario` on
-  the other.
-- `carla-simulation`: `--role autoware` on one host, `--role carla` on the
-  other; both need an NVIDIA GPU.
+| Deployment | First host | Second host |
+|------------|------------|-------------|
+| Scenario Simulation | `--role autoware` | `--role scenario` |
+| CARLA Simulation | `--role autoware`, with an NVIDIA GPU | `--role carla`, with an NVIDIA GPU |
 
-Without `--role`, the deployment runs on one host as usual.
+A [Zenoh](https://zenoh.io/) bridge on each host carries the ROS 2 topics
+between them. The visualizer runs on the second host.
 
-## How It Works
+## 1. Prepare Both Hosts
 
-Each role lists the Compose files it starts in the deployment's
-`deployment.json`: its own services and `compose.zenoh.yaml`, the Zenoh bridge
-that carries the deployment's [allowlist](#allowlist). `--role` starts exactly
-those files.
+- Do the [setup](../getting-started/index.md#set-up-the-host) on both, with the
+  same Open AD Kit release.
+- Connect them over one LAN. The simulation is sensitive to latency, so VPN and
+  WAN links are not supported.
+- Open port `7447/tcp` between the two hosts only. The bridge has no
+  authentication.
 
-Each role is isolated: its own Compose project
-(`openadkit-<deployment>_<role>`), container names and ROS domain. The roles
-see each other only through the Zenoh bridge, so both can also run on **one
-machine** for testing, as long as each listens on its own port (see
-[below](#configure-the-bridge-endpoints)).
+## 2. Name the Addresses
 
-DDS stays on loopback (`CYCLONEDDS_NETWORK_INTERFACE=lo`) in the role's
-containers and in the bridge; a role ignores another interface in the host
-settings file. Only the ROS traffic on the deployment's
-[allowlist](#allowlist) crosses Zenoh: simulation time, vehicle status and
-commands, transforms, AD API calls, the enabled sensors and what the visualizer
-shows. Map blobs and camera images are not routed.
-
-!!! warning "Evidence scope"
-    CI runs Scenario Simulation's two roles on one hosted runner; two-host runs
-    and CARLA are checked by hand on a lab pair. See the
-    [Evidence Policy](../releases/evidence.md).
-
-## Prerequisites
-
-On both hosts:
-
-- Host setup as in the [Quickstart](../getting-started/index.md).
-- The same Open AD Kit release and ROS distro.
-- Layer-2/3 connectivity between the hosts and `7447/tcp` open **only**
-  between them. An allowlist is not authentication; do not expose the port to
-  a WAN.
-
-Fetch data on the hosts that mount it:
+In the deployment's [host settings
+file](../getting-started/configuration.md#settings) on each host, use the hosts'
+own LAN addresses, not `0.0.0.0`:
 
 ```bash
-openadkit fetch scenario-simulation   # both hosts (the runner bind-mounts MAP_PATH)
-openadkit fetch carla-simulation      # Autoware host only
+# First host
+ZENOH_LISTEN=tcp/<first-host-ip>:7447
 ```
 
-## Configure the Bridge Endpoints
+```bash
+# Second host
+ZENOH_LISTEN=tcp/<second-host-ip>:7447
+ZENOH_PEER=tcp/<first-host-ip>:7447
+```
 
-Create or edit the host settings file,
-`~/.config/openadkit/<deployment>.env`, on each host. Use the
-host's LAN IP, not `0.0.0.0`:
+## 3. Run
 
-| Host | Variables |
-| --- | --- |
-| Autoware (`--role autoware`) | `ZENOH_LISTEN=tcp/<autoware-host-ip>:7447` |
-| Simulator (`--role scenario` or `--role carla`) | `ZENOH_LISTEN=tcp/<sim-host-ip>:7447` and `ZENOH_PEER=tcp/<autoware-host-ip>:7447` |
-
-The Autoware role only listens and starts first. `validate` and `run` on the
-connecting role fail fast when `ZENOH_PEER` is unset; `stop`, `status` and
-`logs` never need either variable.
-
-To run both roles on one machine, pass the endpoints per command instead, with
-a separate port for each role. Leave them out of the host settings file then:
-a value there wins over the command line.
+Start Autoware first, then the simulator, with the same `--ros-distro` if you
+choose one:
 
 ```bash
-ZENOH_LISTEN=tcp/127.0.0.1:7447 openadkit run scenario-simulation --role autoware
+openadkit run scenario-simulation --role autoware    # first host
+openadkit run scenario-simulation --role scenario    # second host
+```
+
+For CARLA, run `carla-simulation` with `--role autoware` and `--role carla`.
+
+The scenario results are on the second host. `openadkit status`, `logs`,
+`restart` and `stop` act on the role that runs on their host. `record` works on
+the first host only, since it needs the `api` service.
+
+## Both Roles on One Machine
+
+To try the roles without a second host, give each a port of its own on the
+command line. Remove `ZENOH_LISTEN` and `ZENOH_PEER` from the host settings
+file, since that wins.
+
+```bash
+ZENOH_LISTEN=tcp/127.0.0.1:7447 \
+  openadkit run scenario-simulation --role autoware
 ZENOH_LISTEN=tcp/127.0.0.1:7448 ZENOH_PEER=tcp/127.0.0.1:7447 \
   openadkit run scenario-simulation --role scenario
 ```
 
-## Scenario Simulation
+`status` and `stop` then act on both roles; the other commands need `--role`.
+Each release tests Scenario Simulation this way. Two real hosts and CARLA are
+checked by hand.
 
-Start Autoware first, then the scenario host:
+## What Crosses the Bridge
 
-```bash
-openadkit run scenario-simulation --role autoware   # Autoware host
-openadkit run scenario-simulation --role scenario   # scenario host
-```
+Only the topics in the deployment's `config/zenoh.json5` cross: simulation time,
+transforms, vehicle status and commands, the AD API, the enabled sensors and
+what the visualizer shows. The entries are regular expressions on full topic
+names.
 
-The runner waits up to `SCENARIO_READY_TIMEOUT` for Autoware over Zenoh before
-it launches the scenario. Results are written on the **scenario** host under
-`~/openadkit-output/scenario-simulation/results`. The visualizer runs there
-too, so RViz takes no CPU or GPU from Autoware on the Autoware host.
+The point cloud map and camera images do not cross. CARLA's processed point
+clouds cross at 2 Hz. To send another topic, such as a camera's, add it to the
+file on both hosts.
 
-## CARLA
+All other ROS 2 traffic stays on the loopback of its host, in a ROS domain of
+its role.
 
-Both hosts need an NVIDIA GPU. Start Autoware first, then the CARLA host:
+## If **AUTO** Is Unavailable
 
-```bash
-openadkit run carla-simulation --role autoware   # Autoware host
-openadkit run carla-simulation --role carla      # CARLA host
-```
-
-CARLA RPC (`127.0.0.1:2000`) and map loading stay local to the CARLA host.
-The interface publishes simulation time, the enabled LiDAR, IMU and GNSS
-sensors, vehicle status and transforms; Autoware publishes control commands.
-Cameras are disabled in `sensor_mapping.yaml`; enabling them requires an
-allowlist and throughput update. The visualizer runs on the CARLA host, where
-the raw LiDAR already originates.
-
-## Allowlist
-
-Each deployment ships its Zenoh allowlist in
-`deployments/<deployment>/config/zenoh.json5`, mounted into the bridge of
-every role. Entries are full-name regular expressions, not globs. Both hosts
-use the same file, since either role can own an endpoint. Review the list
-before routing anything new.
-
-- **The visualizer's topics** are on both allowlists: planning and control
-  output, objects, the vector map marker, `/robot_description` and the AD API
-  (`/api/.*`) its panels use. Zenoh sends a topic across only when the other
-  host subscribes to it, so without a visualizer these stay on the Autoware host.
-- **CARLA's processed point clouds** cross at 2 Hz (`pub_max_frequencies`);
-  the point cloud map is not bridged.
-- **`/sensing/imu/imu_data`** of the simple sensor simulator is on the
-  scenario allowlist because autonomous emergency braking and autonomous-mode
-  availability on the Autoware host depend on it. Without it the vehicle stays
-  in `PLANNING` and the scenario times out.
-
-## Latency and Timing
-
-Cross-host simulation is timing sensitive. With a large round-trip time the
-TF stream jitters and control nodes log transform or collision-detector
-warnings even when scenarios still pass. Keep both hosts on the same lab LAN;
-WAN and VPN links are best-effort and are not the supported setup.
-
-## Lifecycle Notes
-
-- `status`, `logs`, `restart`, `shell`, `record` and `stop` find the running
-  role from its Compose project, so you normally omit `--role`. When several
-  roles of one deployment run on the same machine, `status` and `stop` act on
-  all of them; pass `--role` to choose one for the other commands.
-- `record` and a bare `shell` use the `api` service, which only the Autoware
-  role runs. On the simulator host, name the service for `shell`.
-- Running a role that is already up updates it in place. Starting the
-  single-host deployment while a role is running, or a role while the
-  single-host deployment is running, is refused: stop it first.
-
-## Troubleshooting
-
-If RViz shows no **AUTO** button and
-`/api/operation_mode/change_to_autonomous` answers "The target mode is not
-available", a bridged vehicle-status topic has stopped flowing:
-
-- **Diagnosis** on the Autoware host: a state monitor logs a bridge topic
-  timeout (for example `/vehicle/status/steering_status topic is timeout`),
-  and `/system/command_mode/availability` reports autonomous mode unavailable.
-- **Cause:** restarting a single bridge or interface container in a running
-  split can leave Zenoh routes half-created (a route is removed and not
-  recreated), so the topic no longer crosses.
-- **Remedy:** stop the deployment on both hosts and start the roles again
-  (`openadkit stop`, then `openadkit run <deployment> --role ...`). A clean
-  restart restores the routes.
+Restarting only the bridge or the CARLA interface can leave a topic that no
+longer crosses. The first host's logs then show a timeout, such as
+`/vehicle/status/steering_status topic is timeout`. Run `openadkit stop` on both
+hosts and start both roles again.

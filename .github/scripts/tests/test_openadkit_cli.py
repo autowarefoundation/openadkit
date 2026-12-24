@@ -543,7 +543,7 @@ def test_validate_json_reports_an_invalid_deployment_as_json(tmp_path, name):
 
 
 def test_the_json_output_has_the_fields_the_reference_lists(tmp_path):
-    # docs/releases/reference.md lists these fields, and 2.0 freezes them: a
+    # docs/kits/reference.md lists these fields, and 2.0 freezes them: a
     # field that goes or changes its name is a breaking change.
     document = manifest(data=[files_resource(tmp_path)]) | {"verify": {"service": "app", "command": ["true"]}}
     root, _ = runtime_tree(tmp_path, release=True, document=document)

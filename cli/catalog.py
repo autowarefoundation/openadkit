@@ -85,6 +85,11 @@ def _home_root(part: str, default: str) -> Path:
     return home / part if home is not None else Path(expand_home("$HOME")) / default
 
 
+def settings_root() -> Path:
+    """Host settings files: one ``<deployment>.env`` per deployment. Deprecated, see Deployment.host_settings."""
+    return _user_root("settings", "XDG_CONFIG_HOME", ".config")
+
+
 def state_root() -> Path:
     """The CLI's own files, such as the empty directory for an absent layer."""
     return _user_root("state", "XDG_STATE_HOME", ".local/state")
@@ -345,6 +350,13 @@ class Deployment:
         return self.directory if self.directory.is_dir() else self.root
 
     @property
+    def host_settings(self) -> Path:
+        """This host's settings file for the deployment, read after every other
+        one. Deprecated: every 2.x release reads it (docs/releases/compatibility.md),
+        with a warning; remove it in v3.0.0."""
+        return settings_root() / f"{self.name}.env"
+
+    @property
     def output_directory(self) -> Path:
         return output_root() / self.name
 
@@ -370,8 +382,14 @@ class Deployment:
         return bool(self.gpu_files)
 
     def env_files(self, gpu: bool = False) -> list[Path]:
-        """Base env files, then this deployment's."""
-        return [path for layer in self.env_layers for path in layer.files(gpu)]
+        """Base env files, then this deployment's, then the host settings file, if there is one."""
+        result = [path for layer in self.env_layers for path in layer.files(gpu)]
+        host_file = self.host_settings
+        if host_file.exists():
+            if not host_file.is_file():
+                raise OpenADKitError(f"host settings file is not a regular file: {host_file}")
+            result.append(host_file)
+        return result
 
     def compose_files(self, gpu: bool, role: str | None = None) -> list[Path]:
         """Only explicitly selected files; each entrypoint owns its whole graph."""

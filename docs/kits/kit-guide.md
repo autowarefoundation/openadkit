@@ -76,6 +76,7 @@ mode is selected:
 1. The base's `settings.env`
 2. The kit's `settings.env`, if present
 3. The deployment's `settings.env`, if present
+4. The deprecated [host settings file](../getting-started/cli.md#settings), if present
 
 A setting given in the shell wins over all of them, for that run. Give a
 host's own path or a password that way, and keep them out of the kit's

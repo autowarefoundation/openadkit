@@ -252,6 +252,13 @@ def recorded(calls):
     return [json.loads(line) for line in calls.read_text().splitlines()] if calls.exists() else []
 
 
+def host_settings(root, text, name="example"):
+    path = root.parent / f"home/.config/openadkit/{name}.env"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    return path
+
+
 def extending_kit(tmp_path, root, *, extends=None, external_images=None):
     kit = tmp_path / "kit"
     directory = kit / "deployments/custom"
@@ -631,8 +638,9 @@ def test_openadkit_home_holds_state_output_and_data(tmp_path, monkeypatch):
     assert cli_catalog.data_root() == tmp_path / "home/autoware_data"
     assert cli_catalog.output_root() == tmp_path / "home/openadkit-output"
     monkeypatch.setenv("OPENADKIT_HOME", str(tmp_path / "oak"))
-    assert [cli_catalog.state_root(), cli_catalog.output_root(), cli_catalog.data_root(), cli_catalog.install_root()] == [
-        tmp_path / "oak" / part for part in ("state", "output", "data", "releases")]
+    assert [cli_catalog.settings_root(), cli_catalog.state_root(), cli_catalog.output_root(),
+            cli_catalog.data_root(), cli_catalog.install_root()] == [
+        tmp_path / "oak" / part for part in ("settings", "state", "output", "data", "releases")]
     monkeypatch.setenv("OPENADKIT_HOME", "relative")
     with pytest.raises(cli_manifest.OpenADKitError, match="must be an absolute path"):
         cli_catalog.data_root()
@@ -719,6 +727,7 @@ def test_uninstall_refuses_unsafe_state(tmp_path, unsafe):
 def test_image_and_env_priority_reaches_compose(tmp_path, release):
     root, directory = runtime_tree(tmp_path, release=release, document=manifest(gpu=True),
                                    config="VEHICLE_SYSTEM_IMAGE=base\nVALUE=base\n")
+    site = host_settings(root, "VALUE=site\n")
     calls = fake_docker(tmp_path)
     result = run_cli(root, "validate", "example", "--gpu", VEHICLE_SYSTEM_IMAGE="shell", VALUE="shell")
     assert result.returncode == 0, result.stderr
@@ -729,7 +738,10 @@ def test_image_and_env_priority_reaches_compose(tmp_path, release):
     # A release pins its images; a source checkout's env files or shell may set their own.
     assert first["env"].get("VEHICLE_SYSTEM_IMAGE") == (PIN if release else "shell")
     env_files = [first["args"][index + 1] for index, arg in enumerate(first["args"]) if arg == "--env-file"]
-    assert env_files == [str(directory / "settings.env"), str(directory / "settings.gpu.env")]
+    # 2.x still reads the host settings file, last, and says where its settings go.
+    assert env_files == [str(directory / "settings.env"), str(directory / "settings.gpu.env"), str(site)]
+    assert ("~/.config/openadkit/example.env is deprecated, and v3.0.0 will not read it: move its settings (VALUE) to the "
+            "settings.env of a kit (openadkit new), or give them in the shell; then delete it") in result.stderr
 
 
 @pytest.mark.parametrize("problem", ["mutable", "missing"])
@@ -1782,8 +1794,10 @@ def test_restart_gives_the_settings_the_shell_gave_run(tmp_path):
         calls.write_text("")
         result = run_cli(root, "restart", **env)
         assert result.returncode == 0, result.stderr
+        assert "example.env is deprecated" in result.stderr
         return next(row for row in recorded(calls) if "up" in row["args"])["env"].get("VALUE")
 
+    host_settings(root, "VALUE=site\n")
     # A shell without it gets what run was given; one that gives it again wins.
     assert value() == "mine" and value(VALUE="other") == "other"
     # A restart that is refused, or fails, leaves nothing for the next one.

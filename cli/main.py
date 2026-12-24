@@ -433,6 +433,23 @@ def note_shell_settings(selection: Selection) -> Selection:
     return selection
 
 
+def warn_host_settings(root: Path, deployment: Deployment) -> None:
+    """Say that the host settings file is deprecated, and where its settings go."""
+    host_file = deployment.host_settings
+    if not host_file.is_file():
+        return
+    names = ", ".join(dict.fromkeys(settings.defined_names(host_file)))
+    kept = (
+        f"{KIT_DEPLOYMENTS_DIRECTORY}/{deployment.name}/settings.env of this kit" if deployment.base
+        else "the settings.env of a kit (openadkit new)"
+    )
+    move = f"move its settings ({names}) to {kept}, or give them in the shell; then delete it" if names else "delete it"
+    compose.say_once(
+        f"warning: the host settings file {shown_path(root, host_file)} is deprecated, "
+        f"and v3.0.0 will not read it: {move}"
+    )
+
+
 def warn_unread_overrides(root: Path, deployment: Deployment, selection: Selection) -> None:
     """Name a config override of a file that no node reads, when the nodes
     read another package's copy of it. Only in a kit: the release's own
@@ -757,6 +774,7 @@ def select(root: Path, catalog: Catalog, deployment: Deployment, args: argparse.
         warn_unread_kit_files(root, tuple(catalog.deployments))
     if getattr(args, "ws", None):
         deployment.use_workspace(Path(args.ws).expanduser().resolve())
+    warn_host_settings(root, deployment)
     compose.ensure_runtime_user()
     return note_shell_settings(settings.resolve(
         deployment, catalog, getattr(args, "ros_distro", None), getattr(args, "gpu", False),
@@ -1301,6 +1319,7 @@ def clean_command(root: Path, catalog: Catalog, deployment: Deployment, args: ar
     if not deployment.data:
         print("no data resources declared")
         return 0
+    warn_host_settings(root, deployment)
     selection = note_shell_settings(settings.resolve(deployment, catalog, data_only=True))
     installed = data.check_installed_data(deployment, selection)
     compose.require_stopped(deployment)
@@ -1390,6 +1409,7 @@ def restart_command(args: argparse.Namespace) -> int:
     deployment = get_deployment(root, catalog, state["deployment"])
     if state["workspace"]:
         deployment.use_workspace(Path(state["workspace"]))
+    warn_host_settings(root, deployment)
     # The settings the shell gave `run`, unless this shell gives them again: they stay until `stop`.
     for name, value in state.get("shell", {}).items():
         os.environ.setdefault(name, value)

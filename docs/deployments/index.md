@@ -39,7 +39,9 @@ openadkit stop
 - Add `--gpu` for the optional GPU mode of Planning Simulation (the Diffusion
   Planner) or Logging Simulation (CenterPoint). CARLA needs a GPU, so its GPU
   mode turns on by itself.
-- Put host settings in `~/.config/openadkit/<deployment>.env`; see
+- Give a setting for one run in the shell, such as
+  `MAP_PATH=... openadkit run <deployment>`, and keep a change in a
+  [kit](../kits/create-a-kit.md); see
   [Settings](../getting-started/cli.md#settings).
 
 [CLI & Maintenance](../getting-started/cli.md) covers the other commands, and

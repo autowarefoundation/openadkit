@@ -244,7 +244,7 @@ if args[0] == "run" and "--verify" in args:
     seen = [json.loads(line) for line in calls.read_text().splitlines()]
     assert seen and all(row["kit"] is None and row["delegated"] is None for row in seen)
     assert all(row["home"] == f"{out}/home" for row in seen)
-    # The host settings file is outside the cell's configuration directory.
+    # A v2.0.0 host settings file is outside the cell's configuration directory.
     assert all(row["site_exists"] for row in seen)
 
 

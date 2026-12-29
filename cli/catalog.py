@@ -86,7 +86,7 @@ def _home_root(part: str, default: str) -> Path:
 
 
 def settings_root() -> Path:
-    """Host settings: one ``<deployment>.env`` per deployment."""
+    """Host settings files: one ``<deployment>.env`` per deployment. Deprecated, see Deployment.host_settings."""
     return _user_root("settings", "XDG_CONFIG_HOME", ".config")
 
 
@@ -351,7 +351,9 @@ class Deployment:
 
     @property
     def host_settings(self) -> Path:
-        """Host settings for this deployment; loaded last, kept across upgrades."""
+        """This host's settings file for the deployment, read after every other
+        one. Deprecated: every 2.x release reads it (docs/releases/compatibility.md),
+        with a warning; remove it in v3.0.0."""
         return settings_root() / f"{self.name}.env"
 
     @property
@@ -380,7 +382,7 @@ class Deployment:
         return bool(self.gpu_files)
 
     def env_files(self, gpu: bool = False) -> list[Path]:
-        """Base env files, then this deployment's, then the host settings file."""
+        """Base env files, then this deployment's, then the host settings file, if there is one."""
         result = [path for layer in self.env_layers for path in layer.files(gpu)]
         host_file = self.host_settings
         if host_file.exists():
@@ -526,7 +528,7 @@ def _load_kit(root: Path, value: dict[str, Any]) -> Catalog:
         else:
             external_images[name] = image
     deployments = parse_deployment_refs(value.get("deployments"), "kit")
-    # A deployment's name keys its host settings file, output directory and
+    # A deployment's name keys its output directory and
     # Compose project, so a kit's must not be one of the release's.
     taken = sorted(set(deployments) & set(extended.deployments))
     if taken:

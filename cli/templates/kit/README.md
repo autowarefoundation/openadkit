@@ -14,8 +14,14 @@ the release: `{{name}}-<base>` runs `<base>` with this kit's files on top.
 | `deployments/<name>/compose.yaml` | Its services, when it adds or changes any | That deployment |
 
 Settings apply in this order, and a later one wins: the base, the kit, the
-deployment, then your host settings file. Config overrides apply in the same
-order, without the host settings file.
+deployment. Config overrides apply in the same order. A setting given in the
+shell wins over them, for that run.
+
+`openadkit config` finds a setting, a service's launch argument or a node's
+parameter by name, as in `openadkit config {{first}} --find stop_margin`.
+`--set NAME=VALUE` writes it to the right file of this kit: without a
+deployment to the kit's, with one to that deployment's. See
+[Configuration](https://autowarefoundation.github.io/openadkit/getting-started/configuration/).
 
 `run` takes the name of a deployment, or its directory under `deployments/`.
 `validate` without one checks all of them, and `fetch` without one downloads

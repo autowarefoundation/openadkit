@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Turn a resolved Compose model into what an AutoSD image runs.
 
-    openadkit config planning-simulation | platforms/autosd/quadlet.py --output out
+    openadkit compose planning-simulation | platforms/autosd/quadlet.py --output out
 
-Compose stays the single source: `openadkit config` resolves a deployment, with
+Compose stays the single source: `openadkit compose` resolves a deployment, with
 the image digests when it runs from a release, and this writes the result:
 
     out/rootfs/etc/containers/systemd/  a Quadlet unit per service

@@ -62,6 +62,7 @@ def docker(
     trace: bool = True,
     cwd: Path | None = None,
     env: dict[str, str] | None = None,
+    input: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run a docker command: captured, or shown on the terminal with `show`.
 
@@ -72,7 +73,7 @@ def docker(
     try:
         return subprocess.run(
             command, cwd=cwd, env=docker_environment() if env is None else env,
-            capture_output=not show, text=True, check=check,
+            capture_output=not show, text=True, check=check, input=input,
         )
     except FileNotFoundError as error:
         raise OpenADKitError(f"required command is not installed: {command[0]}") from error
@@ -494,6 +495,20 @@ def build_images(deployment: Deployment, selection: Selection, model: str, servi
         run_compose(deployment, selection, ["build", *sorted(built)], show=True)
 
 
+def pull_missing(deployment: Deployment, selection: Selection, model: str, services: set[str]) -> None:
+    """Pull the images `services` miss, apart from those the kit builds."""
+    rendered = json.loads(model).get("services") or {}
+    # A pull would replace an image just built under a :latest name, also through another service that names it.
+    built = {rendered[name].get("image") for name in built_services(model)}
+    pulled = sorted(name for name in services if rendered[name].get("image") not in built)
+    if pulled:
+        run_compose(deployment, selection, ["pull", "--policy", "missing", *pulled], show=True)
+
+
+def image_present(image: str) -> bool:
+    return docker(["docker", "image", "inspect", image], check=False, trace=False).returncode == 0
+
+
 def container_images(deployment: Deployment, selection: Selection) -> dict[str, str]:
     """The ID of the image each service's container runs."""
     ids = run_compose(deployment, selection, ["ps", "--all", "--quiet"]).stdout.split()
@@ -624,12 +639,7 @@ def start(
 ) -> None:
     """Start `services` of the rendered set, pulling the images they miss;
     `skipped` ones get no container."""
-    rendered = json.loads(model).get("services") or {}
-    # A pull would replace an image just built under a :latest name, also through another service that names it.
-    built = {rendered[name].get("image") for name in built_services(model)}
-    pulled = sorted(name for name in services - skipped if rendered[name].get("image") not in built)
-    if pulled:
-        run_compose(deployment, selection, ["pull", "--policy", "missing", *pulled], show=True)
+    pull_missing(deployment, selection, model, services - skipped)
 
     for service in sorted(one_shot_services(deployment, selection) & services):
         run_compose(deployment, selection, ["rm", "--stop", "--force", service], show=True)
@@ -735,6 +745,9 @@ def run_state_path(project: str) -> Path:
 def write_run_state(project: str, state: dict[str, Any]) -> None:
     path = run_state_path(project)
     path.parent.mkdir(parents=True, exist_ok=True)
+    # It holds the settings the shell gave, which may be a password.
+    path.touch()
+    path.chmod(0o600)
     path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
 
 
@@ -953,9 +966,9 @@ def build_container(name: str, workspace: Path, image: str, colcon: Sequence[str
 
 
 @functools.cache
-def warn_once(message: str) -> None:
-    """A warning that a command on every deployment of a kit gives once."""
-    print(f"warning: {message}", file=sys.stderr)
+def say_once(message: str) -> None:
+    """A note or warning that a command on every deployment of a kit gives once."""
+    print(message, file=sys.stderr)
 
 
 def check_overlay_build(deployment: Deployment, selection: Selection, catalog: Catalog) -> None:
@@ -969,19 +982,19 @@ def check_overlay_build(deployment: Deployment, selection: Selection, catalog: C
     stamp = read_overlay_stamp(workspace)
     if stamp is None:
         if not (workspace / "install").exists() and holds_packages(workspace):
-            warn_once(f"overlay workspace: {workspace} holds packages that are not built; "
-                      f"build it: openadkit build {workspace}")
+            say_once(f"warning: overlay workspace: {workspace} holds packages that are not built; "
+                     f"build it: openadkit build {workspace}")
         return
     if stamp.get("rosDistro") == selection.ros_distro and (not image or stamp.get("image") in {image, gpu_image} - {None}):
         if not stamp.get("complete"):
             # Without --gpu, the retry of a CUDA build would start over without CUDA.
             gpu = " --gpu" if stamp.get("image") == gpu_image else ""
-            warn_once(f"overlay workspace: the last build of {workspace} failed, so some packages may "
-                      f"be missing; build it: openadkit build {workspace}{gpu}")
+            say_once(f"warning: overlay workspace: the last build of {workspace} failed, so some packages may "
+                     f"be missing; build it: openadkit build {workspace}{gpu}")
         elif selection.gpu and gpu_image and stamp.get("image") != gpu_image:
-            warn_once(f"overlay workspace: {workspace} was built without CUDA; a package in it that "
-                      "needs CUDA has no library and hides the image's own. If it holds one, build it: "
-                      f"openadkit build {workspace} --gpu")
+            say_once(f"warning: overlay workspace: {workspace} was built without CUDA; a package in it that "
+                     "needs CUDA has no library and hides the image's own. If it holds one, build it: "
+                     f"openadkit build {workspace} --gpu")
         return
     # The image of another release does not tell whether that build had CUDA.
     gpu = " (add --gpu if a package in it needs CUDA)" if selection.gpu and gpu_image else ""

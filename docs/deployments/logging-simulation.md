@@ -32,7 +32,7 @@ with a full recording.
 ## Your Own Recording
 
 Point `ROSBAG_PATH` at a rosbag directory, the one that holds `metadata.yaml`,
-in your [host settings file](../getting-started/cli.md#settings) or in a kit's
+in the shell ([Settings](../getting-started/cli.md#settings)) or in a kit's
 `settings.env`:
 
 ```bash

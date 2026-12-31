@@ -8,7 +8,7 @@ set -euo pipefail
 # that sync's snapshot keeps every stage on the exact ROS versions those
 # binaries, and ours, link against. See README.md.
 #
-# Usage: ros-snapshot.sh <YYYY-MM-DD> [--check [BASE_DPKG_DIR]]
+# Usage: ros-snapshot.sh <YYYY-MM-DD|none> [--check [BASE_DPKG_DIR]]
 #   --check  fail when an installed ROS package is newer than the snapshot
 #            serves, or when one this image installed over the image whose
 #            dpkg database is BASE_DPKG_DIR is not the snapshot's version
@@ -17,9 +17,15 @@ set -euo pipefail
 # installed later from another. The packages core added are what it compiled
 # against and must be the snapshot's; the base's may be older.
 
-snapshot="${1:?usage: ros-snapshot.sh <YYYY-MM-DD> [--check [BASE_DPKG_DIR]]}"
+snapshot="${1:?usage: ros-snapshot.sh <YYYY-MM-DD|none> [--check [BASE_DPKG_DIR]]}"
 check="${2:-}"
 base_dpkg="${3:-}"
+# "none": ROS does not come from packages.ros.org, so no snapshot applies. The
+# riscv64 images build ROS from source (platforms/riscv64).
+if [ "${snapshot}" = none ]; then
+    echo "ros snapshot: none, ROS is not installed from packages.ros.org"
+    exit 0
+fi
 : "${ROS_DISTRO:?ROS_DISTRO is required}"
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=/dev/null

@@ -42,6 +42,12 @@ docker run --rm -e ROS_DISTRO=jazzy -v "$PWD/components/shared/ros-snapshot:/s:r
   -c 'bash /s/ros-snapshot.sh <YYYY-MM-DD> --check /base-dpkg'
 ```
 
+## Images without ROS packages from apt
+
+The snapshot `none` makes the script do nothing. The riscv64 images
+([`platforms/riscv64`](../../../platforms/riscv64/build.sh)) build ROS from
+source, because no snapshot serves riscv64, and set `ROS_SNAPSHOT_JAZZY=none`.
+
 The key expires on 2027-06-01. Replace `ros-snapshots.asc` with the extended
 key from `keyserver.ubuntu.com` before then.
 
